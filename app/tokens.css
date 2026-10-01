@@ -71,11 +71,11 @@
   --yd-series-2: #e0761a;
 
   /* --- Type ---------------------------------------------------------------
-     Loaded via next/font in app/layout.tsx. Only the weights actually loaded
-     are listed: the previous system declared 620/650/680/720/740/750/760/
-     780/790/850, none of which the font could render. */
-  --yd-font-ui: var(--font-figtree), "Helvetica Neue", Arial, sans-serif;
-  --yd-font-mono: var(--font-plex-mono), ui-monospace, Menlo, monospace;
+     Self-hosted in app/fonts.css — see the note there on why not next/font.
+     Only the weights actually shipped are usable: the previous system declared
+     620/650/680/720/740/750/760/780/790/850, none of which could render. */
+  --yd-font-ui: "Figtree", "Helvetica Neue", Arial, sans-serif;
+  --yd-font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
 
   --yd-text-2xs: 0.6875rem; /* 11px  mono labels           */
   --yd-text-xs: 0.75rem; /* 12px  mono labels, metadata */
