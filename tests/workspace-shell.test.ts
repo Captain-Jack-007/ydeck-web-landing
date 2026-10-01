@@ -233,33 +233,39 @@ test("Desktop pairing and session revocation require deliberate actions", async 
   assert.match(accountApi, /\/sessions\/revoke-others/);
 });
 
-test("authenticated workspace keeps the account bar without side navigation", async () => {
-  const portal = await readFile(new URL("../components/workspace/DesktopPortalHome.tsx", import.meta.url), "utf8");
-  const portalComponents = await readFile(new URL("../components/workspace/DesktopPortalComponents.tsx", import.meta.url), "utf8");
-  const workspace = await readFile(new URL("../components/workspace/ProductWorkspace.tsx", import.meta.url), "utf8");
+test("every signed-in screen uses one shell with the same navigation", async () => {
+  const shell = await readFile(new URL("../components/console/AppShell.tsx", import.meta.url), "utf8");
+  const nav = await readFile(new URL("../components/console/nav.ts", import.meta.url), "utf8");
   const workspaceRoute = await readFile(new URL("../app/workspace/page.tsx", import.meta.url), "utf8");
-  const topBar = await readFile(new URL("../components/workspace/ProductTopBar.tsx", import.meta.url), "utf8");
-  assert.match(workspaceRoute, /ProductWorkspace/);
-  // The workspace renders inside the shared shell but passes no sidebar: the
-  // Desktop portal stays chrome-light. Global nav lives in the shell top bar.
-  assert.match(workspace, /ConsoleShell/);
-  assert.doesNotMatch(workspace, /ProductRail|AppNavigationDrawer|sidebar=/);
-  // The avatar menu is account-scoped. Product destinations belong to
-  // ConsoleNav and the section sidebars, not to a second navigation system.
-  assert.match(topBar, /ConsoleNav/);
-  assert.match(topBar, /Profile/);
-  assert.match(topBar, /Upgrade plan/);
-  assert.match(topBar, /settings\/billing/);
-  assert.match(topBar, /Sign out/);
-  // Settings is reachable from the account menu so it does not compete with
-  // the product nav, but its individual pages are not relisted here.
-  assert.match(topBar, /settings\/account/);
-  assert.doesNotMatch(topBar, /settings\/security/);
-  assert.doesNotMatch(topBar, /settings\/devices/);
-  assert.doesNotMatch(topBar, /Sales Operator channels/);
-  assert.doesNotMatch(topBar, /Language|Appearance/);
-  assert.match(portalComponents, /Manage devices/);
-  assert.match(portalComponents, /Billing and plan/);
+  const consoleShell = await readFile(new URL("../components/console/ConsoleShell.tsx", import.meta.url), "utf8");
+
+  // The approved mock puts a sidebar on every signed-in screen, Home included.
+  assert.match(workspaceRoute, /AppShell/);
+  assert.match(shell, /ap-side/);
+  assert.match(shell, /ap-nav/);
+
+  // /workspace must guard like every other route. Guarding itself lost the
+  // returnTo param and crashed the router before it was initialised.
+  assert.match(workspaceRoute, /RequireAuth/);
+
+  // Sections no longer bring their own chrome.
+  assert.match(consoleShell, /AppShell/);
+
+  // Sidebar carries the workspace switcher and the live agent status.
+  assert.match(shell, /selectWorkspace/);
+  assert.match(shell, /resolveAgentStatus/);
+
+  // Nav groups follow the mock.
+  for (const label of ["Sales Agent", "Desktop", "Workspace"]) {
+    assert.ok(nav.includes(label), `expected nav group ${label}`);
+  }
+
+  // Unbuilt destinations stay behind the preview flag.
+  assert.match(nav, /planned: true/);
+  assert.match(nav, /NEXT_PUBLIC_CONSOLE_PREVIEW/);
+
+  // No internal identifiers in navigation copy.
+  assert.doesNotMatch(nav, /ydeck\.sales-operator|sales\.operator\.v1|instagram_enabled|channel\.manage/);
 });
 
 test("main workspace leads with workspace state, not the Desktop product", async () => {
@@ -323,9 +329,15 @@ test("public landing navigation exposes authentication and the working Sales Ope
   );
 
   assert.match(landing, /href="\/auth\/sign-in"/);
-  assert.match(landing, /href="\/sales-operator\/channels"/);
-  assert.match(landing, /tryYDeck: "Try YDeck"/);
-  assert.match(landing, /primary: "Try Sales Agent"/);
+  assert.match(landing, /"\/sales-operator\/channels"/);
+  const landingCopy = await readFile(
+    new URL("../components/ydeck/landingCopy.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(landingCopy, /try: "Try Sales Agent"/);
+  // Availability wording must stay bound to verified product state.
+  assert.match(landingCopy, /beta: "Beta available"/);
+  assert.doesNotMatch(landingCopy, /Telegram[^}]*live: true/);
 });
 
 test("waitlist intake stays focused and fixes the initial locale before hydration", async () => {

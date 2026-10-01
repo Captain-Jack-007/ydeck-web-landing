@@ -13,6 +13,7 @@
 @import "./tokens.css";
 @import "./console.css";
 @import "./ui.css";
+@import "./shell.css";
 
 @theme {
   --font-sora: "Sora", sans-serif;

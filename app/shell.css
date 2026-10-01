@@ -1,0 +1,402 @@
+/* =============================================================================
+   AppShell — the one layout behind every signed-in screen.
+   Geometry and values follow docs/redesign/ydeck-console.html.
+   ========================================================================== */
+
+.ap {
+  background: var(--yd-bg);
+  color: var(--yd-ink);
+  display: grid;
+  font-family: var(--yd-font-ui);
+  grid-template-columns: var(--yd-sidebar-width) minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* --- Sidebar ------------------------------------------------------------- */
+
+.ap-side {
+  background: var(--yd-sidebar);
+  border-right: 1px solid var(--yd-line);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 12px;
+}
+
+.ap-brand {
+  padding: 4px 8px;
+  text-decoration: none;
+  width: fit-content;
+}
+
+/* --- Workspace switcher --------------------------------------------------- */
+
+.ap-ws-wrap {
+  position: relative;
+}
+
+.ap-ws {
+  align-items: center;
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-line);
+  border-radius: var(--yd-radius-lg);
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  padding: 9px 10px;
+  text-align: left;
+  width: 100%;
+}
+
+.ap-ws:hover {
+  border-color: var(--yd-line-strong);
+}
+
+.ap-ws:focus-visible,
+.ap-acct:focus-visible,
+.ap-burger:focus-visible {
+  outline: 2px solid var(--yd-accent);
+  outline-offset: 2px;
+}
+
+.ap-ws__av {
+  align-items: center;
+  background: var(--yd-ink);
+  border-radius: var(--yd-radius-sm);
+  color: var(--yd-bg);
+  display: grid;
+  flex: none;
+  font-size: 13px;
+  font-weight: var(--yd-weight-black);
+  height: 30px;
+  justify-content: center;
+  place-items: center;
+  width: 30px;
+}
+
+.ap-ws__av--sm {
+  height: 26px;
+  width: 26px;
+  font-size: 12px;
+}
+
+.ap-ws__txt {
+  flex: 1;
+  min-width: 0;
+}
+
+.ap-ws__txt b {
+  display: block;
+  font-size: 13.5px;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-ws__txt small {
+  color: var(--yd-muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+
+/* --- Popovers -------------------------------------------------------------- */
+
+.ap-pop {
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-line);
+  border-radius: var(--yd-radius-lg);
+  box-shadow: var(--yd-shadow-pop);
+  display: grid;
+  gap: 2px;
+  left: 0;
+  padding: 6px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: var(--yd-z-dropdown);
+}
+
+.ap-pop--right {
+  left: auto;
+  min-width: 240px;
+  right: 0;
+}
+
+.ap-pop button,
+.ap-pop a {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--yd-radius-sm);
+  color: var(--yd-ink);
+  cursor: pointer;
+  display: flex;
+  font-size: var(--yd-text-md);
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 9px;
+  text-align: left;
+  text-decoration: none;
+  width: 100%;
+}
+
+.ap-pop button:hover,
+.ap-pop a:hover {
+  background: var(--yd-surface-subtle);
+}
+
+.ap-pop b {
+  display: block;
+  font-size: 13.5px;
+}
+
+.ap-pop small {
+  color: var(--yd-muted);
+  display: block;
+  font-size: 12px;
+}
+
+.ap-pop__id {
+  border-bottom: 1px solid var(--yd-line);
+  margin-bottom: 4px;
+  padding: 8px 9px 10px;
+}
+
+.ap-pop__foot {
+  border-top: 1px solid var(--yd-line);
+  color: var(--yd-accent-strong) !important;
+  margin-top: 4px;
+}
+
+.ap-pop__out {
+  border-top: 1px solid var(--yd-line);
+  color: var(--yd-crit) !important;
+  margin-top: 4px;
+}
+
+/* --- Nav -------------------------------------------------------------------- */
+
+.ap-nav {
+  display: grid;
+  gap: 1px;
+}
+
+.ap-nav h6 {
+  color: var(--yd-faint);
+  font-family: var(--yd-font-mono);
+  font-size: 11px;
+  font-weight: var(--yd-weight-medium);
+  letter-spacing: var(--yd-tracking-label);
+  margin: 12px 10px 4px;
+  text-transform: uppercase;
+}
+
+.ap-nav a {
+  align-items: center;
+  border-radius: var(--yd-radius-sm);
+  color: var(--yd-muted);
+  display: flex;
+  font-weight: var(--yd-weight-medium);
+  gap: 10px;
+  padding: 8px 10px;
+  text-decoration: none;
+}
+
+.ap-nav a:hover {
+  background: var(--yd-surface-subtle);
+  color: var(--yd-ink);
+}
+
+.ap-nav a[aria-current="page"] {
+  background: var(--yd-surface-sunken);
+  color: var(--yd-ink);
+  font-weight: var(--yd-weight-semibold);
+}
+
+.ap-nav a:focus-visible {
+  outline: 2px solid var(--yd-accent);
+  outline-offset: -2px;
+}
+
+.ap-nx {
+  border: 1px solid var(--yd-line);
+  border-radius: 5px;
+  color: var(--yd-faint);
+  font-family: var(--yd-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  margin-left: auto;
+  padding: 1px 5px;
+}
+
+/* --- Sidebar footer ---------------------------------------------------------- */
+
+.ap-foot {
+  background: var(--yd-surface-subtle);
+  border-radius: var(--yd-radius-lg);
+  display: grid;
+  gap: 6px;
+  margin-top: auto;
+  padding: 12px;
+}
+
+.ap-foot b {
+  align-items: center;
+  color: var(--yd-ink);
+  display: flex;
+  font-size: 13px;
+  gap: 7px;
+}
+
+/* --- Main column -------------------------------------------------------------- */
+
+.ap-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.ap-top {
+  align-items: center;
+  background: var(--yd-surface);
+  border-bottom: 1px solid var(--yd-line);
+  display: flex;
+  gap: 14px;
+  min-height: var(--yd-topbar-height);
+  padding: 12px 28px;
+}
+
+.ap-crumb {
+  color: var(--yd-muted);
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+
+.ap-top h1 {
+  font-size: 19px;
+  font-weight: var(--yd-weight-bold);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.ap-top__end {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+  position: relative;
+}
+
+.ap-acct {
+  align-items: center;
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-line);
+  border-radius: var(--yd-radius-full);
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  gap: 6px;
+  padding: 4px 8px 4px 4px;
+}
+
+.ap-acct:hover {
+  border-color: var(--yd-line-strong);
+}
+
+.ap-acct__av {
+  align-items: center;
+  background: var(--yd-ink);
+  border-radius: 50%;
+  color: var(--yd-bg);
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: var(--yd-weight-bold);
+  height: 28px;
+  justify-content: center;
+  width: 28px;
+}
+
+.ap-content {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 28px;
+}
+
+.ap-content > * {
+  margin: 0 auto;
+  max-width: var(--yd-content-max);
+}
+
+.ap-burger {
+  align-items: center;
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-line);
+  border-radius: var(--yd-radius-sm);
+  color: inherit;
+  cursor: pointer;
+  display: none;
+  height: 38px;
+  justify-content: center;
+  width: 38px;
+}
+
+/* --- Mobile ---------------------------------------------------------------------
+   The sidebar becomes a drawer with a scrim; the grid collapses to one column
+   so the content keeps the full width rather than being squeezed. */
+
+@media (max-width: 960px) {
+  .ap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ap-side {
+    bottom: 0;
+    box-shadow: var(--yd-shadow-pop);
+    left: 0;
+    position: fixed;
+    top: 0;
+    transform: translateX(-100%);
+    transition: transform var(--yd-duration-slow) var(--yd-ease);
+    width: 280px;
+    z-index: var(--yd-z-modal);
+  }
+
+  .ap--drawer .ap-side {
+    transform: none;
+  }
+
+  .ap-scrim {
+    background: rgba(10, 16, 41, 0.45);
+    inset: 0;
+    position: fixed;
+    z-index: var(--yd-z-backdrop);
+  }
+
+  .ap-burger {
+    display: inline-flex;
+  }
+
+  .ap-top {
+    padding: 10px 16px;
+  }
+
+  .ap-content {
+    padding: 18px 16px 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-side {
+    transition: none;
+  }
+}

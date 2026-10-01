@@ -145,7 +145,18 @@ async function capture(browser: Browser, scenario: Scenario, theme: "light" | "d
 
   const file = path.join(OUT, `${scenario.name}__${scenario.state}__${theme}__${viewport.width}.png`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  await page.screenshot({ path: file, fullPage: viewport.width >= 1000 });
+  // The shell is a fixed-height app layout (height:100dvh, overflow:hidden) and
+  // scrolls inside .ap-content, so fullPage is meaningless here and hangs.
+  // Grow the viewport instead when the content is taller than the window.
+  const needed = await page.evaluate(() => {
+    const scroller = document.querySelector(".ap-content");
+    return scroller ? Math.min(4000, scroller.scrollHeight + 140) : 0;
+  });
+  if (needed > viewport.height) {
+    await page.setViewportSize({ width: viewport.width, height: needed });
+    await page.waitForTimeout(500);
+  }
+  await page.screenshot({ path: file, timeout: 20_000 });
 
   // Catch the two failures that are easy to miss in a thumbnail.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
