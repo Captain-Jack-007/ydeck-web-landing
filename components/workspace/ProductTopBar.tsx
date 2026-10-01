@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/ui/Logo";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -88,8 +89,7 @@ export function ProductTopBar() {
   return (
     <header className="workspace-topbar workspace-topbar--portal">
       <Link className="workspace-topbar__brand" href="/workspace" aria-label="YDeck home">
-        <Image src="/ydeck.png" alt="" width={25} height={32} priority />
-        <strong>YDeck</strong>
+        <Logo size={26} />
       </Link>
       <ConsoleNav />
       <div className="workspace-topbar__spacer" />

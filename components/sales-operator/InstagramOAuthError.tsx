@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/ui/Logo";
 import Image from "next/image";
 import Link from "next/link";
 import { AlertCircle, Ban, Clock3, ExternalLink } from "lucide-react";
@@ -30,7 +31,7 @@ export function InstagramOAuthError() {
     <main className="instagram-error-page">
       <section className="instagram-error-card" aria-labelledby="instagram-error-title" data-state={experience.state}>
         <Link className="instagram-error-brand" href="/" aria-label="YDeck home">
-          <Image src="/ydeck.png" alt="" width={32} height={41} priority />
+          <Logo size={30} />
           <strong>YDeck</strong>
         </Link>
         <span className="instagram-error-icon"><Icon aria-hidden size={26} /></span>

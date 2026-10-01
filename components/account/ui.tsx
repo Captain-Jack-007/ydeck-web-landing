@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/ui/Logo";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -209,12 +210,9 @@ export function EmptyState({
   );
 }
 
-function BrandMark() {
-  return (
-    <span className="account-brand-mark" aria-hidden>
-      <Image src="/ydeck.png" alt="" width={32} height={41} className="account-brand-mark__image" priority />
-    </span>
-  );
+function BrandMark({ invert = false }: { invert?: boolean }) {
+  // The lockup already contains the vector wordmark, so no text accompanies it.
+  return <Logo size={30} invert={invert} />;
 }
 
 export function AuthShell({
@@ -232,9 +230,8 @@ export function AuthShell({
     <main className="auth-page">
       <section className="auth-layout" aria-labelledby="auth-title">
         <aside className="auth-visual" aria-label="YDeck account platform">
-          <Link className="auth-brand auth-brand--inverse" href="/">
-            <BrandMark />
-            <strong>YDeck</strong>
+          <Link className="auth-brand auth-brand--inverse" href="/" aria-label="YDeck home">
+            <BrandMark invert />
           </Link>
           <div className="auth-visual__copy">
             <p className="auth-kicker">YDeck Cloud</p>
@@ -247,9 +244,8 @@ export function AuthShell({
 
         <div className="auth-form-column">
           <section className="auth-card" aria-labelledby="auth-title">
-            <Link className="auth-brand auth-brand--compact" href="/">
+            <Link className="auth-brand auth-brand--compact" href="/" aria-label="YDeck home">
               <BrandMark />
-              <strong>YDeck</strong>
             </Link>
             <div className="auth-card__heading">
               <p className="auth-kicker">Account access</p>

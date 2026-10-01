@@ -26,8 +26,16 @@ export const metadata: Metadata = {
     ],
   },
   icons: {
-    icon: [{ url: "/favicon.png", type: "image/png", sizes: "360x360" }],
-    apple: [{ url: "/favicon.png", type: "image/png", sizes: "360x360" }],
+    // Pixel-snapped sizes from the brand kit: the full 25-tile grid is not
+    // legible below 48px, so the small sizes use the prepared variants rather
+    // than a downscaled master.
+    icon: [
+      { url: "/brand/favicon.svg", type: "image/svg+xml" },
+      { url: "/brand/favicon-16.png", type: "image/png", sizes: "16x16" },
+      { url: "/brand/favicon-32.png", type: "image/png", sizes: "32x32" },
+      { url: "/brand/favicon-48.png", type: "image/png", sizes: "48x48" },
+    ],
+    apple: [{ url: "/brand/ydeck-app-icon-180.png", type: "image/png", sizes: "180x180" }],
   },
 };
 

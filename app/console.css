@@ -731,3 +731,13 @@ a.metric-card:focus-visible {
     display: none;
   }
 }
+
+/* --- Brand lockup ----------------------------------------------------------
+   Clear space is one tile + gutter per the brand kit; at the sizes used in the
+   console that lands on 10px between symbol and wordmark. */
+
+.yd-logo {
+  align-items: center;
+  display: inline-flex;
+  gap: 10px;
+}
