@@ -1,10 +1,27 @@
 import type { Metadata } from "next";
+import { Figtree, IBM_Plex_Mono } from "next/font/google";
 import { ScrollToTopOnLoad } from "@/components/ScrollToTopOnLoad";
 import { AppProviders } from "@/src/providers/app-providers";
 import "./globals.css";
 import "./account.css";
 import "./workspace.css";
 import "./desktop-portal.css";
+
+// Console typefaces. Only the weights declared here are renderable — the token
+// layer must never reference a weight that is not in these lists.
+const figtree = Figtree({
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-figtree",
+  display: "swap",
+});
+
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500"],
+  variable: "--font-plex-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://ydeck.app"),
@@ -36,7 +53,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth">
+    <html lang="en" data-scroll-behavior="smooth" className={`${figtree.variable} ${plexMono.variable}`}>
       <body suppressHydrationWarning>
         <AppProviders>
           <ScrollToTopOnLoad />
