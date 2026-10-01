@@ -741,3 +741,49 @@ a.metric-card:focus-visible {
   display: inline-flex;
   gap: 10px;
 }
+
+/* Theme-aware artwork: both variants are in the DOM, CSS picks one. The dark
+   rules mirror the token layer exactly (system preference AND [data-theme]),
+   so the mark can never disagree with the surface it sits on. */
+.yd-logo__slot {
+  display: block;
+  flex: none;
+  position: relative;
+}
+
+.yd-logo__slot > * {
+  display: block;
+  inset: 0;
+  position: absolute;
+}
+
+.yd-logo__dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .yd-logo:not(.yd-logo--invert) .yd-logo__light {
+    display: none;
+  }
+
+  :root:not([data-theme="light"]) .yd-logo:not(.yd-logo--invert) .yd-logo__dark {
+    display: block;
+  }
+}
+
+:root[data-theme="dark"] .yd-logo:not(.yd-logo--invert) .yd-logo__light {
+  display: none;
+}
+
+:root[data-theme="dark"] .yd-logo:not(.yd-logo--invert) .yd-logo__dark {
+  display: block;
+}
+
+/* Forced reversed set, for a dark panel inside a light page. */
+.yd-logo--invert .yd-logo__light {
+  display: none;
+}
+
+.yd-logo--invert .yd-logo__dark {
+  display: block;
+}

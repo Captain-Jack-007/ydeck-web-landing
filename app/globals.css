@@ -12,6 +12,7 @@
    in layout.tsx silently kills the Sora webfont. */
 @import "./tokens.css";
 @import "./console.css";
+@import "./ui.css";
 
 @theme {
   --font-sora: "Sora", sans-serif;
