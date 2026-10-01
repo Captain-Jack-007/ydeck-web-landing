@@ -1,0 +1,271 @@
+<title>ydeck Console Redesign Brief</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a working brief. Single reading column with wide tables; sticky section index on desktop. Brand tokens from the Workspace Grid identity. */
+:root {
+  --blue: #2140C9; --blue-ink: #1A33A6; --ink: #0E1630; --tint: #DCE1F7;
+  --bg: #FFFFFF; --bg-alt: #F5F7FD; --fg: #0E1630; --muted: #5A6382; --line: #E3E7F4; --card: #FFFFFF;
+  --ok: #137A50; --ok-bg: #E2F4EB; --warn: #9A5A00; --warn-bg: #FFF1DA; --crit: #B42318; --crit-bg: #FDE8E6; --idle: #5A6382; --idle-bg: #EEF0F6;
+  --ui: 'Figtree', 'Helvetica Neue', Arial, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --blue-ink: #9DB0FF; --bg: #0A1029; --bg-alt: #0F183B; --fg: #E8EBF7; --muted: #9AA3C4; --line: #1F2A52; --card: #111A3E; --tint: #1E2A55;
+  --ok: #55D49E; --ok-bg: #123528; --warn: #F2B35B; --warn-bg: #3A2A12; --crit: #FF8A80; --crit-bg: #3D1717; --idle: #9AA3C4; --idle-bg: #1A2450; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --blue-ink: #9DB0FF; --bg: #0A1029; --bg-alt: #0F183B; --fg: #E8EBF7; --muted: #9AA3C4; --line: #1F2A52; --card: #111A3E; --tint: #1E2A55;
+  --ok: #55D49E; --ok-bg: #123528; --warn: #F2B35B; --warn-bg: #3A2A12; --crit: #FF8A80; --crit-bg: #3D1717; --idle: #9AA3C4; --idle-bg: #1A2450; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--ui); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; padding-inline: clamp(16px, 4vw, 48px); padding-block: 48px 80px; }
+.wrap { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 48px; }
+nav.toc { position: sticky; top: calc(24px + env(safe-area-inset-top, 0px)); align-self: start; display: grid; gap: 4px; font-size: 14px; }
+nav.toc b { font: 500 11.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+nav.toc a { color: var(--muted); text-decoration: none; padding: 4px 0; border-left: 2px solid var(--line); padding-left: 12px; }
+nav.toc a:hover, nav.toc a:focus-visible { color: var(--fg); border-color: var(--blue); outline: none; }
+main { min-width: 0; display: grid; gap: 64px; }
+header.top { display: grid; gap: 14px; }
+.eyebrow { font: 500 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--blue-ink); margin: 0; }
+h1 { margin: 0; font-size: clamp(34px, 5vw, 50px); line-height: 1.05; letter-spacing: -0.03em; font-weight: 800; text-wrap: balance; }
+h2 { margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 800; text-wrap: balance; }
+h3 { margin: 0; font-size: 18px; letter-spacing: -0.01em; font-weight: 700; }
+p { margin: 0; max-width: 70ch; }
+.lede { font-size: 19px; color: var(--muted); }
+section { display: grid; gap: 20px; scroll-margin-top: 24px; }
+.mono { font-family: var(--mono); font-size: 13.5px; }
+code { overflow-wrap: anywhere; font-family: var(--mono); font-size: .86em; background: var(--bg-alt); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; }
+
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.facts div { background: var(--card); padding: 16px 18px; display: grid; gap: 2px; }
+.facts b { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.facts span { color: var(--muted); font-size: 14px; }
+
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px; min-width: 680px; }
+th { text-align: left; font: 500 11.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 11px 16px; border-bottom: 1px solid var(--line); background: var(--bg-alt); white-space: nowrap; }
+td { padding: 11px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.r { white-space: nowrap; font-family: var(--mono); font-size: 13px; }
+.grp td { background: var(--bg-alt); font-weight: 700; font-size: 13.5px; }
+
+.pill { display: inline-flex; align-items: center; gap: 6px; font: 500 11.5px/1 var(--mono); padding: 5px 8px; border-radius: 999px; white-space: nowrap; }
+.pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pill.ok { color: var(--ok); background: var(--ok-bg); } .pill.warn { color: var(--warn); background: var(--warn-bg); }
+.pill.crit { color: var(--crit); background: var(--crit-bg); } .pill.idle { color: var(--idle); background: var(--idle-bg); }
+.pill.idle::before { background: transparent; border: 1.5px solid currentColor; width: 4px; height: 4px; }
+
+.findings { display: grid; gap: 12px; counter-reset: f; }
+.finding { border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; background: var(--card); }
+.finding .sev { grid-row: span 2; align-self: start; margin-top: 3px; min-width: 52px; justify-content: center; }
+.finding p { color: var(--muted); font-size: 15px; }
+.finding p b { color: var(--fg); font-weight: 600; }
+
+.ia { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.tree { border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; background: var(--card); }
+.tree h3 { margin-bottom: 12px; }
+.tree ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.tree ul ul { padding-left: 18px; border-left: 1px solid var(--line); margin: 4px 0 6px 6px; }
+.tree li { font-size: 15px; }
+.tree .lbl { display: flex; align-items: center; gap: 8px; padding: 3px 0; flex-wrap: wrap; }
+.tree .note { color: var(--muted); font-size: 13.5px; }
+.tree .old .lbl { color: var(--muted); }
+
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.card { border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; display: grid; gap: 10px; align-content: start; background: var(--card); }
+.card ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 15px; }
+.card .pill { justify-self: start; }
+
+.qs { display: grid; gap: 12px; counter-reset: q; }
+.q { border: 1px solid var(--line); border-left: 3px solid var(--blue); border-radius: 10px; padding: 16px 18px; display: grid; gap: 6px; background: var(--card); }
+.q b { font-size: 16px; }
+.q p { color: var(--muted); font-size: 15px; }
+.q .rec { color: var(--fg); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13.5px; color: var(--muted); }
+
+@media (max-width: 900px) {
+  .wrap { grid-template-columns: 1fr; gap: 24px; }
+  nav.toc { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  nav.toc b { grid-column: 1 / -1; }
+  .ia, .cols { grid-template-columns: 1fr; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
+
+<div class="wrap">
+  <nav class="toc" aria-label="Sections">
+    <b>Brief</b>
+    <a href="#today">1. What exists</a>
+    <a href="#findings">2. Key findings</a>
+    <a href="#ia">3. New structure</a>
+    <a href="#mapping">4. Route mapping</a>
+    <a href="#scope">5. Mock scope</a>
+    <a href="#decisions">6. Decisions</a>
+  </nav>
+
+  <main>
+    <header class="top">
+      <p class="eyebrow">ydeck console · Redesign brief · Oct 2026</p>
+      <h1>From 33 routes and three shells to one workspace</h1>
+      <p class="lede">Built from the code inventory of the web app plus the signed-in screenshots you shared. It sets out what the console does today, what holds it back, and the structure the new mock design will follow.</p>
+    </header>
+
+    <!-- 1 -->
+    <section id="today">
+      <p class="eyebrow">1 · What exists today</p>
+      <h2>Four areas, one real product loop</h2>
+      <div class="facts">
+        <div><b>33</b><span>routes, 4 of them redirects</span></div>
+        <div><b>49</b><span>API paths called by the app</span></div>
+        <div><b>77</b><span>components, 6 jobs duplicated</span></div>
+        <div><b>3</b><span>visual systems in one app</span></div>
+      </div>
+      <p>Signed-in users can do four things that are fully implemented: <b>connect and control an Instagram channel</b>, <b>pair and revoke Desktop devices</b>, <b>manage account security</b>, and <b>manage billing</b>. Everything about the agent's actual work (conversations, leads, activity) has no data behind it yet.</p>
+      <div class="legend"><span class="pill ok">Live</span> works end to end <span class="pill warn">Partial</span> UI exists, gaps <span class="pill idle">Placeholder</span> label only, no backend</div>
+      <div class="tbl"><table>
+        <thead><tr><th>Area / page</th><th>Route</th><th>What it does</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr class="grp"><td colspan="4">Console</td></tr>
+          <tr><td>Home</td><td class="r">/workspace</td><td>Greeting, 4 counters, "Needs attention", agent cards, empty "Recent activity", plan usage</td><td><span class="pill warn">Partial</span></td></tr>
+          <tr><td>Agents</td><td class="r">/agents</td><td>Sales Operator and YDeck Desktop cards with live status; 4 planned agents</td><td><span class="pill ok">Live</span></td></tr>
+          <tr><td>Integrations</td><td class="r">/integrations</td><td>Read-only list of channels and devices, links elsewhere to manage them</td><td><span class="pill warn">Partial</span></td></tr>
+          <tr><td>Channels</td><td class="r">/sales-operator/channels</td><td>Connect Instagram, test, refresh auth, pause/resume, auto-replies toggle, disconnect</td><td><span class="pill ok">Live</span></td></tr>
+          <tr><td>Inbox · Customers · Analytics</td><td class="r">—</td><td>Inert items in the Sales Operator sidebar</td><td><span class="pill idle">Placeholder</span></td></tr>
+          <tr><td>Knowledge · Activity</td><td class="r">—</td><td>Inert "Soon" items in the top bar</td><td><span class="pill idle">Placeholder</span></td></tr>
+          <tr><td>Desktop portal</td><td class="r">/desktop-portal</td><td>Product page, downloads (both disabled), walkthrough, capabilities</td><td><span class="pill warn">Partial</span></td></tr>
+          <tr class="grp"><td colspan="4">Settings (own sidebar)</td></tr>
+          <tr><td>Profile</td><td class="r">/settings/profile</td><td>Name, avatar, preferences</td><td><span class="pill ok">Live</span></td></tr>
+          <tr><td>Security</td><td class="r">/settings/security</td><td>Verify email, set/change password, sessions, revoke others</td><td><span class="pill ok">Live</span></td></tr>
+          <tr><td>Devices</td><td class="r">/settings/devices</td><td>Pair with code, list devices, revoke (type REVOKE)</td><td><span class="pill ok">Live</span></td></tr>
+          <tr><td>Access</td><td class="r">/settings/access</td><td>Workspace members list; invites and role changes not confirmed in the UI</td><td><span class="pill warn">Partial</span></td></tr>
+          <tr><td>Billing · Plans · Invoices</td><td class="r">/settings/billing …</td><td>Subscription, usage meters, plan change, invoices, Stripe portal</td><td><span class="pill ok">Live</span></td></tr>
+          <tr><td>Account &amp; data</td><td class="r">/settings/account</td><td>Account deletion and cancel-deletion</td><td><span class="pill ok">Live</span></td></tr>
+          <tr class="grp"><td colspan="4">Auth, Desktop pairing, public</td></tr>
+          <tr><td>Sign in · up · verify · reset</td><td class="r">/auth/*</td><td>Email + password, Google, email codes</td><td><span class="pill ok">Live</span></td></tr>
+          <tr><td>Desktop pairing</td><td class="r">/desktop/pairing</td><td>Allow / deny a Desktop app request</td><td><span class="pill ok">Live</span></td></tr>
+          <tr><td>Instagram error</td><td class="r">/connect/instagram/error</td><td>OAuth failure page, own stylesheet</td><td><span class="pill ok">Live</span></td></tr>
+          <tr><td>Landing · waitlist · legal</td><td class="r">/ · /waitlist · /privacy …</td><td>Landing already on the new identity; waitlist describes the old reporting product</td><td><span class="pill warn">Partial</span></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- 2 -->
+    <section id="findings">
+      <p class="eyebrow">2 · Key findings</p>
+      <h2>What the redesign has to fix</h2>
+      <div class="findings">
+        <div class="finding"><span class="pill crit sev">High</span><h3>The console shows setup, not work</h3><p>There is no Conversation, Lead or Activity entity. The home page can only count channels and devices, and "Recent activity" is permanently empty. <b>For a supervision product, the screen a manager opens every morning has nothing to supervise.</b> The mock needs a clear "today" and "next" split.</p></div>
+        <div class="finding"><span class="pill crit sev">High</span><h3>Two products share one home page with no structure</h3><p>Sales Operator (customer conversations) and YDeck Desktop (presentation generation) sit side by side as "agents". Plan usage on Home shows <b>Slides generated 0 / 50</b>, a Desktop metric, next to Sales counters. A sales manager and a Desktop user need different starting points.</p></div>
+        <div class="finding"><span class="pill crit sev">High</span><h3>Three navigation models</h3><p>Home, Agents and Integrations have <b>no sidebar</b>; Sales Operator has <b>its own sidebar</b> (with a "← Agents" back link); Settings has <b>another sidebar</b> plus a workspace switcher. Users change mental model every time they change area.</p></div>
+        <div class="finding"><span class="pill crit sev">High</span><h3>Data shown is contradictory or alarming</h3><p>From your screenshots: Home says <b>7 Desktop devices</b>, Devices lists seven entries all named "MacBook-Pro-2.local", and Security says <b>0 connected</b> Desktop devices. Security also reports <b>79 active browser sessions</b>. To an enterprise buyer these read as bugs or a security problem.</p></div>
+        <div class="finding"><span class="pill warn sev">Med</span><h3>Three visual systems, and the console is still orange</h3><p>Console: Sora, accent <code>#BD5616</code>, old orange "Y" logo. Landing: Figtree, Grid Blue, new mark. Legal pages: a dark Tailwind theme. Under the hood: 410 hard-coded colours, 78 font sizes, 10 font weights the browser can't render. Signing in crosses a brand boundary.</p></div>
+        <div class="finding"><span class="pill warn sev">Med</span><h3>The console is English only</h3><p>Landing and waitlist ship EN / RU / UZ; every console string is hard-coded English. A visitor who chose Uzbek lands in an English product.</p></div>
+        <div class="finding"><span class="pill warn sev">Med</span><h3>Internal language leaks to users</h3><p>Package IDs (<code>ydeck.sales-operator</code>, <code>sales.operator.v1</code>), flag names (<code>agents.sales_operator.instagram_enabled</code>) and permission strings appear in the UI. The same agent is called "Sales Agent" and "Sales Operator"; removal is "Disconnect", "Revoke" or "Pause" depending on the page.</p></div>
+        <div class="finding"><span class="pill warn sev">Med</span><h3>Gated actions look available</h3><p>"Connect Instagram" stays fully enabled while an alert says Instagram is not enabled. The same page shows two error styles, one expanded and one collapsed. Six placeholders ("Soon" items) take up prime navigation space.</p></div>
+        <div class="finding"><span class="pill idle sev">Low</span><h3>Duplicated pages and components</h3><p>Integrations repeats Channels and Devices read-only. Status pill, empty state, page title, sidebar, loading and button each have 2–5 implementations. 13 dead components and 261 dead CSS rules from the reporting era remain.</p></div>
+      </div>
+    </section>
+
+    <!-- 3 -->
+    <section id="ia">
+      <p class="eyebrow">3 · Proposed structure</p>
+      <h2>One shell, one sidebar, grouped by job</h2>
+      <p>One persistent left sidebar on every signed-in screen, with the workspace switcher at the top. Products become sections, not separate apps. Placeholders move out of the main navigation into a single "Coming next" area.</p>
+      <div class="ia">
+        <div class="tree old">
+          <h3>Today</h3>
+          <ul>
+            <li><span class="lbl">Top bar: Home · Agents · Knowledge <span class="pill idle">Soon</span> · Integrations · Activity <span class="pill idle">Soon</span></span></li>
+            <li><span class="lbl">Sales Operator sidebar</span><ul><li><span class="lbl">All channels · Instagram · Messenger · Telegram</span></li><li><span class="lbl">Inbox · Customers · Analytics <span class="pill idle">Soon</span></span></li></ul></li>
+            <li><span class="lbl">Desktop portal page</span></li>
+            <li><span class="lbl">Settings sidebar</span><ul><li><span class="lbl">Profile · Security · Devices · Access · Billing · Plans · Invoices · Account &amp; data</span></li></ul></li>
+          </ul>
+        </div>
+        <div class="tree">
+          <h3>Proposed</h3>
+          <ul>
+            <li><span class="lbl"><b>Home</b> <span class="note">attention queue, agent status, usage</span></span></li>
+            <li><span class="lbl"><b>Sales Agent</b></span><ul>
+              <li><span class="lbl">Conversations <span class="pill idle">Next</span></span></li>
+              <li><span class="lbl">Leads <span class="pill idle">Next</span></span></li>
+              <li><span class="lbl">Channels <span class="pill ok">Live</span> <span class="note">connect, control, health</span></span></li>
+              <li><span class="lbl">Agent setup <span class="pill idle">Next</span> <span class="note">answers, tone, rules</span></span></li>
+            </ul></li>
+            <li><span class="lbl"><b>Desktop</b></span><ul>
+              <li><span class="lbl">Overview &amp; downloads <span class="pill warn">Partial</span></span></li>
+              <li><span class="lbl">Devices <span class="pill ok">Live</span> <span class="note">moved from Settings</span></span></li>
+            </ul></li>
+            <li><span class="lbl"><b>Agents</b> <span class="note">catalogue incl. planned</span></span></li>
+            <li><span class="lbl"><b>Activity log</b> <span class="pill idle">Next</span></span></li>
+            <li><span class="lbl"><b>Workspace settings</b></span><ul>
+              <li><span class="lbl">Members &amp; roles · Billing (plan, usage, invoices as tabs)</span></li>
+            </ul></li>
+            <li><span class="lbl"><b>Account</b> <span class="note">in the user menu</span></span><ul>
+              <li><span class="lbl">Profile · Security · Delete account</span></li>
+            </ul></li>
+          </ul>
+        </div>
+      </div>
+      <p><b>Why this shape:</b> work first (Home, Sales Agent), products as peers (Sales Agent, Desktop), and settings split into what belongs to the <i>workspace</i> (members, billing) versus to <i>you</i> (profile, security). Integrations disappears because its two halves already live under Channels and Devices.</p>
+    </section>
+
+    <!-- 4 -->
+    <section id="mapping">
+      <p class="eyebrow">4 · Route mapping</p>
+      <h2>Where every current page goes</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>Current route</th><th>New location</th><th>Change</th></tr></thead>
+        <tbody>
+          <tr><td class="r">/workspace</td><td>Home</td><td>Redesign: attention queue first; per-product status; usage of both products</td></tr>
+          <tr><td class="r">/sales-operator/channels</td><td>Sales Agent → Channels</td><td>Same functions; disable gated actions; one error pattern; no internal IDs</td></tr>
+          <tr><td class="r">/integrations</td><td>Removed</td><td>Content already in Channels and Devices; keep a redirect</td></tr>
+          <tr><td class="r">/agents</td><td>Agents</td><td>Keep; becomes the catalogue and "Coming next" home for planned agents</td></tr>
+          <tr><td class="r">/desktop-portal</td><td>Desktop → Overview</td><td>Keep content; shorten; downloads state clearer</td></tr>
+          <tr><td class="r">/settings/devices</td><td>Desktop → Devices</td><td>Group duplicate device names; show last active clearly</td></tr>
+          <tr><td class="r">/settings/access</td><td>Workspace settings → Members</td><td>Add invite and role change when the API supports it</td></tr>
+          <tr><td class="r">/settings/billing · /plans · /invoices</td><td>Workspace settings → Billing</td><td>One page with tabs: Plan &amp; usage · Change plan · Invoices</td></tr>
+          <tr><td class="r">/settings/profile · /security · /account</td><td>Account (user menu)</td><td>Same functions; security summary fixes the device count</td></tr>
+          <tr><td class="r">/auth/* · /desktop/pairing · /connect/instagram/error</td><td>Unchanged routes</td><td>Re-skin to the new identity; one shared auth layout</td></tr>
+          <tr><td class="r">Knowledge · Activity · Inbox · Customers · Analytics</td><td>Removed from nav</td><td>Shown once, in "Coming next", until they have data</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- 5 -->
+    <section id="scope">
+      <p class="eyebrow">5 · Mock scope</p>
+      <h2>What the mock design will cover</h2>
+      <div class="cols">
+        <div class="card"><span class="pill ok">Phase A · Redesign what exists</span><h3>Every live page, new identity</h3><ul>
+          <li>App shell: sidebar, workspace switcher, user menu</li>
+          <li>Home, with real-data and first-run (empty) states</li>
+          <li>Channels: connected, empty, gated, error, auth expiring, disconnect confirm</li>
+          <li>Instagram account picker after OAuth</li>
+          <li>Desktop overview and Devices (incl. revoke confirm)</li>
+          <li>Agents catalogue</li>
+          <li>Members, Billing (3 tabs), Profile, Security, Delete account</li>
+          <li>Auth screens and Desktop pairing</li>
+        </ul></div>
+        <div class="card"><span class="pill idle">Phase B · Design what's next</span><h3>The screens that make it a supervision product</h3><ul>
+          <li>Conversations inbox with take-over and hand-back</li>
+          <li>Lead list and lead detail</li>
+          <li>Agent setup: approved answers, tone, escalation rules</li>
+          <li>Activity log (what the agent and people did)</li>
+          <li>Each needs a backend entity that does not exist yet</li>
+        </ul></div>
+      </div>
+      <p>Phase A matches today's API exactly, so engineering can build it now. Phase B is clearly marked as future so nobody mistakes it for a spec of current behaviour. The earlier Sales Operator mock already covers most of Phase B.</p>
+    </section>
+
+    <!-- 6 -->
+    <section id="decisions">
+      <p class="eyebrow">6 · Decisions needed</p>
+      <h2>Four calls before the mock</h2>
+      <div class="qs">
+        <div class="q"><b>1. Is YDeck Desktop a first-class product in the console?</b><p>It has its own plan metrics (slides) and pairing flow. <span class="rec">Recommendation: yes, as a peer section to Sales Agent, so Home can show both but each has its own space.</span></p></div>
+        <div class="q"><b>2. Mock Phase A only, or A and B together?</b><p><span class="rec">Recommendation: A and B in one clickable mock, with Phase B screens marked "Next". It shows the full product story while keeping today's scope honest.</span></p></div>
+        <div class="q"><b>3. Languages in the mock?</b><p>The console has no i18n today. <span class="rec">Recommendation: design in English but test layouts against Russian copy, which runs about 30% longer, and add a language switch to the user menu.</span></p></div>
+        <div class="q"><b>4. Who is the primary user of Home?</b><p>Owner/admin (setup, billing) or the sales team (conversations)? <span class="rec">Recommendation: the sales manager. Setup items appear only until done, then the page becomes about work.</span></p></div>
+      </div>
+      <p class="mono" style="color:var(--muted)">Source: ui-inventory (code read, anonymous screens observed) + 5 signed-in screenshots. Authenticated pages not screenshotted (Agents, Integrations, Channels, Profile, Access, Billing, Plans, Invoices, Account) are described from code.</p>
+    </section>
+  </main>
+</div>

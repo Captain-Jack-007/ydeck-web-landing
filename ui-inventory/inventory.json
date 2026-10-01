@@ -1,0 +1,1005 @@
+{
+  "generatedFrom": "static analysis of the repository; authenticated screens not observed",
+  "counts": {
+    "routes": 33,
+    "components": 77,
+    "apiCalls": 51,
+    "fontSizes": 78,
+    "fontWeights": 16,
+    "radii": 22,
+    "shadows": 33
+  },
+  "routes": [
+    {
+      "route": "/",
+      "file": "app/page.tsx",
+      "layout": "app/layout.tsx",
+      "access": "public",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/agents",
+      "file": "app/agents/page.tsx",
+      "layout": "app/agents/layout.tsx",
+      "access": "authenticated (RequireAuth)",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/auth",
+      "file": "app/auth/page.tsx",
+      "layout": "app/layout.tsx",
+      "access": "public",
+      "redirectsTo": "/auth/sign-in",
+      "type": "redirect"
+    },
+    {
+      "route": "/auth/forgot-password",
+      "file": "app/auth/forgot-password/page.tsx",
+      "layout": "app/layout.tsx",
+      "access": "public",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/auth/resend-verification",
+      "file": "app/auth/resend-verification/page.tsx",
+      "layout": "app/layout.tsx",
+      "access": "public",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/auth/reset-password",
+      "file": "app/auth/reset-password/page.tsx",
+      "layout": "app/layout.tsx",
+      "access": "public",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/auth/sign-in",
+      "file": "app/auth/sign-in/page.tsx",
+      "layout": "app/layout.tsx",
+      "access": "public",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/auth/sign-up",
+      "file": "app/auth/sign-up/page.tsx",
+      "layout": "app/layout.tsx",
+      "access": "public",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/auth/verify-email",
+      "file": "app/auth/verify-email/page.tsx",
+      "layout": "app/layout.tsx",
+      "access": "public",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/connect/instagram/error",
+      "file": "app/connect/instagram/error/page.tsx",
+      "layout": "app/layout.tsx",
+      "access": "public",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/data-deletion",
+      "file": "app/data-deletion/page.tsx",
+      "layout": "app/layout.tsx",
+      "access": "public",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/desktop",
+      "file": "app/desktop/page.tsx",
+      "layout": "app/desktop/layout.tsx",
+      "access": "public",
+      "redirectsTo": "/desktop/pairing",
+      "type": "redirect"
+    },
+    {
+      "route": "/desktop-portal",
+      "file": "app/desktop-portal/page.tsx",
+      "layout": "app/desktop-portal/layout.tsx",
+      "access": "authenticated (RequireAuth)",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/desktop/pairing",
+      "file": "app/desktop/pairing/page.tsx",
+      "layout": "app/desktop/layout.tsx",
+      "access": "public",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/desktop/verify",
+      "file": "app/desktop/verify/page.tsx",
+      "layout": "app/desktop/layout.tsx",
+      "access": "public",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/integrations",
+      "file": "app/integrations/page.tsx",
+      "layout": "app/integrations/layout.tsx",
+      "access": "authenticated (RequireAuth)",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/privacy",
+      "file": "app/privacy/page.tsx",
+      "layout": "app/layout.tsx",
+      "access": "public",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/sales-operator",
+      "file": "app/sales-operator/page.tsx",
+      "layout": "app/sales-operator/layout.tsx",
+      "access": "authenticated (RequireAuth)",
+      "redirectsTo": "/sales-operator/channels",
+      "type": "redirect"
+    },
+    {
+      "route": "/sales-operator/channels",
+      "file": "app/sales-operator/channels/page.tsx",
+      "layout": "app/sales-operator/layout.tsx",
+      "access": "authenticated (RequireAuth)",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/sales-operator/channels/instagram/return",
+      "file": "app/sales-operator/channels/instagram/return/page.tsx",
+      "layout": "app/sales-operator/layout.tsx",
+      "access": "authenticated (RequireAuth)",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/security",
+      "file": "app/security/page.tsx",
+      "layout": "app/layout.tsx",
+      "access": "public",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/settings",
+      "file": "app/settings/page.tsx",
+      "layout": "app/settings/layout.tsx",
+      "access": "authenticated (RequireAuth)",
+      "redirectsTo": "/settings/profile",
+      "type": "redirect"
+    },
+    {
+      "route": "/settings/access",
+      "file": "app/settings/access/page.tsx",
+      "layout": "app/settings/layout.tsx",
+      "access": "authenticated (RequireAuth)",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/settings/account",
+      "file": "app/settings/account/page.tsx",
+      "layout": "app/settings/layout.tsx",
+      "access": "authenticated (RequireAuth)",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/settings/billing",
+      "file": "app/settings/billing/page.tsx",
+      "layout": "app/settings/layout.tsx",
+      "access": "authenticated (RequireAuth)",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/settings/devices",
+      "file": "app/settings/devices/page.tsx",
+      "layout": "app/settings/layout.tsx",
+      "access": "authenticated (RequireAuth)",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/settings/invoices",
+      "file": "app/settings/invoices/page.tsx",
+      "layout": "app/settings/layout.tsx",
+      "access": "authenticated (RequireAuth)",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/settings/plans",
+      "file": "app/settings/plans/page.tsx",
+      "layout": "app/settings/layout.tsx",
+      "access": "authenticated (RequireAuth)",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/settings/profile",
+      "file": "app/settings/profile/page.tsx",
+      "layout": "app/settings/layout.tsx",
+      "access": "authenticated (RequireAuth)",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/settings/security",
+      "file": "app/settings/security/page.tsx",
+      "layout": "app/settings/layout.tsx",
+      "access": "authenticated (RequireAuth)",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/terms",
+      "file": "app/terms/page.tsx",
+      "layout": "app/layout.tsx",
+      "access": "public",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/waitlist",
+      "file": "app/waitlist/page.tsx",
+      "layout": "app/layout.tsx",
+      "access": "public",
+      "redirectsTo": null,
+      "type": "page"
+    },
+    {
+      "route": "/workspace",
+      "file": "app/workspace/page.tsx",
+      "layout": "app/layout.tsx",
+      "access": "authenticated (self-guarded)",
+      "redirectsTo": null,
+      "type": "page"
+    }
+  ],
+  "components": [
+    {
+      "name": "HomePageClient",
+      "file": "components/HomePageClient.tsx"
+    },
+    {
+      "name": "ScrollToTopOnLoad",
+      "file": "components/ScrollToTopOnLoad.tsx"
+    },
+    {
+      "name": "WaitlistForm",
+      "file": "components/WaitlistForm.tsx"
+    },
+    {
+      "name": "WaitlistModal",
+      "file": "components/WaitlistModal.tsx"
+    },
+    {
+      "name": "WaitlistPageClient",
+      "file": "components/WaitlistPageClient.tsx"
+    },
+    {
+      "name": "Button",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "TextInput",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "PasswordInput",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "SelectInput",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "Alert",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "StatusBadge",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "SkeletonBlock",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "ErrorDetails",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "EmptyState",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "AuthShell",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "SettingsShell",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "SettingsHeader",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "Panel",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "SettingsRow",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "RecoveryState",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "WorkspaceRequiredState",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "StatusSummary",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "StatusItem",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "ConfirmationDialog",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "DangerZone",
+      "file": "components/account/ui.tsx"
+    },
+    {
+      "name": "AgentCard",
+      "file": "components/console/AgentCard.tsx"
+    },
+    {
+      "name": "AgentsPage",
+      "file": "components/console/AgentsPage.tsx"
+    },
+    {
+      "name": "ConsoleNav",
+      "file": "components/console/ConsoleNav.tsx"
+    },
+    {
+      "name": "ConsoleShell",
+      "file": "components/console/ConsoleShell.tsx"
+    },
+    {
+      "name": "IntegrationsPage",
+      "file": "components/console/IntegrationsPage.tsx"
+    },
+    {
+      "name": "MetricCard",
+      "file": "components/console/MetricCard.tsx"
+    },
+    {
+      "name": "PageHeader",
+      "file": "components/console/PageHeader.tsx"
+    },
+    {
+      "name": "SectionHeader",
+      "file": "components/console/PageHeader.tsx"
+    },
+    {
+      "name": "ChannelConnectionCard",
+      "file": "components/sales-operator/ChannelConnectionCard.tsx"
+    },
+    {
+      "name": "ChannelsPage",
+      "file": "components/sales-operator/ChannelsPage.tsx"
+    },
+    {
+      "name": "InstagramAssetSelection",
+      "file": "components/sales-operator/InstagramAssetSelection.tsx"
+    },
+    {
+      "name": "InstagramOAuthError",
+      "file": "components/sales-operator/InstagramOAuthError.tsx"
+    },
+    {
+      "name": "SalesOperatorShell",
+      "file": "components/sales-operator/SalesOperatorShell.tsx"
+    },
+    {
+      "name": "DownloadPlatformButton",
+      "file": "components/workspace/DesktopPortalComponents.tsx"
+    },
+    {
+      "name": "ReleaseStatusMessage",
+      "file": "components/workspace/DesktopPortalComponents.tsx"
+    },
+    {
+      "name": "DesktopConnectionStatus",
+      "file": "components/workspace/DesktopPortalComponents.tsx"
+    },
+    {
+      "name": "VideoWalkthroughCard",
+      "file": "components/workspace/DesktopPortalComponents.tsx"
+    },
+    {
+      "name": "CapabilityItem",
+      "file": "components/workspace/DesktopPortalComponents.tsx"
+    },
+    {
+      "name": "GettingStartedStep",
+      "file": "components/workspace/DesktopPortalComponents.tsx"
+    },
+    {
+      "name": "AccountSummaryCard",
+      "file": "components/workspace/DesktopPortalComponents.tsx"
+    },
+    {
+      "name": "DesktopPortalHome",
+      "file": "components/workspace/DesktopPortalHome.tsx"
+    },
+    {
+      "name": "ProductTopBar",
+      "file": "components/workspace/ProductTopBar.tsx"
+    },
+    {
+      "name": "ProductWorkspace",
+      "file": "components/workspace/ProductWorkspace.tsx"
+    },
+    {
+      "name": "WorkspaceDashboard",
+      "file": "components/workspace/WorkspaceDashboard.tsx"
+    },
+    {
+      "name": "BrandLockup",
+      "file": "components/ydeck/BrandLockup.tsx"
+    },
+    {
+      "name": "LegalDocument",
+      "file": "components/ydeck/LegalDocument.tsx"
+    },
+    {
+      "name": "LegalSection",
+      "file": "components/ydeck/LegalDocument.tsx"
+    },
+    {
+      "name": "LegalContactDetails",
+      "file": "components/ydeck/LegalDocument.tsx"
+    },
+    {
+      "name": "LegalPage",
+      "file": "components/ydeck/LegalPage.tsx"
+    },
+    {
+      "name": "YDeckPage",
+      "file": "components/ydeck/YDeckPage.tsx"
+    },
+    {
+      "name": "DeckCommandCenter",
+      "file": "components/ydeck/components/DeckCommandCenter.tsx"
+    },
+    {
+      "name": "HeroBackground",
+      "file": "components/ydeck/components/HeroBackground.tsx"
+    },
+    {
+      "name": "WordsPullUp",
+      "file": "components/ydeck/components/Motion.tsx"
+    },
+    {
+      "name": "FadeUp",
+      "file": "components/ydeck/components/Motion.tsx"
+    },
+    {
+      "name": "Navbar",
+      "file": "components/ydeck/components/Navbar.tsx"
+    },
+    {
+      "name": "ParticleCanvas",
+      "file": "components/ydeck/components/ParticleCanvas.tsx"
+    },
+    {
+      "name": "TypingPrompt",
+      "file": "components/ydeck/components/TypingPrompt.tsx"
+    },
+    {
+      "name": "FinalCTA",
+      "file": "components/ydeck/sections/FinalCTA.tsx"
+    },
+    {
+      "name": "Footer",
+      "file": "components/ydeck/sections/Footer.tsx"
+    },
+    {
+      "name": "PrivacySection",
+      "file": "components/ydeck/sections/PrivacySection.tsx"
+    },
+    {
+      "name": "FixedFeatureReveal",
+      "file": "components/ydeck/sections/ProductSection.tsx"
+    },
+    {
+      "name": "TemplatesSection",
+      "file": "components/ydeck/sections/TemplatesSection.tsx"
+    },
+    {
+      "name": "UseCasesSection",
+      "file": "components/ydeck/sections/UseCasesSection.tsx"
+    },
+    {
+      "name": "WorkflowSection",
+      "file": "components/ydeck/sections/WorkflowSection.tsx"
+    },
+    {
+      "name": "AccountProvider",
+      "file": "src/providers/account-provider.tsx"
+    },
+    {
+      "name": "AppProviders",
+      "file": "src/providers/app-providers.tsx"
+    },
+    {
+      "name": "AuthProvider",
+      "file": "src/providers/auth-provider.tsx"
+    },
+    {
+      "name": "RequireAuth",
+      "file": "src/providers/auth-provider.tsx"
+    },
+    {
+      "name": "BillingProvider",
+      "file": "src/providers/billing-provider.tsx"
+    },
+    {
+      "name": "DeviceProvider",
+      "file": "src/providers/device-provider.tsx"
+    },
+    {
+      "name": "SalesOperatorChannelsProvider",
+      "file": "src/providers/sales-operator-channels-provider.tsx"
+    },
+    {
+      "name": "WorkspaceProvider",
+      "file": "src/providers/workspace-provider.tsx"
+    }
+  ],
+  "apis": [
+    {
+      "path": "/api/v1/account/profile",
+      "file": "src/api/account/index.ts"
+    },
+    {
+      "path": "/api/v1/account/profile",
+      "file": "src/api/account/index.ts"
+    },
+    {
+      "path": "/api/v1/account/security",
+      "file": "src/api/account/index.ts"
+    },
+    {
+      "path": "/api/v1/account/sessions",
+      "file": "src/api/account/index.ts"
+    },
+    {
+      "path": "/api/v1/account/sessions/${encodeURIComponent(sessionId)}",
+      "file": "src/api/account/index.ts"
+    },
+    {
+      "path": "/api/v1/account/sessions/revoke-others",
+      "file": "src/api/account/index.ts"
+    },
+    {
+      "path": "/api/v1/account/sessions/revoke-all",
+      "file": "src/api/account/index.ts"
+    },
+    {
+      "path": "/api/v1/account/password/set",
+      "file": "src/api/account/index.ts"
+    },
+    {
+      "path": "/api/v1/account",
+      "file": "src/api/account/index.ts"
+    },
+    {
+      "path": "/api/v1/account/deletion/cancel",
+      "file": "src/api/account/index.ts"
+    },
+    {
+      "path": "/api/v1/auth/email/register",
+      "file": "src/api/auth/index.ts"
+    },
+    {
+      "path": "/api/v1/auth/email/request-code",
+      "file": "src/api/auth/index.ts"
+    },
+    {
+      "path": "/api/v1/auth/email/verify-code",
+      "file": "src/api/auth/index.ts"
+    },
+    {
+      "path": "/api/v1/auth/email/login",
+      "file": "src/api/auth/index.ts"
+    },
+    {
+      "path": "/api/v1/auth/email/password-reset/request",
+      "file": "src/api/auth/index.ts"
+    },
+    {
+      "path": "/api/v1/auth/email/password-reset/confirm",
+      "file": "src/api/auth/index.ts"
+    },
+    {
+      "path": "/api/v1/me",
+      "file": "src/api/auth/index.ts"
+    },
+    {
+      "path": "/api/v1/auth/logout",
+      "file": "src/api/auth/index.ts"
+    },
+    {
+      "path": "/api/v1/auth/logout-all",
+      "file": "src/api/auth/index.ts"
+    },
+    {
+      "path": "/api/v1/auth/email/change-password",
+      "file": "src/api/auth/index.ts"
+    },
+    {
+      "path": "/api/v1/plans",
+      "file": "src/api/billing/index.ts"
+    },
+    {
+      "path": "/api/v1/workspaces/${encodeURIComponent(workspaceId)}/billing",
+      "file": "src/api/billing/index.ts"
+    },
+    {
+      "path": "/api/v1/billing/checkout",
+      "file": "src/api/billing/index.ts"
+    },
+    {
+      "path": "/api/v1/billing/portal",
+      "file": "src/api/billing/index.ts"
+    },
+    {
+      "path": "/api/v1/billing/subscription/change-plan",
+      "file": "src/api/billing/index.ts"
+    },
+    {
+      "path": "/api/v1/billing/subscription/cancel",
+      "file": "src/api/billing/index.ts"
+    },
+    {
+      "path": "/api/v1/billing/subscription/reactivate",
+      "file": "src/api/billing/index.ts"
+    },
+    {
+      "path": "/api/v1/desktop/pairing/approve",
+      "file": "src/api/devices/index.ts"
+    },
+    {
+      "path": "/api/v1/desktop/pairing/deny",
+      "file": "src/api/devices/index.ts"
+    },
+    {
+      "path": "/api/v1/account/devices",
+      "file": "src/api/devices/index.ts"
+    },
+    {
+      "path": "/api/v1/account/devices/${encodeURIComponent(deviceId)}",
+      "file": "src/api/devices/index.ts"
+    },
+    {
+      "path": "/api/v1/account/devices/revoke-all",
+      "file": "src/api/devices/index.ts"
+    },
+    {
+      "path": "${basePath(workspaceId)}/channels",
+      "file": "src/api/sales-operator/index.ts"
+    },
+    {
+      "path": "${basePath(workspaceId)}/channels/meta/begin",
+      "file": "src/api/sales-operator/index.ts"
+    },
+    {
+      "path": "${basePath(workspaceId)}/channels/meta/assets?${query.toString()}",
+      "file": "src/api/sales-operator/index.ts"
+    },
+    {
+      "path": "${basePath(workspaceId)}/channels/meta/confirm",
+      "file": "src/api/sales-operator/index.ts"
+    },
+    {
+      "path": "${basePath(workspaceId)}/channels/${encodeURIComponent(connectionId)}/test",
+      "file": "src/api/sales-operator/index.ts"
+    },
+    {
+      "path": "${basePath(workspaceId)}/channels/${encodeURIComponent(connectionId)}/refresh",
+      "file": "src/api/sales-operator/index.ts"
+    },
+    {
+      "path": "${basePath(workspaceId)}/channels/${encodeURIComponent(connectionId)}/pause",
+      "file": "src/api/sales-operator/index.ts"
+    },
+    {
+      "path": "${basePath(workspaceId)}/channels/${encodeURIComponent(connectionId)}/resume",
+      "file": "src/api/sales-operator/index.ts"
+    },
+    {
+      "path": "${basePath(workspaceId)}/channels/${encodeURIComponent(connectionId)}/settings",
+      "file": "src/api/sales-operator/index.ts"
+    },
+    {
+      "path": "${basePath(workspaceId)}/channels/${encodeURIComponent(connectionId)}",
+      "file": "src/api/sales-operator/index.ts"
+    },
+    {
+      "path": "${path}/overview",
+      "file": "src/api/sales-operator/index.ts"
+    },
+    {
+      "path": "${path}/runtime",
+      "file": "src/api/sales-operator/index.ts"
+    },
+    {
+      "path": "${path}/configuration",
+      "file": "src/api/sales-operator/index.ts"
+    },
+    {
+      "path": "/api/v1/workspaces",
+      "file": "src/api/workspace/index.ts"
+    },
+    {
+      "path": "/api/v1/workspaces/current",
+      "file": "src/api/workspace/index.ts"
+    },
+    {
+      "path": "/api/v1/workspaces/${encodeURIComponent(workspaceId)}/select",
+      "file": "src/api/workspace/index.ts"
+    },
+    {
+      "path": "/api/v1/workspaces",
+      "file": "src/api/workspace/index.ts"
+    },
+    {
+      "path": "/api/v1/workspaces/${encodeURIComponent(workspaceId)}",
+      "file": "src/api/workspace/index.ts"
+    },
+    {
+      "path": "/api/v1/workspaces/${encodeURIComponent(workspaceId)}/members",
+      "file": "src/api/workspace/index.ts"
+    }
+  ],
+  "tokens": {
+    "consoleSource": "app/tokens.css",
+    "landingSource": "app/landing.css",
+    "consoleAccent": "#bd5616",
+    "landingAccent": "#2140c9",
+    "consoleFont": "Sora",
+    "landingFont": "Figtree",
+    "iconLibrary": "lucide-react@1.17.0",
+    "nonTokenValues": {
+      "fontSize": [
+        "0.78rem",
+        "clamp(2rem, 3.5vw, 2.75rem)",
+        "1rem",
+        "1.72rem",
+        "1.35rem",
+        "1.18rem",
+        "0.92rem",
+        "0.86rem",
+        "0.9rem",
+        "0.76rem",
+        "0.95rem",
+        "0.82rem",
+        "0.72rem",
+        "0.93rem",
+        "0.94rem",
+        "1.62rem",
+        "0.98rem",
+        "1.05rem",
+        "1.1rem",
+        "0.96rem",
+        "1.55rem",
+        "0.8rem",
+        "1.7rem",
+        "0.88rem",
+        "0.7rem",
+        "1.85rem",
+        "1.02rem",
+        "0.66rem",
+        "0.64rem",
+        "0.74rem",
+        "0.84rem",
+        "1.3rem",
+        "1.42rem",
+        "0.67rem",
+        "0.65rem",
+        "0.62rem",
+        "inherit",
+        "0.68rem",
+        "0.63rem",
+        "1.6rem",
+        "0.71rem",
+        "0.75rem",
+        "0.73rem",
+        "clamp(1.7rem, 2vw, 2.1rem)",
+        "0.81rem",
+        "0.69rem",
+        "1.65rem",
+        "0.79rem",
+        "0.77rem",
+        "0.83rem",
+        "3.15rem",
+        "2.5rem",
+        "2rem",
+        "2.35rem",
+        "2.1rem",
+        "0.59rem",
+        "var(--yd-text-4xl)",
+        "1.5rem",
+        "10px",
+        "13px",
+        "11px",
+        "12px",
+        "14px",
+        "15px",
+        "16px",
+        "20px",
+        "var(--yd-text-3xl)",
+        "26px",
+        "17px",
+        "17px !important",
+        "24px",
+        "19px",
+        "var(--yd-text-md)",
+        "var(--yd-text-2xs)",
+        "var(--yd-text-xl)",
+        "var(--yd-text-sm)",
+        "var(--yd-text-lg)",
+        "var(--yd-text-xs)"
+      ],
+      "fontWeight": [
+        "800",
+        "850",
+        "790",
+        "700",
+        "750",
+        "760",
+        "780",
+        "740",
+        "600",
+        "650",
+        "720",
+        "680",
+        "var(--yd-weight-semibold)",
+        "500",
+        "620",
+        "var(--yd-weight-medium)"
+      ],
+      "borderRadius": [
+        "12px",
+        "var(--account-radius-lg)",
+        "18px",
+        "var(--account-radius)",
+        "6px",
+        "50%",
+        "0",
+        "999px",
+        "10px",
+        "8px",
+        "7px",
+        "9px",
+        "5px",
+        "3px",
+        "11px",
+        "0 0 6px 6px",
+        "4px",
+        "10px 10px 0 0",
+        "var(--yd-radius-md)",
+        "var(--yd-radius-full)",
+        "var(--yd-radius-sm)",
+        "var(--yd-radius-lg)"
+      ]
+    }
+  },
+  "entities": [
+    "CurrentUser",
+    "SafeUserProfile",
+    "AccountSecuritySummary",
+    "AccountSession",
+    "Workspace",
+    "WorkspaceMembership",
+    "WorkspaceMember",
+    "WorkspacePermission",
+    "PublicPlan",
+    "PlanOffer",
+    "SubscriptionSummary",
+    "PaymentSummary",
+    "EntitlementSummary",
+    "UsageSummary",
+    "WorkspaceBillingSummary",
+    "PublicInvoice",
+    "AccountDesktopDevice",
+    "PairingApprovalResponse",
+    "PairingDenialResponse",
+    "SalesChannelConnection",
+    "InstagramAsset",
+    "Page<T>"
+  ],
+  "missingEntities": [
+    "Conversation",
+    "Lead",
+    "Activity",
+    "Agent (server-side)",
+    "KnowledgeSource"
+  ],
+  "permissions": [
+    "sales_operator.channel.manage"
+  ],
+  "featureFlags": [
+    "agents.sales_operator.instagram_enabled"
+  ],
+  "flows": [
+    "sign-up",
+    "sign-in",
+    "first-time-setup",
+    "connect-channel",
+    "pair-desktop",
+    "manage-security",
+    "manage-billing"
+  ],
+  "notObserved": [
+    "all authenticated screens — no test credentials were provided"
+  ],
+  "countingMethod": {
+    "routes": "files matching app/**/page.tsx, including 4 redirect-only routes",
+    "components": "`export function <CapitalName>` in components/ and src/",
+    "apiCalls": "51 apiRequest call sites, 49 distinct path templates; ~38 distinct backend endpoints once template duplicates (same path, different method) are merged",
+    "fontSizes": "78 distinct declared values, mixing px and rem",
+    "fontWeights": "16 distinct values = 14 raw numeric + 2 token references; of the 14 numeric, only 500/600/700/800 are weights Sora actually ships",
+    "radii": "22 distinct values = 16 raw (incl. 0, 50%, 999px and 2 compound corner values) + 6 token references",
+    "shadows": "33 distinct box-shadow declarations"
+  },
+  "unrenderableFontWeights": [
+    620,
+    650,
+    680,
+    720,
+    740,
+    750,
+    760,
+    780,
+    790,
+    850
+  ],
+  "loadedSoraWeights": [
+    300,
+    400,
+    500,
+    600,
+    700,
+    800
+  ]
+}
