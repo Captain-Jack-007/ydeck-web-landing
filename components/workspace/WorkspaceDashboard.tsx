@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Info, Laptop, Plug, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
-import { AgentCard } from "@/components/console/AgentCard";
-import { MetricCard } from "@/components/console/MetricCard";
-import { PageHeader, SectionHeader } from "@/components/console/PageHeader";
-import { EmptyState } from "@/components/account/ui";
-import { AGENTS, resolveAgentStatus } from "@/src/lib/agents";
-import { getDesktopConnectionSummary } from "@/src/lib/desktop-portal";
+import {
+  ArrowRight, Bot, Check, Laptop, Plug, Radio, Sparkles, TriangleAlert, Info,
+} from "lucide-react";
+import {
+  Alert, Button, Card, CardHeader, EmptyState, Meter, SectionHeader, StatusPill,
+} from "@/components/ui";
+import { groupDevices, resolveAgentStatus } from "@/src/lib/agent-status";
 import { resolveAttentionItems } from "@/src/lib/workspace-attention";
+import { getDesktopConnectionSummary } from "@/src/lib/desktop-portal";
 import { useAuth } from "@/src/providers/auth-provider";
 import { useBilling } from "@/src/providers/billing-provider";
 import { useDevices } from "@/src/providers/device-provider";
@@ -22,8 +23,8 @@ function greetingFor(hour: number) {
   return "Good evening";
 }
 
-function formatMetricName(metric: string) {
-  return metric.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
+function formatMetric(metric: string) {
+  return metric.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 }
 
 export function WorkspaceDashboard() {
@@ -31,177 +32,176 @@ export function WorkspaceDashboard() {
   const { workspace } = useWorkspace();
   const { summary, status: billingStatus } = useBilling();
   const { devices, status: devicesStatus } = useDevices();
-  const {
-    connections,
-    status: channelsStatus,
-    error: channelsError,
-    instagramEnabled,
-  } = useSalesOperatorChannels();
+  const { connections, status: channelsStatus, error: channelsError, instagramEnabled } = useSalesOperatorChannels();
 
-  // Resolved after mount so the greeting never disagrees with prerendered HTML.
   const [greeting, setGreeting] = useState("Welcome back");
-  useEffect(() => {
-    setGreeting(greetingFor(new Date().getHours()));
-  }, []);
+  useEffect(() => { setGreeting(greetingFor(new Date().getHours())); }, []);
 
   const desktop = getDesktopConnectionSummary(devices, devicesStatus);
-  const agentContext = { channels: connections, channelsStatus, desktop };
-  const installedAgents = AGENTS.filter((agent) => agent.availability === "available");
-
+  const grouped = groupDevices(devices);
+  const agent = resolveAgentStatus({ channels: connections, status: channelsStatus, instagramEnabled });
   const attention = resolveAttentionItems({
-    channels: connections,
-    channelsStatus,
-    channelsError,
-    desktop,
-    instagramEnabled,
-    now: Date.now(),
+    channels: connections, channelsStatus, channelsError, desktop, instagramEnabled, now: Date.now(),
   });
 
-  const channelsLoading = channelsStatus === "loading" || channelsStatus === "idle";
-  const connectedChannels = connections.filter((channel) => channel.status === "connected").length;
+  const connectedChannels = connections.filter((c) => c.status === "connected").length;
   const firstName = user?.displayName?.trim().split(/\s+/)[0] ?? null;
   const usage = summary?.usage ?? [];
+  const planName = summary?.subscription.planName ?? summary?.subscription.planKey
+    ?? (billingStatus === "loading" ? "Loading" : "Unavailable");
+
+  // Setup checklist, straight from the mock. Every step is a real check against
+  // data we already have; the card disappears once they all pass.
+  const hasPassword = (user?.authenticationMethods ?? []).includes("email_password");
+  const steps = [
+    { done: grouped.computerCount > 0, title: "Pair YDeck Desktop",
+      text: grouped.computerCount > 0
+        ? `${grouped.computerCount} computer${grouped.computerCount > 1 ? "s" : ""} paired`
+        : "Install Desktop and pair it with this account.",
+      href: "/settings/devices", action: "Pair" },
+    { done: Boolean(user?.emailVerified), title: "Verify your email",
+      text: "Needed for account recovery.", href: "/settings/security", action: "Verify" },
+    { done: connections.length > 0, title: "Connect a customer channel",
+      text: "Instagram business account. Sales Agent starts with replies off.",
+      href: "/sales-operator/channels", action: "Connect" },
+    { done: hasPassword, title: "Set a password",
+      text: "A password is a backup sign-in if you joined with Google.",
+      href: "/settings/security", action: "Set password" },
+  ];
+  const doneCount = steps.filter((s) => s.done).length;
+  const setupComplete = doneCount === steps.length;
 
   return (
     <>
-      <PageHeader
-        title={firstName ? `${greeting}, ${firstName}` : greeting}
-        description={
-          workspace?.name
-            ? `Here's what's happening in ${workspace.name}.`
-            : "Here's what's happening in your workspace."
-        }
-        actions={
-          <>
-            <Link className="account-button account-button--primary" href="/sales-operator/channels">
-              <Plug aria-hidden size={15} /> Connect a channel
-            </Link>
-            <Link className="account-button account-button--secondary" href="/settings/devices">
-              <Laptop aria-hidden size={15} /> Pair Desktop
-            </Link>
-            <Link className="account-button account-button--secondary" href="/agents">
-              <Sparkles aria-hidden size={15} /> Browse agents
-            </Link>
-          </>
-        }
-      />
-
-      <section className="console-section" aria-labelledby="workspace-overview">
-        <h2 className="sr-only" id="workspace-overview">Workspace overview</h2>
-        <div className="metric-grid">
-          <MetricCard
-            label="Connected channels"
-            value={connectedChannels}
-            hint={connectedChannels === 0 ? "None connected yet" : undefined}
-            href="/integrations"
-            loading={channelsLoading}
-          />
-          <MetricCard
-            label="Desktop devices"
-            value={desktop.activeCount}
-            hint={desktop.activeCount === 0 ? "No device paired" : undefined}
-            href="/settings/devices"
-            loading={desktop.state === "loading"}
-          />
-          <MetricCard
-            label="Agents in workspace"
-            value={installedAgents.length}
-            hint="More coming soon"
-            href="/agents"
-          />
-          <MetricCard
-            label="Needs attention"
-            value={attention.length}
-            hint={attention.length === 0 ? "Nothing right now" : undefined}
-            loading={channelsLoading}
-          />
+      <div className="hm-head">
+        <div>
+          <h2>{firstName ? `${greeting}, ${firstName}` : greeting}</h2>
+          <p>
+            {connections.length === 0
+              ? `Connect ${workspace?.name ?? "your workspace"} to put Sales Agent to work.`
+              : "Sales Agent is handling connected channels. Your team can step in at any time."}
+          </p>
         </div>
-      </section>
+        <div className="hm-head__end">
+          <Link className="ui-btn ui-btn--primary" href="/sales-operator/channels">
+            <Plug aria-hidden size={16} /> Connect a channel
+          </Link>
+          <Link className="ui-btn ui-btn--secondary" href="/settings/devices">
+            <Laptop aria-hidden size={16} /> Pair Desktop
+          </Link>
+          <Link className="ui-btn ui-btn--secondary" href="/agents">
+            <Sparkles aria-hidden size={16} /> Browse agents
+          </Link>
+        </div>
+      </div>
 
-      {attention.length > 0 ? (
-        <section className="console-section" aria-labelledby="workspace-attention">
-          <SectionHeader title={<span id="workspace-attention">Needs attention</span>} />
-          <ul className="attention-list">
-            {attention.map((item) => (
-              <li key={item.id} className={`attention-row attention-row--${item.tone}`}>
-                <span className="attention-row__icon" aria-hidden>
-                  {item.tone === "warning" ? <AlertTriangle size={17} /> : <Info size={17} />}
+      {!setupComplete ? (
+        <Card className="hm-setup">
+          <CardHeader
+            title="Finish setting up"
+            sub={`${doneCount} of ${steps.length} done`}
+            end={<span className="ui-mono hm-setup__pct">{Math.round((doneCount / steps.length) * 100)}%</span>}
+          />
+          <div className="hm-progress" role="progressbar" aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={steps.length} aria-label="Setup progress">
+            <span style={{ width: `${(doneCount / steps.length) * 100}%` }} />
+          </div>
+          <ul className="hm-steps">
+            {steps.map((step) => (
+              <li key={step.title} data-done={step.done}>
+                <span className="hm-steps__tick" aria-hidden>{step.done ? <Check size={14} /> : null}</span>
+                <span className="hm-steps__txt">
+                  <strong>{step.title}</strong>
+                  <small>{step.text}</small>
                 </span>
-                <span className="attention-row__body">
-                  <strong>{item.title}</strong>
-                  <small>{item.description}</small>
-                </span>
-                <Link className="console-link" href={item.href}>
-                  {item.actionLabel} <ArrowRight aria-hidden size={14} />
-                </Link>
+                {step.done ? (
+                  <StatusPill tone="ok">Done</StatusPill>
+                ) : (
+                  <Link className="ui-btn ui-btn--secondary ui-btn--sm" href={step.href}>{step.action}</Link>
+                )}
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       ) : null}
 
-      <section className="console-section" aria-labelledby="workspace-agents">
-        <SectionHeader
-          title={<span id="workspace-agents">Your agents</span>}
-          action={
-            <Link className="console-link" href="/agents">
-              All agents <ArrowRight aria-hidden size={14} />
-            </Link>
-          }
-        />
-        <div className="agent-grid">
-          {installedAgents.map((agent) => (
-            <AgentCard key={agent.id} agent={agent} status={resolveAgentStatus(agent, agentContext)} />
-          ))}
-        </div>
-      </section>
+      <section className="hm-grid">
+        <div className="hm-col">
+          <SectionHeader title="Needs attention" />
+          {attention.length === 0 ? (
+            <Card><div className="hm-clear"><Check aria-hidden size={18} /> All clear. Nothing needs you right now.</div></Card>
+          ) : (
+            <div className="hm-attn">
+              {attention.map((item) => (
+                <Alert
+                  key={item.id}
+                  tone={item.tone === "warning" ? "warn" : "info"}
+                  title={item.title}
+                  action={<Link className="ui-btn ui-btn--secondary ui-btn--sm" href={item.href}>{item.actionLabel}</Link>}
+                >
+                  {item.description}
+                </Alert>
+              ))}
+            </div>
+          )}
 
-      <div className="workspace-dashboard__split">
-        <section className="console-section" aria-labelledby="workspace-activity">
-          <SectionHeader title={<span id="workspace-activity">Recent activity</span>} />
-          {/* No activity endpoint exists yet. An honest empty state is correct
-              here; inventing runs or message counts is not. */}
+          <SectionHeader title="Recent activity" />
+          {/* No activity endpoint exists. An honest empty state is correct here;
+              inventing runs or message counts is not. */}
           <EmptyState title="No activity yet">
             Once your agents start handling work, a record of what they did will appear here.
           </EmptyState>
-        </section>
+        </div>
 
-        <section className="console-section" aria-labelledby="workspace-usage">
-          <SectionHeader title={<span id="workspace-usage">Plan and usage</span>} />
-          <div className="usage-panel">
-            <div className="usage-panel__plan">
-              <span>Current plan</span>
-              <strong>
-                {summary?.subscription.planName
-                  ?? summary?.subscription.planKey
-                  ?? (billingStatus === "loading" ? "Loading" : "Unavailable")}
-              </strong>
-            </div>
+        <aside className="hm-col">
+          <SectionHeader title="Sales Agent" />
+          <Card>
+            <CardHeader title="Sales Agent" end={<StatusPill tone={agent.tone}>{agent.label}</StatusPill>} />
+            <dl className="hm-kv">
+              <div><dt>Connected channels</dt><dd>{channelsStatus === "ready" ? connectedChannels : "—"}</dd></div>
+              <div><dt>Automated replies</dt><dd>{connections.some((c) => c.automatedRepliesEnabled) ? "On" : "Off"}</dd></div>
+            </dl>
+            <Link className="ui-btn ui-btn--secondary ui-btn--sm hm-cta" href="/sales-operator/channels">
+              Manage channels <ArrowRight aria-hidden size={14} />
+            </Link>
+          </Card>
+
+          <SectionHeader title="YDeck Desktop" />
+          <Card>
+            <CardHeader
+              title="YDeck Desktop"
+              end={<StatusPill tone={grouped.computerCount > 0 ? "ok" : "idle"}>
+                {grouped.computerCount > 0 ? "Connected" : "Not paired"}
+              </StatusPill>}
+            />
+            <dl className="hm-kv">
+              <div><dt>Computers</dt><dd>{grouped.computerCount}</dd></div>
+              <div><dt>Pairings</dt><dd>{grouped.pairingCount}</dd></div>
+            </dl>
+            <Link className="ui-btn ui-btn--secondary ui-btn--sm hm-cta" href="/settings/devices">
+              Manage devices <ArrowRight aria-hidden size={14} />
+            </Link>
+          </Card>
+
+          <SectionHeader title="Plan and usage" />
+          <Card>
+            <CardHeader title={planName} sub="Current plan" />
             {usage.length > 0 ? (
-              <ul className="usage-panel__list">
+              <div className="hm-meters">
                 {usage.map((item) => (
-                  <li key={item.metric}>
-                    <span>{formatMetricName(item.metric)}</span>
-                    <strong>
-                      {item.used}
-                      {typeof item.limit === "number" ? ` / ${item.limit}` : ""}
-                    </strong>
-                  </li>
+                  <Meter key={item.metric} label={formatMetric(item.metric)} used={item.used} limit={item.limit} />
                 ))}
-              </ul>
+              </div>
             ) : (
-              <p className="usage-panel__note">
-                {billingStatus === "loading"
-                  ? "Loading usage…"
-                  : "No usage recorded for this billing period."}
+              <p className="hm-note">
+                {billingStatus === "loading" ? "Loading usage…" : "No usage recorded for this billing period."}
               </p>
             )}
-            <Link className="console-link" href="/settings/billing">
+            <Link className="ui-btn ui-btn--secondary ui-btn--sm hm-cta" href="/settings/billing">
               Billing details <ArrowRight aria-hidden size={14} />
             </Link>
-          </div>
-        </section>
-      </div>
+          </Card>
+        </aside>
+      </section>
     </>
   );
 }

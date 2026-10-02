@@ -143,7 +143,7 @@ export function ChannelConnectionCard({ connection }: { connection: SalesChannel
         <p className="channel-card__permission" id={permissionDescriptionId} role="note">
           {!instagramEnabled && connection.provider === "instagram"
             ? "Instagram management is disabled by the workspace Cloud feature. You can still review connection status."
-            : <>Channel management requires <code>sales_operator.channel.manage</code>. You can still review connection status.</>}
+            : "Ask a workspace administrator for channel-management access. You can still review connection status."}
         </p>
       ) : null}
 

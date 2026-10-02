@@ -31,8 +31,8 @@ export function ChannelsPage() {
   const telegramConnections = connections.filter((connection) => connection.provider === "telegram");
   const otherConnections = connections.filter((connection) => !["instagram", "facebook", "telegram"].includes(connection.provider));
   const connectDisabledDescription = !instagramEnabled
-    ? "Instagram is not enabled for this workspace by the agents.sales_operator.instagram_enabled Cloud feature."
-    : "Connecting Instagram requires sales_operator.channel.manage permission.";
+    ? "Instagram isn’t enabled for this workspace yet. Ask a workspace administrator or YDeck support to turn it on."
+    : "You can view channels. Ask a workspace administrator for channel-management access to connect or change them.";
   const canConnectInstagram = canManage && instagramEnabled;
 
   if (workspaceStatus === "loading" || workspaceStatus === "idle") {
@@ -55,7 +55,6 @@ export function ChannelsPage() {
     <>
       <header className="channels-header">
         <div>
-          <span>Sales Operator / Channels</span>
           <h1>Connected customer channels</h1>
           <p>Connect Instagram business accounts and manage the channels Sales Agent can use in <strong>{workspace.name}</strong>.</p>
         </div>
@@ -74,6 +73,7 @@ export function ChannelsPage() {
             loading={pendingAction === "instagram:begin"}
             loadingLabel="Starting…"
             disabled={!canConnectInstagram || Boolean(pendingAction)}
+            title={!canConnectInstagram ? connectDisabledDescription : undefined}
             aria-describedby={!canConnectInstagram ? "connect-instagram-permission" : undefined}
             onClick={() => void beginInstagramConnection()}
           >
@@ -83,7 +83,7 @@ export function ChannelsPage() {
       </header>
 
       {!canConnectInstagram ? (
-        <Alert tone="warning" title={!instagramEnabled ? "Instagram unavailable" : "Read-only channel access"}>
+        <Alert tone="warning" title={!instagramEnabled ? "Instagram isn’t enabled yet" : "You can view channels"}>
           <span id="connect-instagram-permission">{connectDisabledDescription}</span>
         </Alert>
       ) : null}
@@ -134,7 +134,7 @@ export function ChannelsPage() {
           icon={<Camera aria-hidden size={21} />}
           title="No customer channels connected"
           action={
-            <Button type="button" disabled={!canConnectInstagram} aria-describedby={!canConnectInstagram ? "connect-instagram-permission" : undefined} onClick={() => void beginInstagramConnection()}>
+            <Button type="button" disabled={!canConnectInstagram} title={!canConnectInstagram ? connectDisabledDescription : undefined} aria-describedby={!canConnectInstagram ? "connect-instagram-permission" : undefined} onClick={() => void beginInstagramConnection()}>
               Connect Instagram
             </Button>
           }
