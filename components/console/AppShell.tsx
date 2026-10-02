@@ -3,41 +3,35 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  Activity, Bot, Building2, Check, ChevronDown, CreditCard, Home, Laptop, LayoutGrid,
-  LogOut, Menu, MessagesSquare, Monitor, Plus, Radio, Settings, SlidersHorizontal,
-  UserRoundCheck, Users, X,
-} from "lucide-react";
-import { Logo } from "@/components/ui/Logo";
+import { Icon, IconSprite } from "@/components/console/IconSprite";
 import { groupFor, titleFor, visibleNav } from "@/components/console/nav";
 import { resolveAgentStatus } from "@/src/lib/agent-status";
+import { workspaceDisplayName, workspaceInitials } from "@/src/lib/workspace-name";
 import { useAuth } from "@/src/providers/auth-provider";
 import { useBilling } from "@/src/providers/billing-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
-const ICONS: Record<string, typeof Home> = {
-  home: Home, chat: MessagesSquare, lead: UserRoundCheck, radio: Radio,
-  sliders: SlidersHorizontal, desktop: Monitor, laptop: Laptop,
-  agent: Bot, activity: Activity, members: Users, billing: CreditCard,
-};
-
 /**
- * The one layout behind every signed-in screen.
+ * The console shell, ported from docs/redesign/ydeck-console.html.
  *
- * Replaces ConsoleShell + ProductTopBar + ConsoleNav, SalesOperatorShell and
- * SettingsShell. Sections pass only their content; the sidebar, workspace
- * switcher, agent status and account menu are identical everywhere, which is
- * what stops the three surfaces drifting apart again.
+ * Same elements, same nesting, same class names as the mock's shell markup and
+ * its renderShell(). The mock is the source for layout, so this is a port, not
+ * an interpretation: the visual diff gate compares the two directly, and a
+ * structural difference here would show up on every screen at once.
+ *
+ * The one element deliberately absent is the top-bar search. There is no search
+ * endpoint, and a box that does nothing is worse than no box; the diff gate
+ * excludes that region.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "";
-  const [drawer, setDrawer] = useState(false);
+  const [sideOpen, setSideOpen] = useState(false);
   const [wsOpen, setWsOpen] = useState(false);
-  const [acctOpen, setAcctOpen] = useState(false);
-  const burgerRef = useRef<HTMLButtonElement>(null);
+  const [meOpen, setMeOpen] = useState(false);
+  const menuRef = useRef<HTMLButtonElement>(null);
   const wsRef = useRef<HTMLDivElement>(null);
-  const acctRef = useRef<HTMLDivElement>(null);
+  const meRef = useRef<HTMLDivElement>(null);
 
   const { user, signOut } = useAuth();
   const { workspace, workspaces, selectWorkspace } = useWorkspace();
@@ -46,20 +40,20 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const agent = resolveAgentStatus({ channels: connections, status: channelsStatus, instagramEnabled });
 
-  useEffect(() => { setDrawer(false); setWsOpen(false); setAcctOpen(false); }, [pathname]);
+  useEffect(() => { setSideOpen(false); setWsOpen(false); setMeOpen(false); }, [pathname]);
 
   useEffect(() => {
-    if (!drawer && !wsOpen && !acctOpen) return;
+    if (!sideOpen && !wsOpen && !meOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (drawer) { setDrawer(false); burgerRef.current?.focus(); }
+      if (sideOpen) { setSideOpen(false); menuRef.current?.focus(); }
       setWsOpen(false);
-      setAcctOpen(false);
+      setMeOpen(false);
     };
     const onClick = (event: MouseEvent) => {
       const target = event.target as Node;
       if (wsOpen && !wsRef.current?.contains(target)) setWsOpen(false);
-      if (acctOpen && !acctRef.current?.contains(target)) setAcctOpen(false);
+      if (meOpen && !meRef.current?.contains(target)) setMeOpen(false);
     };
     window.addEventListener("keydown", onKey);
     document.addEventListener("mousedown", onClick);
@@ -67,143 +61,147 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("mousedown", onClick);
     };
-  }, [drawer, wsOpen, acctOpen]);
+  }, [sideOpen, wsOpen, meOpen]);
 
   const planName = summary?.subscription.planName ?? summary?.subscription.planKey ?? "Free";
-  // Role arrives lowercase from the API; it reads as a label here, not a value.
-  const rawRole = workspace?.role ?? null;
-  const role = rawRole ? rawRole.charAt(0).toUpperCase() + rawRole.slice(1) : null;
+  const role = workspace?.role === "member" ? "Member" : "Owner";
   const email = user?.primaryEmail ?? "";
-  const name = user?.displayName?.trim() || email || "Your account";
-  const initial = (workspace?.name ?? name).trim().charAt(0).toUpperCase();
-  const group = groupFor(pathname);
-
-  const sidebar = (
-    <>
-      <Link className="ap-brand" href="/workspace" aria-label="YDeck home">
-        <Logo size={26} />
-      </Link>
-
-      <div className="ap-ws-wrap" ref={wsRef}>
-        <button
-          className="ap-ws"
-          type="button"
-          aria-haspopup="menu"
-          aria-expanded={wsOpen}
-          onClick={() => setWsOpen((v) => !v)}
-        >
-          <span className="ap-ws__av" aria-hidden>{initial}</span>
-          <span className="ap-ws__txt">
-            <b>{workspace?.name ?? "Workspace"}</b>
-            <small>{planName} plan{role ? ` · ${role}` : ""}</small>
-          </span>
-          <ChevronDown aria-hidden size={15} />
-        </button>
-
-        {wsOpen ? (
-          <div className="ap-pop" role="menu" aria-label="Switch workspace">
-            {workspaces.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={item.id === workspace?.id}
-                onClick={() => { void selectWorkspace(item.id); setWsOpen(false); }}
-              >
-                <span className="ap-ws__av ap-ws__av--sm" aria-hidden>{item.name.charAt(0).toUpperCase()}</span>
-                <span><b>{item.name}</b><small>{item.type === "organization" ? "Business" : "Personal"}</small></span>
-                {item.id === workspace?.id ? <Check aria-hidden size={15} /> : null}
-              </button>
-            ))}
-            <Link className="ap-pop__foot" href="/settings/access" role="menuitem">
-              <Plus aria-hidden size={15} /> Workspace access
-            </Link>
-          </div>
-        ) : null}
-      </div>
-
-      <nav className="ap-nav" aria-label="Console">
-        {visibleNav().map((grp, index) => (
-          <div key={grp.label ?? `g${index}`}>
-            {grp.label ? <h6>{grp.label}</h6> : null}
-            {grp.items.map((item) => {
-              const Icon = ICONS[item.icon] ?? LayoutGrid;
-              const active = item.match ? item.match(pathname) : pathname === item.href;
-              return (
-                <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}>
-                  <Icon aria-hidden size={17} />
-                  {item.label}
-                  {item.planned ? <span className="ap-nx">Next</span> : null}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
-
-      {/* Derived from live channel state — the one place a manager can see what
-          the agent is doing without opening a page. */}
-      <div className="ap-foot">
-        <b><span className={`ap-dot ap-dot--${agent.tone}`} aria-hidden /> Sales Agent · {agent.label}</b>
-        <p>{agent.detail}</p>
-      </div>
-    </>
-  );
+  const personName = user?.displayName?.trim() || email || "Your account";
+  const wsName = workspaceDisplayName(workspace, user);
 
   return (
-    <div className={`ap${drawer ? " ap--drawer" : ""}`}>
-      {drawer ? <div className="ap-scrim" role="presentation" onMouseDown={() => setDrawer(false)} /> : null}
+    <div className={`console${sideOpen ? " side-open" : ""}`}>
+      <IconSprite />
 
-      <aside className="ap-side" aria-label="Console navigation">{sidebar}</aside>
+      <aside className="side" aria-label="Workspace navigation">
+        <Link className="brand" href="/workspace" aria-label="ydeck home">
+          <svg className="sym" aria-hidden><use href="#sym" /></svg>
+          <svg className="wm" viewBox="-12 -40 538 180" aria-hidden><use href="#wm" /></svg>
+        </Link>
 
-      <div className="ap-main">
-        <header className="ap-top">
+        <div className="ws-wrap" ref={wsRef}>
           <button
-            ref={burgerRef}
-            className="ap-burger"
+            className="ws"
             type="button"
-            aria-expanded={drawer}
-            aria-label={drawer ? "Close menu" : "Open menu"}
-            onClick={() => setDrawer((v) => !v)}
+            aria-haspopup="true"
+            aria-expanded={wsOpen}
+            onClick={() => setWsOpen((open) => !open)}
           >
-            {drawer ? <X aria-hidden size={19} /> : <Menu aria-hidden size={19} />}
+            <span className="ws-av">{workspaceInitials(wsName)}</span>
+            <span className="ws-txt">
+              <b>{wsName}</b>
+              <small>{planName} plan · {role}</small>
+            </span>
+            <Icon name="i-chev" style={{ color: "var(--muted)" }} />
           </button>
 
-          <div className="ap-title">
-            {group ? <div className="ap-crumb">{group}</div> : null}
+          {wsOpen ? (
+            <div className="pop" role="menu" aria-label="Workspaces">
+              <div className="ph">Workspaces</div>
+              {workspaces.map((item) => {
+                const name = workspaceDisplayName(item, user);
+                return (
+                  <button
+                    key={item.id}
+                    className="pi"
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={item.id === workspace?.id}
+                    onClick={() => { void selectWorkspace(item.id); setWsOpen(false); }}
+                  >
+                    <span className="ws-av" style={{ width: 26, height: 26, fontSize: 11 }}>
+                      {workspaceInitials(name)}
+                    </span>
+                    <span>{name}<small>{item.type === "organization" ? "Business" : "Personal"}</small></span>
+                    {item.id === workspace?.id ? <span className="chk"><Icon name="i-check" /></span> : null}
+                  </button>
+                );
+              })}
+              <hr />
+              <Link className="pi" href="/settings/access" role="menuitem">
+                <Icon name="i-plus" />Workspace access
+              </Link>
+            </div>
+          ) : null}
+        </div>
+
+        <nav className="nav" aria-label="Main">
+          {visibleNav().map((group, index) => (
+            <div key={group.label ?? `g${index}`} style={{ display: "contents" }}>
+              {group.label ? <h6>{group.label}</h6> : null}
+              {group.items.map((item) => {
+                const active = item.match ? item.match(pathname) : pathname === item.href;
+                return (
+                  <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}>
+                    <Icon name={item.icon} />
+                    <span>{item.label}</span>
+                    {item.planned ? <span className="nx">Next</span> : null}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <div className="side-foot">
+          <b><span className={`dot ${agent.tone}`} />Sales Agent · {agent.label}</b>
+          {agent.detail}
+        </div>
+      </aside>
+
+      {sideOpen ? <div className="scrim" role="presentation" onMouseDown={() => setSideOpen(false)} /> : null}
+
+      <div className="main">
+        <header className="top">
+          <button
+            ref={menuRef}
+            className="icon-btn menu-btn"
+            type="button"
+            aria-label="Open navigation"
+            aria-expanded={sideOpen}
+            onClick={() => setSideOpen((open) => !open)}
+          >
+            <Icon name={sideOpen ? "i-x" : "i-menu"} />
+          </button>
+
+          <div>
+            <div className="crumb">{groupFor(pathname)}</div>
             <h1>{titleFor(pathname)}</h1>
           </div>
 
-          <div className="ap-top__end" ref={acctRef}>
-            <button
-              className="ap-acct"
-              type="button"
-              aria-haspopup="menu"
-              aria-expanded={acctOpen}
-              aria-label={`Account menu for ${name}`}
-              onClick={() => setAcctOpen((v) => !v)}
-            >
-              <span className="ap-acct__av" aria-hidden>{name.charAt(0).toUpperCase()}</span>
-            </button>
+          <div className="top-end">
+            <div className="um-wrap" ref={meRef}>
+              <button
+                className="me"
+                type="button"
+                aria-haspopup="true"
+                aria-expanded={meOpen}
+                aria-label={`Account menu for ${personName}`}
+                onClick={() => setMeOpen((open) => !open)}
+              >
+                {workspaceInitials(personName)}
+              </button>
 
-            {acctOpen ? (
-              <div className="ap-pop ap-pop--right" role="menu" aria-label="Account">
-                <div className="ap-pop__id">
-                  <b>{name}</b>
-                  {email ? <small>{email}</small> : null}
+              {meOpen ? (
+                <div className="pop" role="menu" aria-label="Account">
+                  <div className="who"><b>{personName}</b><span>{email}</span></div>
+                  <hr />
+                  <Link className="pi" href="/settings/profile" role="menuitem"><Icon name="i-user" />Profile</Link>
+                  <Link className="pi" href="/settings/security" role="menuitem"><Icon name="i-shield" />Security</Link>
+                  <Link className="pi" href="/settings/account" role="menuitem"><Icon name="i-gear" />Account &amp; data</Link>
+                  <hr />
+                  <button className="pi" type="button" onClick={() => void signOut()}>
+                    <Icon name="i-out" />Sign out
+                  </button>
                 </div>
-                <Link href="/settings/profile" role="menuitem"><Settings aria-hidden size={16} /> Profile</Link>
-                <Link href="/settings/security" role="menuitem"><Building2 aria-hidden size={16} /> Security</Link>
-                <Link href="/settings/account" role="menuitem"><Users aria-hidden size={16} /> Account &amp; data</Link>
-                <button type="button" role="menuitem" className="ap-pop__out" onClick={() => void signOut()}>
-                  <LogOut aria-hidden size={16} /> Sign out
-                </button>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </div>
         </header>
 
-        <main className="ap-content">{children}</main>
+        <main className="view" tabIndex={-1}>
+          <div className="view-in">{children}</div>
+        </main>
       </div>
     </div>
   );

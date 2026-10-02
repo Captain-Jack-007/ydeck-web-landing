@@ -54,15 +54,18 @@ test("authentication submissions expose visible in-progress labels", async () =>
   assert.match(source, /Updating password…/);
 });
 
-test("Desktop portal fails closed without hardcoded release data", async () => {
-  const portal = await readFile(new URL("../components/workspace/DesktopPortalHome.tsx", import.meta.url), "utf8");
-  const components = await readFile(new URL("../components/workspace/DesktopPortalComponents.tsx", import.meta.url), "utf8");
-  assert.equal(/https?:\/\//.test(portal), false);
-  assert.match(portal, /ReleaseStatusMessage platform="macOS"/);
-  assert.match(portal, /ReleaseStatusMessage platform="Windows"/);
-  assert.match(components, /disabled aria-disabled="true"/);
-  assert.match(components, /Explore the workflow/);
-  assert.doesNotMatch(`${portal}\n${components}`, /Coming soon|placeholder|fake/i);
+test("Desktop overview fails closed without hardcoded release data", async () => {
+  const desktop = await readFile(new URL("../components/workspace/DesktopView.tsx", import.meta.url), "utf8");
+
+  // A download URL may only come from the release endpoint. A link written into
+  // the page would survive a withdrawn build and keep serving it.
+  assert.equal(/https?:\/\/[^"'\s)]*\.(dmg|exe|msi|pkg|zip)/i.test(desktop), false);
+  assert.doesNotMatch(desktop, /href="https?:\/\//);
+
+  // With no build published, both rows are disabled and say so once.
+  assert.match(desktop, /href=\{null\}/);
+  assert.match(desktop, /<button className="dl-btn" type="button" disabled>/);
+  assert.match(desktop, /Not released yet/);
 });
 
 test("Desktop pairing UI preserves the browser-only security boundary", async () => {
@@ -256,8 +259,10 @@ test("every signed-in screen uses one shell with the same navigation", async () 
 
   // The approved mock puts a sidebar on every signed-in screen, Home included.
   assert.match(workspaceRoute, /AppShell/);
-  assert.match(shell, /ap-side/);
-  assert.match(shell, /ap-nav/);
+  // Ported from the mock: its own class names, not a parallel set.
+  assert.match(shell, /className="side"/);
+  assert.match(shell, /className="nav"/);
+  assert.match(shell, /className="side-foot"/);
 
   // /workspace must guard like every other route. Guarding itself lost the
   // returnTo param and crashed the router before it was initialised.
@@ -284,21 +289,26 @@ test("every signed-in screen uses one shell with the same navigation", async () 
 });
 
 test("main workspace leads with workspace state, not the Desktop product", async () => {
-  const portal = await readFile(new URL("../components/workspace/DesktopPortalHome.tsx", import.meta.url), "utf8");
-  const portalComponents = await readFile(new URL("../components/workspace/DesktopPortalComponents.tsx", import.meta.url), "utf8");
+  const portal = await readFile(new URL("../components/workspace/DesktopView.tsx", import.meta.url), "utf8");
   const workspace = await readFile(new URL("../components/workspace/ProductWorkspace.tsx", import.meta.url), "utf8");
   const portalRoute = await readFile(new URL("../app/desktop-portal/page.tsx", import.meta.url), "utf8");
-  const portalSource = `${portal}\n${portalComponents}`;
+  const portalSource = portal;
 
   // Home is the workspace dashboard; the Desktop product moved to its own route.
   assert.match(workspace, /HomeView/);
-  assert.doesNotMatch(workspace, /DesktopPortalHome/);
-  assert.match(portalRoute, /DesktopPortalHome/);
+  assert.doesNotMatch(workspace, /DesktopView/);
+  assert.match(portalRoute, /DesktopView/);
 
-  // Desktop capabilities must survive the move intact.
-  assert.match(portalSource, /YDeck Desktop Beta/);
+  // The mock's Desktop overview: Beta pill, both download rows, the four-step
+  // path and the two summary cards. The old marketing hero, walkthrough video
+  // and six-icon capability grid are not in the mock and must not come back.
+  assert.match(portalSource, /pill info">Beta/);
   assert.match(portalSource, /Download for macOS/);
-  assert.match(portalSource, /Download for Windows/);
+  assert.match(portalSource, /label="Windows"/);
+  assert.match(portalSource, /From source to deck/);
+  assert.match(portalSource, /What Desktop does/);
+  const rendered = portalSource.slice(portalSource.indexOf("export function DesktopView"));
+  assert.doesNotMatch(rendered, /<video|poster=|Core capabilities|Desktop access/i);
 
   assert.doesNotMatch(workspace, /GenerationComposer|TemplateDirectionCarousel|RecentPresentations/);
   assert.doesNotMatch(portalSource, /Cloud Mode|Create a presentation|Recent presentations|Starting prompts/);
@@ -591,4 +601,38 @@ test("status pills show labels, never raw API identifiers", async () => {
       `${page} renders a raw status or role into a pill`,
     );
   }
+});
+
+test("no route renders a console inside another console", async () => {
+  // A page that mounts AppShell under a layout that already mounts one renders
+  // two sidebars and offsets the content by a full sidebar width. It is
+  // invisible in a quick look and wrecks any pixel comparison.
+  const { readdir } = await import("node:fs/promises");
+  const appDir = new URL("../app/", import.meta.url);
+
+  async function walk(dir: URL, segments: string[] = []): Promise<void> {
+    const entries = await readdir(dir, { withFileTypes: true });
+    const names = entries.map((entry) => entry.name);
+
+    if (names.includes("page.tsx")) {
+      const page = await readFile(new URL("page.tsx", dir), "utf8");
+      const pageHasShell = /\b(AppShell|ConsoleShell)\b/.test(page);
+      if (pageHasShell) {
+        // Walk up for an ancestor layout that also mounts a shell.
+        for (let depth = segments.length; depth >= 0; depth -= 1) {
+          const layoutUrl = new URL(`${segments.slice(0, depth).join("/")}${depth ? "/" : ""}layout.tsx`, appDir);
+          const layout = await readFile(layoutUrl, "utf8").catch(() => null);
+          if (layout && /\b(AppShell|ConsoleShell)\b/.test(layout)) {
+            assert.fail(`/${segments.join("/")} mounts a shell under a layout that already does`);
+          }
+        }
+      }
+    }
+
+    for (const entry of entries) {
+      if (entry.isDirectory()) await walk(new URL(`${entry.name}/`, dir), [...segments, entry.name]);
+    }
+  }
+
+  await walk(appDir);
 });
