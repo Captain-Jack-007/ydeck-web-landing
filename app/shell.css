@@ -62,7 +62,7 @@
 .ap-ws:focus-visible,
 .ap-acct:focus-visible,
 .ap-burger:focus-visible {
-  outline: 2px solid var(--yd-accent);
+  outline: 2px solid var(--yd-focus);
   outline-offset: 2px;
 }
 
@@ -226,7 +226,7 @@
 }
 
 .ap-nav a:focus-visible {
-  outline: 2px solid var(--yd-accent);
+  outline: 2px solid var(--yd-focus);
   outline-offset: -2px;
 }
 

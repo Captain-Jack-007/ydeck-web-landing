@@ -17,6 +17,7 @@
      Grid Blue carries primary actions, links, selection and brand accents.
      Tile Tint is decoration and meter track only — never text. */
   --yd-accent: #2140c9; /* Grid Blue  — white text on it: 8.0:1 */
+  --yd-focus: #2140c9;  /* 7.95 on card */
   --yd-accent-hover: #1a33a6;
   --yd-accent-strong: #1a33a6; /* accent text on light surfaces */
   --yd-accent-soft: #eaeffd; /* selected nav, tint */
@@ -41,7 +42,8 @@
   /* --- Lines -------------------------------------------------------------- */
   --yd-line: #e3e7f4;
   --yd-line-strong: #cbd2e6;
-  --yd-line-control: #cbd2e6;
+  /* 3.47 on card, 3.21 on page, 3.02 on sunken — WCAG 1.4.11 wants 3:1. */
+  --yd-line-control: #868a8f;
   --yd-line-control-hover: #8a92ae;
 
   /* --- Status ------------------------------------------------------------
@@ -165,6 +167,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --yd-accent: #2140c9;
+    --yd-focus: #9db0ff; /* 8.13 on card, 9.01 on page */
     --yd-accent-hover: #1a33a6;
     --yd-accent-strong: #9db0ff;
     --yd-accent-soft: #1b2a62;
@@ -185,7 +188,8 @@
 
     --yd-line: #1f2a52;
     --yd-line-strong: #2c3a6b;
-    --yd-line-control: #2c3a6b;
+    /* 3.94 on card, 4.37 on page, 3.15 on sunken. */
+    --yd-line-control: #6f799c;
     --yd-line-control-hover: #6f799c;
 
     --yd-ok: #55d49e;
@@ -216,6 +220,7 @@
   --yd-accent-strong: #9db0ff;
   --yd-accent-soft: #1b2a62;
   --yd-tile-off: #1e2a55;
+  --yd-focus: #9db0ff; /* 8.13 on card, 9.01 on page */
   --yd-focus-ring: rgba(157, 176, 255, 0.4);
 
   --yd-bg: #0a1029;
@@ -232,8 +237,9 @@
 
   --yd-line: #1f2a52;
   --yd-line-strong: #2c3a6b;
-  --yd-line-control: #2c3a6b;
-  --yd-line-control-hover: #6f799c;
+  /* 3.94 on card, 4.37 on page, 3.15 on sunken. */
+  --yd-line-control: #6f799c;
+  --yd-line-control-hover: #8a95bd;
 
   --yd-ok: #55d49e;
   --yd-ok-bg: #123528;

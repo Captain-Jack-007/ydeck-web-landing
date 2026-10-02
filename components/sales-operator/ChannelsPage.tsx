@@ -1,7 +1,8 @@
 "use client";
 
-import { AlertCircle, Camera, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import { AlertCircle, Camera, Loader2, MessageCircle, MessagesSquare, RefreshCw, Send, ShieldCheck } from "lucide-react";
 import { Alert, Button, EmptyState, ErrorDetails } from "@/components/account/ui";
+import { PageHeader } from "@/components/ui";
 import { ChannelConnectionCard } from "@/components/sales-operator/ChannelConnectionCard";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
@@ -53,12 +54,10 @@ export function ChannelsPage() {
 
   return (
     <>
-      <header className="channels-header">
-        <div>
-          <h1>Connected customer channels</h1>
-          <p>Connect Instagram business accounts and manage the channels Sales Agent can use in <strong>{workspace.name}</strong>.</p>
-        </div>
-        <div className="channels-header__actions">
+      <PageHeader
+        title="Customer channels"
+        description={`Business messaging accounts Sales Agent can use in ${workspace.name}. New channels start with automated replies off.`}
+        actions={<>
           <Button
             type="button"
             variant="secondary"
@@ -79,8 +78,8 @@ export function ChannelsPage() {
           >
             <Camera aria-hidden size={16} /> Connect Instagram
           </Button>
-        </div>
-      </header>
+        </>}
+      />
 
       {!canConnectInstagram ? (
         <Alert tone="warning" title={!instagramEnabled ? "Instagram isn’t enabled yet" : "You can view channels"}>
@@ -149,6 +148,22 @@ export function ChannelsPage() {
           {otherConnections.length ? <ChannelGroup title="Other channels" id="other-channels" connections={otherConnections} /> : null}
         </div>
       )}
+
+      <section className="ch-soon" aria-labelledby="channels-soon-title">
+        <h2 id="channels-soon-title" className="ui-section-head">Coming soon</h2>
+        <div className="ch-soon__grid">
+          {[
+            { name: "Telegram", colour: "#229ed9", Icon: Send },
+            { name: "WhatsApp", colour: "#25d366", Icon: MessageCircle },
+            { name: "Messenger", colour: "#0866ff", Icon: MessagesSquare },
+          ].map(({ name, colour, Icon }) => (
+            <div className="ch-soon__item" key={name}>
+              <span className="ch-soon__ic" style={{ background: colour }} aria-hidden><Icon size={18} /></span>
+              <div><b>{name}</b>Not available yet</div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {pendingAction ? (
         <div className="channels-progress" role="status" aria-live="polite">

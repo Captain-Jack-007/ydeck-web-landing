@@ -104,7 +104,7 @@
 }
 
 .console-nav__link:focus-visible {
-  outline: 2px solid var(--yd-accent);
+  outline: 2px solid var(--yd-focus);
   outline-offset: 2px;
 }
 
@@ -216,7 +216,7 @@
 }
 
 .console-link:focus-visible {
-  outline: 2px solid var(--yd-accent);
+  outline: 2px solid var(--yd-focus);
   outline-offset: 2px;
 }
 
@@ -259,7 +259,7 @@ a.agent-card:hover {
 }
 
 a.agent-card:focus-visible {
-  outline: 2px solid var(--yd-accent);
+  outline: 2px solid var(--yd-focus);
   outline-offset: 2px;
 }
 
@@ -381,7 +381,7 @@ a.metric-card:hover {
 }
 
 a.metric-card:focus-visible {
-  outline: 2px solid var(--yd-accent);
+  outline: 2px solid var(--yd-focus);
   outline-offset: 2px;
 }
 
@@ -626,7 +626,7 @@ a.metric-card:focus-visible {
 }
 
 .sales-operator-sidebar__back:focus-visible {
-  outline: 2px solid var(--yd-accent);
+  outline: 2px solid var(--yd-focus);
   outline-offset: 2px;
 }
 

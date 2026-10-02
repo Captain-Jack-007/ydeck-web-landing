@@ -213,7 +213,6 @@ export function AuthShell({
             <BrandMark invert />
           </Link>
           <div className="auth-visual__copy">
-            <p className="auth-kicker">YDeck Cloud</p>
             <h2>Your YDeck workspace, ready when you are.</h2>
             <p>
               Manage your workspace and connect authorized YDeck Desktop devices from one account.
@@ -226,8 +225,10 @@ export function AuthShell({
             <Link className="auth-brand auth-brand--compact" href="/" aria-label="YDeck home">
               <BrandMark />
             </Link>
+            {/* No "ACCOUNT ACCESS" eyebrow: the heading already says what the
+                screen is, and an uppercase label above every one of them is
+                scaffolding rather than information. */}
             <div className="auth-card__heading">
-              <p className="auth-kicker">Account access</p>
               <h1 id="auth-title">{title}</h1>
               <p>{subtitle}</p>
             </div>

@@ -547,3 +547,35 @@ test("Russian landing, waitlist, metadata, and legal copy avoid mixed English fa
   assert.doesNotMatch(russianMetadataSource, /report packs, исходные данные/);
   assert.doesNotMatch(russianMetadataSource, /reporting skills/);
 });
+
+test("planned screens are unreachable without the preview flag", async () => {
+  // A planned route must 404 in a released build. An empty page that renders
+  // anyway reads as a broken feature rather than one that does not exist yet.
+  for (const route of [
+    "sales-operator/conversations",
+    "sales-operator/leads",
+    "sales-operator/setup",
+    "workspace/activity",
+  ]) {
+    const page = await readFile(new URL(`../app/${route}/page.tsx`, import.meta.url), "utf8");
+    assert.match(page, /PlannedScreen/, `${route} should use the shared planned shell`);
+  }
+
+  const shell = await readFile(new URL("../components/console/PlannedScreen.tsx", import.meta.url), "utf8");
+  assert.match(shell, /if \(!PREVIEW\) \{\s*notFound\(\);/);
+  assert.match(shell, /Nothing on\s*\n?\s*this page is example data/);
+});
+
+test("planned screens state what they need instead of inventing it", async () => {
+  for (const route of [
+    "sales-operator/conversations",
+    "sales-operator/leads",
+    "sales-operator/setup",
+    "workspace/activity",
+  ]) {
+    const page = await readFile(new URL(`../app/${route}/page.tsx`, import.meta.url), "utf8");
+    // Each says which endpoint is missing, and carries no sample rows or counts.
+    assert.match(page, /does not expose yet/, `${route} should name the missing capability`);
+    assert.doesNotMatch(page, /\b\d{2,}\b/, `${route} must not contain example figures`);
+  }
+});

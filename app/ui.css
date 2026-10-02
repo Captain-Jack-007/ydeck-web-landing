@@ -56,7 +56,7 @@
 }
 
 .ui-btn:focus-visible {
-  outline: 2px solid var(--yd-accent);
+  outline: 2px solid var(--yd-focus);
   outline-offset: 2px;
 }
 
@@ -395,7 +395,7 @@
 }
 
 .ui-details summary:focus-visible {
-  outline: 2px solid var(--yd-accent);
+  outline: 2px solid var(--yd-focus);
   outline-offset: 2px;
 }
 
@@ -507,7 +507,7 @@
 }
 
 .ui-table-wrap:focus-visible {
-  outline: 2px solid var(--yd-accent);
+  outline: 2px solid var(--yd-focus);
   outline-offset: 2px;
 }
 
@@ -606,7 +606,7 @@
 }
 
 .ui-switch__control:focus-visible {
-  outline: 2px solid var(--yd-accent);
+  outline: 2px solid var(--yd-focus);
   outline-offset: 2px;
 }
 
@@ -883,7 +883,7 @@
 }
 
 .ui-danger > summary:focus-visible {
-  outline: 2px solid var(--yd-accent);
+  outline: 2px solid var(--yd-focus);
   outline-offset: -2px;
 }
 
@@ -982,7 +982,7 @@
 .ui-field select:focus-visible,
 .ui-field textarea:focus-visible {
   border-color: var(--yd-accent);
-  outline: 2px solid var(--yd-accent);
+  outline: 2px solid var(--yd-focus);
   outline-offset: 0;
 }
 
@@ -1013,7 +1013,7 @@
 
 .ui-field__control:focus-within {
   border-color: var(--yd-accent);
-  outline: 2px solid var(--yd-accent);
+  outline: 2px solid var(--yd-focus);
 }
 
 .ui-field__control input {
@@ -1034,5 +1034,49 @@
 .ui-field strong[role="alert"] {
   color: var(--yd-crit);
   font-size: var(--yd-text-sm);
+  font-weight: var(--yd-weight-semibold);
+}
+
+/* --- Coming soon -------------------------------------------------------------
+   Providers that are planned but not built. Dashed and muted so they read as
+   "not yet" at a glance; no date is implied, because there isn't one. */
+
+.ch-soon {
+  margin-top: var(--yd-space-6);
+}
+
+.ch-soon__grid {
+  display: grid;
+  gap: var(--yd-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.ch-soon__item {
+  align-items: center;
+  border: 1px dashed var(--yd-line-strong);
+  border-radius: var(--yd-radius-lg);
+  color: var(--yd-muted);
+  display: flex;
+  font-size: var(--yd-text-sm);
+  gap: var(--yd-space-3);
+  padding: var(--yd-space-4);
+}
+
+.ch-soon__ic {
+  align-items: center;
+  border-radius: var(--yd-radius-md);
+  color: #fff;
+  display: grid;
+  flex: none;
+  height: 34px;
+  /* Faded: the brand colour identifies the provider without suggesting it works. */
+  opacity: 0.55;
+  place-items: center;
+  width: 34px;
+}
+
+.ch-soon__item b {
+  color: var(--yd-ink);
+  display: block;
   font-weight: var(--yd-weight-semibold);
 }
