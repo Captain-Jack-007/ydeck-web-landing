@@ -15,7 +15,8 @@ import { isChannelConnected } from "@/src/lib/sales-operator-channels";
  * failure: only a real fault gets "warning".
  */
 
-export type AttentionTone = "warning" | "info";
+/** Matches the mock's three attention classes. */
+export type AttentionTone = "critical" | "warning" | "info";
 
 /**
  * "fault" is something that is broken or degraded right now. "setup" is work
@@ -34,7 +35,8 @@ export type AttentionItem = {
   title: string;
   description: string;
   actionLabel: string;
-  href: string;
+  /** null when the screen that would resolve this does not exist yet. */
+  href: string | null;
 };
 
 const EXPIRY_WARNING_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;

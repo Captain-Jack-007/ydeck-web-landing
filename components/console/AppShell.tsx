@@ -36,9 +36,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user, signOut } = useAuth();
   const { workspace, workspaces, selectWorkspace } = useWorkspace();
   const { summary } = useBilling();
-  const { connections, status: channelsStatus, instagramEnabled } = useSalesOperatorChannels();
+  const { connections, status: channelsStatus, instagramEnabled, overview } = useSalesOperatorChannels();
 
   const agent = resolveAgentStatus({ channels: connections, status: channelsStatus, instagramEnabled });
+  // Conversations a person still has to answer, from the overview endpoint.
+  const waiting = overview?.waitingForManager ?? 0;
 
   useEffect(() => { setSideOpen(false); setWsOpen(false); setMeOpen(false); }, [pathname]);
 
@@ -135,6 +137,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}>
                     <Icon name={item.icon} />
                     <span>{item.label}</span>
+                    {item.href === "/sales-operator/conversations" && waiting > 0 ? (
+                      <span className="count" aria-label={`${waiting} waiting`}>{waiting}</span>
+                    ) : null}
                     {item.planned ? <span className="nx">Next</span> : null}
                   </Link>
                 );

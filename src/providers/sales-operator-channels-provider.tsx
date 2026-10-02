@@ -16,6 +16,7 @@ import { resolveConnectedInstagramChannel } from "@/src/lib/instagram-oauth-comp
 import { useAuth } from "@/src/providers/auth-provider";
 import { useBilling } from "@/src/providers/billing-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
+import { parseSalesOperatorOverview, type SalesOperatorOverview } from "@/src/lib/sales-operator-overview";
 
 type LoadStatus = "idle" | "loading" | "ready" | "error";
 type ChannelAction = "test" | "refresh" | "pause" | "resume" | "automation" | "disconnect";
@@ -37,6 +38,8 @@ type SalesOperatorChannelsContextValue = {
   instagramEnabled: boolean;
   pendingAction: string | null;
   instagramAuthorization: InstagramAuthorizationState | null;
+  /** Server-reported waiting count and attention items; null when unavailable. */
+  overview: SalesOperatorOverview | null;
   refreshChannels: () => Promise<void>;
   beginInstagramConnection: () => Promise<void>;
   consumeInstagramCallback: (input: { workspaceId: string; authorizationSessionId: string }) => Promise<void>;
@@ -62,6 +65,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
   const { workspace, cacheVersion, hasPermission } = useWorkspace();
   const [status, setStatus] = useState<LoadStatus>("idle");
   const [connections, setConnections] = useState<SalesChannelConnection[]>([]);
+  const [overview, setOverview] = useState<SalesOperatorOverview | null>(null);
   const [connectionsWorkspaceId, setConnectionsWorkspaceId] = useState<string | null>(null);
   const [error, setError] = useState<SafeChannelError | null>(null);
   const [connectionActionError, setConnectionActionError] = useState<{ connectionId: string; error: SafeChannelError } | null>(null);
@@ -120,12 +124,28 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     }
   }, [authStatus, currentWorkspaceId]);
 
+  /**
+   * The overview was already being fetched here and thrown away. It is parsed
+   * and kept now, so Home can show the waiting count and attention items the
+   * server has been reporting all along.
+   */
+  const refreshDependents = useCallback(async (workspaceId: string) => {
+    const [raw] = await Promise.all([
+      salesOperatorApi.getSalesOperatorOverview(workspaceId),
+      salesOperatorApi.reloadSalesOperatorDependents(workspaceId),
+    ]);
+    setOverview(parseSalesOperatorOverview(raw));
+  }, []);
+
   useEffect(() => {
     clearInstagramAuthorization();
     setPendingAction(null);
     void refreshChannels();
+    // The overview was only refreshed after a mutation, so on a fresh load the
+    // waiting count and attention items were never fetched at all.
+    if (currentWorkspaceId) void refreshDependents(currentWorkspaceId);
     return () => activeController.current?.abort();
-  }, [cacheVersion, clearInstagramAuthorization, refreshChannels]);
+  }, [cacheVersion, clearInstagramAuthorization, currentWorkspaceId, refreshChannels, refreshDependents]);
 
   useEffect(() => {
     if (!instagramEnabled) {
@@ -141,9 +161,6 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     }
   }, [instagramEnabled]);
 
-  const refreshDependents = useCallback(async (workspaceId: string) => {
-    await salesOperatorApi.reloadSalesOperatorDependents(workspaceId);
-  }, []);
 
   const beginInstagramConnection = useCallback(async () => {
     if (beginPromise.current) return beginPromise.current;
@@ -359,6 +376,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     instagramEnabled,
     pendingAction,
     instagramAuthorization: visibleInstagramAuthorization,
+    overview,
     refreshChannels,
     beginInstagramConnection,
     consumeInstagramCallback,
@@ -377,6 +395,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
   }), [
     beginInstagramConnection,
     canManage,
+    overview,
     clearInstagramAuthorization,
     confirmInstagramAssets,
     visibleConnections,

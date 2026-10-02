@@ -60,15 +60,108 @@ const SCREENS: Screen[] = [
 ];
 
 /**
- * Regions the app deliberately differs in, as [x, y, width, height] at 1440
- * wide. Each one is a decision recorded in the report, not a tolerance.
+ * A region excluded from the comparison, with the reason it exists.
+ *
+ * Every mask is temporary except the two global ones. Each carries the server
+ * capability that will fill it; when that ships, delete the mask and re-run the
+ * gate rather than leaving a hole in the comparison.
+ *
+ * Masks are applied to BOTH images and drawn on the diff strip, so a reader can
+ * see exactly what was not compared.
  */
-const MASKS: [number, number, number, number][] = [
-  // Top-bar search: there is no search endpoint.
-  [1100, 8, 290, 48],
-  // Account avatar: the mock shows "SS", the app shows real initials.
-  [1370, 8, 60, 48],
+type Mask = {
+  label: string;
+  reason: string;
+  /** null for permanent exclusions. */
+  todo: string | null;
+  /** Screens and states this applies to; omitted means everywhere. */
+  screens?: string[];
+  states?: string[];
+  /** A fixed region, for chrome that cannot move. */
+  box?: [number, number, number, number];
+  /**
+   * Elements to mask, measured at capture time. A fixed rectangle breaks as
+   * soon as anything above it changes height — and the blocks these cover sit
+   * below an attention list whose height depends on the server's own text.
+   * The union of the two measured boxes is masked in both images, so neither
+   * side can leak through the other's gap.
+   */
+  mockSelector?: string;
+  appSelector?: string;
+};
+
+export const MASKS: Mask[] = [
+  {
+    box: [1100, 8, 290, 48],
+    label: "top-bar search",
+    reason: "The console has no search box: there is no search endpoint.",
+    todo: null,
+  },
+  {
+    box: [1370, 8, 60, 48],
+    label: "account avatar",
+    reason: "The mock shows fixed initials; the app shows the signed-in user's.",
+    todo: null,
+  },
+  {
+    mockSelector: "#kpis, .sec-h:has(+ #kpis)",
+    appSelector: "[data-mask='kpis']",
+    label: "Sales Agent results KPI row",
+    reason:
+      "Conversation totals, agent-handled share and median first reply. The overview endpoint "
+      + "exposes conversation and lead counts but not the handled share or reply latency, and the "
+      + "mock's four-figure row cannot be filled honestly from what exists.",
+    todo: "GET .../sales-operator/analytics (exists server-side, entitlement-gated, not yet exposed)",
+    screens: ["home"],
+    states: ["sample"],
+  },
+  {
+    mockSelector: ".card:has(.chart-wrap)",
+    appSelector: "[data-mask='chart']",
+    label: "conversations-per-day chart",
+    reason: "Daily resolved-vs-handed series. No endpoint returns a time series today.",
+    todo: "GET .../sales-operator/analytics",
+    screens: ["home"],
+    states: ["sample"],
+  },
 ];
+
+/** Union of the bounding boxes of everything matching `selector`. */
+async function measure(page: Page, selector: string | undefined): Promise<[number, number, number, number] | null> {
+  if (!selector) return null;
+  return page.evaluate((sel) => {
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const node of document.querySelectorAll(sel)) {
+      const rect = node.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) continue;
+      left = Math.min(left, rect.left);
+      top = Math.min(top, rect.top);
+      right = Math.max(right, rect.right);
+      bottom = Math.max(bottom, rect.bottom);
+    }
+    if (!Number.isFinite(left)) return null;
+    // A little slack for shadows and antialiasing at the edges.
+    return [Math.floor(left) - 2, Math.floor(top) - 2, Math.ceil(right - left) + 4, Math.ceil(bottom - top) + 4];
+  }, selector) as Promise<[number, number, number, number] | null>;
+}
+
+/** The box actually masked: fixed, or the union of both measured boxes. */
+function unionBox(
+  a: [number, number, number, number] | null,
+  b: [number, number, number, number] | null,
+): [number, number, number, number] | null {
+  if (!a) return b;
+  if (!b) return a;
+  const x = Math.min(a[0], b[0]);
+  const y = Math.min(a[1], b[1]);
+  return [x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y];
+}
+
+function masksFor(screen: string, state: string) {
+  return MASKS.filter(
+    (mask) => (!mask.screens || mask.screens.includes(screen)) && (!mask.states || mask.states.includes(state)),
+  );
+}
 
 function apiResponse(pathname: string, state: typeof STATES[string]): unknown {
   if (pathname === "/api/v1/auth/refresh") return { accessToken: "fixture-token" };
@@ -90,6 +183,7 @@ function apiResponse(pathname: string, state: typeof STATES[string]): unknown {
   if (pathname.endsWith("/members")) return { members: state.members };
   if (pathname.includes("/invoices")) return state.invoices;
   if (pathname.endsWith("/sales-operator/channels")) return { connections: state.channels };
+  if (pathname.endsWith("/sales-operator/overview")) return state.overview ?? {};
   return {};
 }
 
@@ -104,7 +198,7 @@ const FREEZE = `
   }
 `;
 
-async function shootMock(browser: Browser, screen: Screen, stateKey: string) {
+async function shootMock(browser: Browser, screen: Screen, stateKey: string, masks: Mask[]) {
   const context = await browser.newContext({
     viewport: VIEWPORT, colorScheme: "light", deviceScaleFactor: 1, timezoneId: TIMEZONE,
   });
@@ -129,11 +223,13 @@ async function shootMock(browser: Browser, screen: Screen, stateKey: string) {
   await page.waitForTimeout(400);
 
   const buffer = await page.screenshot();
+  const boxes = new Map<string, [number, number, number, number] | null>();
+  for (const mask of masks) boxes.set(mask.label, await measure(page, mask.mockSelector));
   await context.close();
-  return buffer;
+  return { buffer, boxes };
 }
 
-async function shootApp(browser: Browser, screen: Screen, stateKey: string) {
+async function shootApp(browser: Browser, screen: Screen, stateKey: string, masks: Mask[]) {
   const state = STATES[stateKey];
   const context = await browser.newContext({
     viewport: VIEWPORT, colorScheme: "light", deviceScaleFactor: 1, timezoneId: TIMEZONE,
@@ -162,8 +258,10 @@ async function shootApp(browser: Browser, screen: Screen, stateKey: string) {
   await settle(page);
 
   const buffer = await page.screenshot();
+  const boxes = new Map<string, [number, number, number, number] | null>();
+  for (const mask of masks) boxes.set(mask.label, await measure(page, mask.appSelector));
   await context.close();
-  return buffer;
+  return { buffer, boxes };
 }
 
 async function settle(page: Page) {
@@ -182,21 +280,43 @@ async function settle(page: Page) {
   await page.waitForTimeout(500);
 }
 
-function maskRegions(png: PNG) {
-  for (const [x, y, width, height] of MASKS) {
-    for (let row = y; row < Math.min(y + height, png.height); row += 1) {
-      for (let column = x; column < Math.min(x + width, png.width); column += 1) {
+/** Paint a region flat in both images so it cannot contribute to the diff. */
+function maskRegions(png: PNG, masks: { box: [number, number, number, number] }[], colour: [number, number, number] = [0, 0, 0]) {
+  for (const { box: [x, y, width, height] } of masks) {
+    for (let row = Math.max(0, y); row < Math.min(y + height, png.height); row += 1) {
+      for (let column = Math.max(0, x); column < Math.min(x + width, png.width); column += 1) {
         const index = (png.width * row + column) << 2;
-        png.data[index] = 0;
-        png.data[index + 1] = 0;
-        png.data[index + 2] = 0;
+        png.data[index] = colour[0];
+        png.data[index + 1] = colour[1];
+        png.data[index + 2] = colour[2];
         png.data[index + 3] = 255;
       }
     }
   }
 }
 
-function compare(mockBuffer: Buffer, appBuffer: Buffer, file: string) {
+/** Outline each masked region on the diff so it is visible, not silent. */
+function outlineMasks(png: PNG, masks: { box: [number, number, number, number] }[]) {
+  const plot = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= png.width || y >= png.height) return;
+    const index = (png.width * y + x) << 2;
+    png.data[index] = 255;
+    png.data[index + 1] = 170;
+    png.data[index + 2] = 0;
+    png.data[index + 3] = 255;
+  };
+  for (const { box: [x, y, width, height] } of masks) {
+    for (let column = x; column < x + width; column += 1) {
+      // Dashed, so a mask outline is never mistaken for a real difference.
+      if (Math.floor(column / 6) % 2 === 0) { plot(column, y); plot(column, y + height - 1); }
+    }
+    for (let row = y; row < y + height; row += 1) {
+      if (Math.floor(row / 6) % 2 === 0) { plot(x, row); plot(x + width - 1, row); }
+    }
+  }
+}
+
+function compare(mockBuffer: Buffer, appBuffer: Buffer, file: string, masks: (Mask & { box: [number, number, number, number] })[]) {
   const mock = PNG.sync.read(mockBuffer);
   const app = PNG.sync.read(appBuffer);
   const width = Math.min(mock.width, app.width);
@@ -211,8 +331,8 @@ function compare(mockBuffer: Buffer, appBuffer: Buffer, file: string) {
   };
   const left = crop(mock);
   const right = crop(app);
-  maskRegions(left);
-  maskRegions(right);
+  maskRegions(left, masks);
+  maskRegions(right, masks);
 
   const diff = new PNG({ width, height });
   const differing = pixelmatch(left.data, right.data, diff.data, width, height, {
@@ -226,6 +346,13 @@ function compare(mockBuffer: Buffer, appBuffer: Buffer, file: string) {
   PNG.bitblt(left, strip, 0, 0, width, height, 0, 0);
   PNG.bitblt(right, strip, 0, 0, width, height, width + 12, 0);
   PNG.bitblt(diff, strip, 0, 0, width, height, width * 2 + 24, 0);
+  // Draw the boxes on all three panels so the exclusions are visible.
+  for (const offset of [0, width + 12, width * 2 + 24]) {
+    outlineMasks(strip, masks.map((mask) => ({
+      ...mask,
+      box: [mask.box[0] + offset, mask.box[1], mask.box[2], mask.box[3]] as [number, number, number, number],
+    })));
+  }
 
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, PNG.sync.write(strip));
@@ -244,11 +371,26 @@ async function main() {
 
   for (const screen of screens) {
     for (const state of screen.states) {
-      const mockShot = await shootMock(browser, screen, state);
-      const appShot = await shootApp(browser, screen, state);
+      const masks = masksFor(screen.name, state);
+      const mockShot = await shootMock(browser, screen, state, masks);
+      const appShot = await shootApp(browser, screen, state, masks);
       const file = path.join(OUT, `${screen.name}__${state}.png`);
-      const { percent, mockHeight, appHeight } = compare(mockShot, appShot, file);
-      const note = mockHeight === appHeight ? "" : ` (mock ${mockHeight}px tall, app ${appHeight}px)`;
+
+      // A selector mask covers the union of where the block sits in each page,
+      // so neither side can leak through a gap in the other.
+      const resolved = masks
+        .map((mask) => ({
+          ...mask,
+          box: mask.box ?? unionBox(mockShot.boxes.get(mask.label) ?? null, appShot.boxes.get(mask.label) ?? null),
+        }))
+        .filter((mask): mask is Mask & { box: [number, number, number, number] } => Boolean(mask.box));
+
+      const { percent, mockHeight, appHeight } = compare(mockShot.buffer, appShot.buffer, file, resolved);
+      const temporary = resolved.filter((mask) => mask.todo).length;
+      const note = [
+        mockHeight === appHeight ? "" : ` (mock ${mockHeight}px tall, app ${appHeight}px)`,
+        temporary ? ` [${temporary} temporary mask${temporary > 1 ? "s" : ""}]` : "",
+      ].join("");
       results.push({ screen: screen.name, state, percent, file, note });
       console.log(`  ${screen.name} / ${state}: ${percent.toFixed(2)}% -> ${file}${note}`);
     }
@@ -267,4 +409,8 @@ async function main() {
   }
 }
 
-void main();
+// Only when run directly: scripts/write-masks-doc.mjs imports MASKS from here,
+// and an import must not launch a browser.
+if (process.argv[1] && /compare\.ts$/.test(process.argv[1])) {
+  void main();
+}

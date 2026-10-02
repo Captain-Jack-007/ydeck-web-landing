@@ -128,6 +128,21 @@ export const sample = {
     page: 1, limit: 10, total: 3, hasNextPage: false,
   },
 
+  /** GET .../sales-operator/overview, in the server's documented shape. */
+  overview: {
+    operational: {
+      conversations: { total: 12, active: 9, waitingForManager: 3 },
+      attention: {
+        total: 3,
+        items: [
+          { type: "HANDOFF_REQUESTED", severity: "critical", entityType: "conversation", entityId: "c01", createdAt: at(-20 * 60 * 1000), explanation: "Timur M. asks for a 15% discount, above policy.", recommendedAction: "Take over the conversation." },
+          { type: "HANDOFF_REQUESTED", severity: "critical", entityType: "conversation", entityId: "c02", createdAt: at(-35 * 60 * 1000), explanation: "Sevara A. reports delivery is 3 days late.", recommendedAction: "Take over the conversation." },
+          { type: "HANDOFF_REQUESTED", severity: "critical", entityType: "conversation", entityId: "c03", createdAt: at(-50 * 60 * 1000), explanation: "Jasur B. asked to talk to a person.", recommendedAction: "Take over the conversation." },
+        ],
+      },
+    },
+  },
+
   permissions: ["sales_operator.channel.manage", "sales_operator.install", "sales_operator.manage", "workspace.members.read"],
 };
 
@@ -202,6 +217,9 @@ export const fresh = {
   },
 
   invoices: { items: [], page: 1, limit: 10, total: 0, hasNextPage: false },
+
+  // No installation yet, which is what the server returns for a fresh workspace.
+  overview: null,
 
   permissions: ["sales_operator.channel.manage", "sales_operator.install", "sales_operator.manage", "workspace.members.read"],
 };

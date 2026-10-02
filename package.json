@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start -p 3005",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/*.test.ts",
+    "test": "node --import tsx --test tests/*.test.ts tests/visual/*.test.ts",
     "visual": "next build && (npx next start -p 3010 & sleep 12 && VISUAL_BASE_URL=http://localhost:3010 tsx tests/visual/capture.ts; kill %1)"
   },
   "dependencies": {

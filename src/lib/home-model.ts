@@ -106,8 +106,19 @@ export function resolveHomeSubtitle(input: {
   ready: boolean;
   /** A channel is erroring, paused, or its authorization is expiring. */
   faultCount: number;
+  /** Conversations waiting for a person, from the overview endpoint. */
+  waiting?: number | null;
 }): string {
   const workspace = input.workspaceName?.trim() || "your workspace";
+
+  // The server reports how many conversations are waiting for a person. When
+  // it does, say so: that is the most useful sentence on the page.
+  if (input.setupComplete && input.connectedChannelCount > 0 && (input.waiting ?? 0) > 0) {
+    const waiting = input.waiting as number;
+    return waiting === 1
+      ? "1 customer is waiting for your team. Sales Agent is handling the rest."
+      : `${waiting} customers are waiting for your team. Sales Agent is handling the rest.`;
+  }
 
   if (input.setupComplete && input.connectedChannelCount > 0) {
     // A connected channel is not the same as a working one. Saying everything

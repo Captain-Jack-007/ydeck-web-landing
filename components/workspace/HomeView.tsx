@@ -16,6 +16,7 @@ import {
   resolvePlanRenewal,
 } from "@/src/lib/home-model";
 import { isChannelConnected } from "@/src/lib/sales-operator-channels";
+import { overviewAttentionItems } from "@/src/lib/sales-operator-overview";
 import { workspaceDisplayName } from "@/src/lib/workspace-name";
 import { resolveAttentionItems } from "@/src/lib/workspace-attention";
 import { useAccount } from "@/src/providers/account-provider";
@@ -94,7 +95,7 @@ export function HomeView() {
   const { security, securityStatus } = useAccount();
   const { summary, status: billingStatus } = useBilling();
   const { devices, status: devicesStatus } = useDevices();
-  const { connections, status: channelsStatus, error: channelsError, instagramEnabled } = useSalesOperatorChannels();
+  const { connections, status: channelsStatus, error: channelsError, instagramEnabled, overview } = useSalesOperatorChannels();
 
   const [greeting, setGreeting] = useState("Welcome back");
   useEffect(() => { setGreeting(greetingFor(new Date().getHours())); }, []);
@@ -121,9 +122,18 @@ export function HomeView() {
   const done = steps.filter((step) => step.done).length;
   const setupComplete = done === steps.length;
 
-  const attention = resolveAttentionItems({
-    channels: connections, channelsStatus, channelsError, desktop, devices, instagramEnabled, now: Date.now(),
-  }).filter((item) => (setupComplete ? true : item.kind === "fault"));
+  // Server-reported items first: a failed reply or a customer waiting is more
+  // urgent than anything derived locally.
+  const attention = [
+    ...overviewAttentionItems(overview, { conversationsAvailable: PREVIEW }),
+    ...resolveAttentionItems({
+      channels: connections, channelsStatus, channelsError, desktop, devices, instagramEnabled, now: Date.now(),
+    }),
+  ].filter((item) => (setupComplete ? true : item.kind === "fault"));
+
+  // The server counts conversations a person still has to answer. This was
+  // being fetched and discarded, so Home showed "—" for a number it had.
+  const waiting = overview?.waitingForManager ?? null;
 
   const ready = channelsStatus === "ready" && devicesStatus !== "loading" && securityLoaded;
   const subtitle = resolveHomeSubtitle({
@@ -132,6 +142,7 @@ export function HomeView() {
     connectedChannelCount: connectedChannels,
     ready,
     faultCount: attention.filter((item) => item.kind === "fault").length,
+    waiting,
   });
 
   const meters = resolveHomeMeters({ usage: summary?.usage ?? [], memberCount, connectedChannelCount: connectedChannels });
@@ -156,13 +167,15 @@ export function HomeView() {
           <dl>
             <div><dt>Channels</dt><dd>{connectedChannels}</dd></div>
             <div><dt>Auto-replies</dt><dd>{resolveAutoReplies(connections)}</dd></div>
-            {/* No conversation endpoint, so there is no count to show. */}
-            <div><dt>Waiting</dt><dd>—</dd></div>
+            <div><dt>Waiting</dt><dd>{waiting ?? "—"}</dd></div>
           </dl>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <Link className={connectedChannels ? "btn sm" : "btn primary sm"} href="/sales-operator/channels">
               {connectedChannels ? "Channels" : "Connect a channel"}
             </Link>
+            {PREVIEW && waiting !== null && waiting > 0 ? (
+              <Link className="btn sm" href="/sales-operator/conversations">Conversations</Link>
+            ) : null}
           </div>
         </div>
       </div>
@@ -301,7 +314,7 @@ export function HomeView() {
 
   /* --- Branch: set up ------------------------------------------------------ */
 
-  const critical = attention.some((item) => item.tone === "warning");
+  const critical = attention.some((item) => item.tone === "critical");
 
   return (
     <>
@@ -325,14 +338,14 @@ export function HomeView() {
               <ul className="attn">
                 {attention.map((item) => (
                   <li key={item.id}>
-                    <span className={`ai ${item.tone === "warning" ? "crit" : "info"}`}>
-                      <Icon name={item.tone === "warning" ? "i-alert" : "i-info"} />
+                    <span className={`ai ${item.tone === "critical" ? "crit" : item.tone === "warning" ? "warn" : "info"}`}>
+                      <Icon name={item.tone === "info" ? "i-info" : "i-alert"} />
                     </span>
                     <div style={{ minWidth: 0 }}>
                       <b>{item.title}</b>
                       <p>{item.description}</p>
                     </div>
-                    <Link className="btn sm" href={item.href}>{item.actionLabel}</Link>
+                    {item.href ? <Link className="btn sm" href={item.href}>{item.actionLabel}</Link> : null}
                   </li>
                 ))}
               </ul>
@@ -350,7 +363,7 @@ export function HomeView() {
               and the whole block is behind the preview flag. */}
           {PREVIEW ? (
             <>
-              <div>
+              <div data-mask="kpis">
                 <div className="sec-h">
                   <h3>Sales Agent results</h3>
                   <span className="tag-next">Next</span>
@@ -372,7 +385,7 @@ export function HomeView() {
                 </div>
               </div>
 
-              <div className="card">
+              <div className="card" data-mask="chart">
                 <div className="card-h">
                   <h2>Conversations per day</h2>
                   <span className="tag-next">Next</span>

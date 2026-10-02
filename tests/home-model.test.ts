@@ -11,6 +11,7 @@ import {
   resolvePlanRenewal,
 } from "@/src/lib/home-model";
 import { isChannelConnected, normalizeConnectionStatus } from "@/src/lib/sales-operator-channels";
+import { parseSalesOperatorOverview, overviewAttentionItems } from "@/src/lib/sales-operator-overview";
 import { resolveAttentionItems } from "@/src/lib/workspace-attention";
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
 import type { WorkspaceBillingSummary } from "@/src/api/types";
@@ -354,4 +355,89 @@ test("the password step says how you signed in only when it can tell", () => {
   const unknown = resolveChecklist({ ...COMPLETE, passwordConfigured: false, authenticationMethods: null })
     .find((item) => item.id === "password");
   assert.doesNotMatch(unknown!.text, /Google/);
+});
+
+/* --- The overview the console was discarding -------------------------------- */
+
+test("the waiting count and attention items are read from the overview", () => {
+  const overview = parseSalesOperatorOverview({
+    operational: {
+      conversations: { total: 12, active: 9, waitingForManager: 3 },
+      attention: {
+        total: 2,
+        items: [
+          { type: "FAILED_REPLY", severity: "critical", entityId: "c1", explanation: "A reply failed.", recommendedAction: "Retry." },
+          { type: "PENDING_APPROVAL", severity: "warning", entityId: "c2", explanation: "A reply needs approval.", recommendedAction: "Review." },
+        ],
+      },
+    },
+  });
+  assert.equal(overview?.waitingForManager, 3);
+  assert.equal(overview?.attention.items.length, 2);
+});
+
+test("a workspace with no Sales Operator installation is not an error", () => {
+  // The server returns SALES_OPERATOR_NOT_INSTALLED, and the client turns that
+  // into null. Home must read it as "nothing to show", not as a failure.
+  assert.equal(parseSalesOperatorOverview(null), null);
+  assert.equal(parseSalesOperatorOverview({ code: "SALES_OPERATOR_NOT_INSTALLED" })?.waitingForManager, 0);
+});
+
+test("malformed overview entries are dropped rather than rendered", () => {
+  const overview = parseSalesOperatorOverview({
+    operational: {
+      conversations: { waitingForManager: -4 },
+      attention: { items: [{ type: "NOT_A_TYPE", explanation: "x" }, { type: "FAILED_REPLY" }, null, "nope"] },
+    },
+  });
+  assert.equal(overview?.waitingForManager, 0, "a negative count is not a count");
+  assert.deepEqual(overview?.attention.items, []);
+});
+
+test("a failed reply points at Channels; a handoff waits for Conversations", () => {
+  const overview = parseSalesOperatorOverview({
+    operational: { attention: { items: [
+      { type: "FAILED_REPLY", severity: "critical", entityId: "c1", explanation: "A reply failed.", recommendedAction: "Retry." },
+      { type: "HANDOFF_REQUESTED", severity: "critical", entityId: "c2", explanation: "Customer waiting.", recommendedAction: "Take over." },
+    ] } },
+  });
+
+  const built = overviewAttentionItems(overview, { conversationsAvailable: false });
+  assert.equal(built[0].href, "/sales-operator/channels", "a channel problem has a screen today");
+  // No Conversations screen yet, so the item is shown without a button rather
+  // than linking somewhere that 404s.
+  assert.equal(built[1].href, null);
+
+  const withScreen = overviewAttentionItems(overview, { conversationsAvailable: true });
+  assert.equal(withScreen[1].href, "/sales-operator/conversations");
+});
+
+test("severity maps to the three attention tones, not two", () => {
+  const overview = parseSalesOperatorOverview({
+    operational: { attention: { items: [
+      { type: "FAILED_REPLY", severity: "critical", entityId: "a", explanation: "x", recommendedAction: "y" },
+      { type: "PENDING_APPROVAL", severity: "warning", entityId: "b", explanation: "x", recommendedAction: "y" },
+    ] } },
+  });
+  const built = overviewAttentionItems(overview, { conversationsAvailable: true });
+  assert.equal(built[0].tone, "critical");
+  assert.equal(built[1].tone, "warning");
+});
+
+test("the subtitle reports the waiting count when the server provides one", () => {
+  const base = { workspaceName: "Oslo Furniture", setupComplete: true, connectedChannelCount: 1, ready: true, faultCount: 3 };
+  assert.equal(
+    resolveHomeSubtitle({ ...base, waiting: 3 }),
+    "3 customers are waiting for your team. Sales Agent is handling the rest.",
+  );
+  assert.equal(
+    resolveHomeSubtitle({ ...base, waiting: 1 }),
+    "1 customer is waiting for your team. Sales Agent is handling the rest.",
+  );
+  // No waiting conversations: the earlier sentences still apply.
+  assert.match(resolveHomeSubtitle({ ...base, waiting: 0 }), /needs? your attention/);
+  assert.equal(
+    resolveHomeSubtitle({ ...base, faultCount: 0, waiting: 0 }),
+    "Sales Agent is handling every conversation.",
+  );
 });
