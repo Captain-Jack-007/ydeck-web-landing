@@ -110,8 +110,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setError(null);
       return;
     }
-    setCurrent(null);
-    setWorkspaces([]);
+    // Deliberately NOT clearing current/workspaces here. refreshWorkspace is
+    // re-created whenever sessionVersion changes, and the auth provider bumps
+    // that in four places. Clearing first meant an increment landing mid-flight
+    // discarded the in-flight result (requestId guard below) while the state
+    // was already null — leaving the workspace permanently unresolved, which in
+    // turn stopped billing and channels from ever being requested.
+    // Keeping the previous value also removes a flicker on every session
+    // refresh; status still reports "loading" for anything that cares.
     setStatus("loading");
     setError(null);
     setCacheVersion((value) => value + 1);

@@ -140,7 +140,22 @@ async function capture(browser: Browser, scenario: Scenario, theme: "light" | "d
   });
 
   await page.goto(`${BASE}${scenario.route}`, { waitUntil: "domcontentloaded" }).catch(() => {});
-  await page.waitForTimeout(3500);
+
+  // Wait for the page to settle rather than guessing a duration: a fixed delay
+  // captured half-loaded states that looked like real empty states.
+  await page
+    .waitForFunction(
+      () => {
+        const body = document.body.innerText;
+        if (!body.trim()) return false;
+        if (document.querySelector(".ui-skeleton, .account-skeleton-card, .workspace-loading")) return false;
+        // "Checking" means a provider has not resolved yet.
+        return !/\bChecking\b/.test(body);
+      },
+      { timeout: 15_000 },
+    )
+    .catch(() => {});
+  await page.waitForTimeout(600);
   if (scenario.prepare) await scenario.prepare(page);
 
   const file = path.join(OUT, `${scenario.name}__${scenario.state}__${theme}__${viewport.width}.png`);
@@ -158,12 +173,19 @@ async function capture(browser: Browser, scenario: Scenario, theme: "light" | "d
   }
   await page.screenshot({ path: file, timeout: 20_000 });
 
-  // Catch the two failures that are easy to miss in a thumbnail.
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  // Catch the failures that are easy to miss in a thumbnail. "Did the app
+  // render at all" has to be one of them: a dead server produces a browser
+  // error page, which has no overflow and no redirect and would otherwise be
+  // reported as a clean pass.
+  const checks = await page.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    rendered: Boolean(document.querySelector(".ap, .auth-page, .yd")),
+    stillLoading: Boolean(document.querySelector(".ui-skeleton, .account-skeleton-card, .workspace-loading")),
+  }));
   const signedOut = page.url().includes("/auth/sign-in");
 
   await context.close();
-  return { file, overflow, signedOut };
+  return { file, ...checks, signedOut };
 }
 
 async function main() {
@@ -175,10 +197,13 @@ async function main() {
   for (const scenario of picked) {
     for (const theme of ["light", "dark"] as const) {
       for (const viewport of VIEWPORTS) {
-        const { file, overflow, signedOut } = await capture(browser, scenario, theme, viewport);
+        const { file, overflow, rendered, stillLoading, signedOut } = await capture(browser, scenario, theme, viewport);
         shots++;
-        if (signedOut) problems.push(`${path.basename(file)} — redirected to sign-in (interception did not satisfy auth)`);
-        if (overflow) problems.push(`${path.basename(file)} — horizontal overflow`);
+        const name = path.basename(file);
+        if (!rendered) problems.push(`${name} — app did not render (server down, or an error page)`);
+        if (signedOut) problems.push(`${name} — redirected to sign-in (interception did not satisfy auth)`);
+        if (stillLoading) problems.push(`${name} — captured mid-load`);
+        if (overflow) problems.push(`${name} — horizontal overflow`);
       }
     }
     process.stdout.write(`  ${scenario.name}__${scenario.state}\n`);

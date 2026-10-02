@@ -325,7 +325,10 @@ test("Channels UI covers eligibility, empty state, confirmation, permissions, an
   assert.match(selection, /safeError\.remediation/);
   assert.match(card, /Enable automated replies\?/);
   assert.match(card, /CRM customers, leads, conversations, messages, and audit history are not deleted/);
-  assert.match(card, /sales_operator\.channel\.manage/);
+  // The permission gate must still be explained, but in plain language:
+  // internal identifiers never appear in user-facing copy.
+  assert.match(card, /channel-management access/);
+  assert.doesNotMatch(card, /sales_operator\.channel\.manage/);
   assert.match(page, /facebookConnections/);
   assert.match(page, /telegramConnections/);
   assert.match(page, /otherConnections/);
