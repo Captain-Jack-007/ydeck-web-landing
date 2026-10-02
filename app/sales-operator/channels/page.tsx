@@ -1,5 +1,5 @@
-import { ChannelsPage } from "@/components/sales-operator/ChannelsPage";
+import { ChannelsView } from "@/components/sales-operator/ChannelsView";
 
 export default function SalesOperatorChannelsPage() {
-  return <ChannelsPage />;
+  return <ChannelsView />;
 }

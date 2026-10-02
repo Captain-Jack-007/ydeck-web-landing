@@ -18,7 +18,7 @@ import path from "node:path";
 import { chromium, type Browser, type Page, type Route } from "playwright";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
-import { STATES } from "./fixtures/mock-data";
+import { STATES, withChannelCase, withRole, type ChannelCase, type RoleCase } from "./fixtures/mock-data";
 
 const BASE = process.env.YDECK_BASE_URL ?? "http://localhost:3005";
 const MOCK = `file://${path.resolve("docs/redesign/ydeck-console.html")}`;
@@ -37,27 +37,63 @@ const arg = (flag: string) => {
 const ONLY = arg("--only");
 const THRESHOLD = Number(arg("--threshold") ?? 3);
 
-/** A screen: where it lives in each, and which mock states to compare. */
+/**
+ * A state to compare, named after the mock's own toggles.
+ *
+ * `workspace` is the "Workspace data" toggle, `channel` the "Instagram" one and
+ * `role` the "Your role" one — so a state name here can be reproduced by hand
+ * in the mock's panel.
+ */
+type State = {
+  name: string;
+  workspace: "sample" | "new";
+  channel?: ChannelCase;
+  role?: RoleCase;
+};
+
 type Screen = {
   name: string;
   /** The mock's hash route. */
   hash: string;
   /** The app's path. */
   route: string;
-  states: string[];
+  states: State[];
 };
 
+const ws = (workspace: "sample" | "new"): State => ({ name: workspace, workspace });
+
 const SCREENS: Screen[] = [
-  { name: "desktop", hash: "#desktop", route: "/desktop-portal", states: ["new", "sample"] },
-  { name: "home", hash: "#home", route: "/workspace", states: ["new", "sample"] },
-  { name: "channels", hash: "#channels", route: "/sales-operator/channels", states: ["new", "sample"] },
-  { name: "devices", hash: "#devices", route: "/settings/devices", states: ["new", "sample"] },
-  { name: "security", hash: "#security", route: "/settings/security", states: ["new", "sample"] },
-  { name: "agents", hash: "#agents", route: "/agents", states: ["sample"] },
-  { name: "members", hash: "#members", route: "/settings/access", states: ["sample"] },
-  { name: "billing", hash: "#billing", route: "/settings/billing", states: ["sample"] },
-  { name: "profile", hash: "#profile", route: "/settings/profile", states: ["sample"] },
+  { name: "desktop", hash: "#desktop", route: "/desktop-portal", states: [ws("new"), ws("sample")] },
+  { name: "home", hash: "#home", route: "/workspace", states: [ws("new"), ws("sample")] },
+  {
+    name: "channels",
+    hash: "#channels",
+    route: "/sales-operator/channels",
+    states: [
+      ws("new"),
+      ws("sample"),
+      { name: "expiring", workspace: "sample", channel: "expiring" },
+      { name: "error", workspace: "sample", channel: "error" },
+      { name: "not-enabled", workspace: "sample", channel: "gated" },
+      { name: "cannot-load", workspace: "sample", channel: "unreachable" },
+      { name: "member", workspace: "sample", role: "member" },
+    ],
+  },
+  { name: "devices", hash: "#devices", route: "/settings/devices", states: [ws("new"), ws("sample")] },
+  { name: "security", hash: "#security", route: "/settings/security", states: [ws("new"), ws("sample")] },
+  { name: "agents", hash: "#agents", route: "/agents", states: [ws("sample")] },
+  { name: "members", hash: "#members", route: "/settings/access", states: [ws("sample")] },
+  { name: "billing", hash: "#billing", route: "/settings/billing", states: [ws("sample")] },
+  { name: "profile", hash: "#profile", route: "/settings/profile", states: [ws("sample")] },
 ];
+
+/** The fixture for a state, with the channel and role cases applied. */
+function stateData(state: State) {
+  let data = STATES[state.workspace];
+  if (state.channel) data = withChannelCase(data, state.channel);
+  if (state.role) data = withRole(data, state.role);
+  return data;
+}
 
 /**
  * A region excluded from the comparison, with the reason it exists.
@@ -163,7 +199,7 @@ function masksFor(screen: string, state: string) {
   );
 }
 
-function apiResponse(pathname: string, state: typeof STATES[string]): unknown {
+function apiResponse(pathname: string, state: ReturnType<typeof stateData>): unknown {
   if (pathname === "/api/v1/auth/refresh") return { accessToken: "fixture-token" };
   if (pathname === "/api/v1/me") return state.user;
   if (pathname === "/api/v1/workspaces") return [state.workspace];
@@ -198,7 +234,7 @@ const FREEZE = `
   }
 `;
 
-async function shootMock(browser: Browser, screen: Screen, stateKey: string, masks: Mask[]) {
+async function shootMock(browser: Browser, screen: Screen, state: State, masks: Mask[]) {
   const context = await browser.newContext({
     viewport: VIEWPORT, colorScheme: "light", deviceScaleFactor: 1, timezoneId: TIMEZONE,
   });
@@ -207,11 +243,17 @@ async function shootMock(browser: Browser, screen: Screen, stateKey: string, mas
   await page.addStyleTag({ content: FREEZE });
 
   // Drive the mock through its own controls rather than its internals.
-  await page.evaluate((key) => {
+  await page.evaluate((toggles) => {
     const panel = document.querySelector<HTMLElement>(".mock-panel");
     if (panel) panel.hidden = false;
-    document.querySelector<HTMLElement>(`button[data-act="mock"][data-k="wsKey"][data-v="${key}"]`)?.click();
-  }, stateKey);
+    for (const [key, value] of toggles) {
+      document.querySelector<HTMLElement>(`button[data-act="mock"][data-k="${key}"][data-v="${value}"]`)?.click();
+    }
+  }, [
+    ["wsKey", state.workspace],
+    ["ch", state.channel ?? "healthy"],
+    ["role", state.role ?? "owner"],
+  ] as [string, string][]);
   await page.evaluate((hash) => { window.location.hash = hash; }, screen.hash);
   await page.evaluate(() => {
     const panel = document.querySelector<HTMLElement>(".mock-panel");
@@ -229,8 +271,8 @@ async function shootMock(browser: Browser, screen: Screen, stateKey: string, mas
   return { buffer, boxes };
 }
 
-async function shootApp(browser: Browser, screen: Screen, stateKey: string, masks: Mask[]) {
-  const state = STATES[stateKey];
+async function shootApp(browser: Browser, screen: Screen, state: State, masks: Mask[]) {
+  const data = stateData(state);
   const context = await browser.newContext({
     viewport: VIEWPORT, colorScheme: "light", deviceScaleFactor: 1, timezoneId: TIMEZONE,
   });
@@ -246,10 +288,21 @@ async function shootApp(browser: Browser, screen: Screen, stateKey: string, mask
   // leaves the app stuck loading.
   await page.route("**/api/v1/**", async (route: Route) => {
     const { pathname } = new URL(route.request().url());
+
+    // "Can't load" is a failing channels request, not a different payload.
+    if (state.channel === "unreachable" && pathname.endsWith("/sales-operator/channels")) {
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ code: "CLOUD_UNAVAILABLE", requestId: "req_7f3a91c2" }),
+      });
+      return;
+    }
+
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(apiResponse(pathname, state)),
+      body: JSON.stringify(apiResponse(pathname, data)),
     });
   });
 
@@ -371,10 +424,10 @@ async function main() {
 
   for (const screen of screens) {
     for (const state of screen.states) {
-      const masks = masksFor(screen.name, state);
+      const masks = masksFor(screen.name, state.name);
       const mockShot = await shootMock(browser, screen, state, masks);
       const appShot = await shootApp(browser, screen, state, masks);
-      const file = path.join(OUT, `${screen.name}__${state}.png`);
+      const file = path.join(OUT, `${screen.name}__${state.name}.png`);
 
       // A selector mask covers the union of where the block sits in each page,
       // so neither side can leak through a gap in the other.
@@ -391,8 +444,8 @@ async function main() {
         mockHeight === appHeight ? "" : ` (mock ${mockHeight}px tall, app ${appHeight}px)`,
         temporary ? ` [${temporary} temporary mask${temporary > 1 ? "s" : ""}]` : "",
       ].join("");
-      results.push({ screen: screen.name, state, percent, file, note });
-      console.log(`  ${screen.name} / ${state}: ${percent.toFixed(2)}% -> ${file}${note}`);
+      results.push({ screen: screen.name, state: state.name, percent, file, note });
+      console.log(`  ${screen.name} / ${state.name}: ${percent.toFixed(2)}% -> ${file}${note}`);
     }
   }
 

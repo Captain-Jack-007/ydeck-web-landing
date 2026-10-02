@@ -315,9 +315,10 @@ test("safe Sales Operator errors redact raw provider details and retain support 
 });
 
 test("Channels UI covers eligibility, empty state, confirmation, permissions, and provider preservation", async () => {
-  const page = await readFile(new URL("../components/sales-operator/ChannelsPage.tsx", import.meta.url), "utf8");
+  // The page and the card are one component since the port from the mock.
+  const page = await readFile(new URL("../components/sales-operator/ChannelsView.tsx", import.meta.url), "utf8");
   const selection = await readFile(new URL("../components/sales-operator/InstagramAssetSelection.tsx", import.meta.url), "utf8");
-  const card = await readFile(new URL("../components/sales-operator/ChannelConnectionCard.tsx", import.meta.url), "utf8");
+  const card = page;
 
   assert.match(page, /eligible professional account linked through Meta/);
   assert.match(selection, /No eligible Instagram Professional account/);
@@ -327,7 +328,8 @@ test("Channels UI covers eligibility, empty state, confirmation, permissions, an
   assert.match(card, /CRM customers, leads, conversations, messages, and audit history are not deleted/);
   // The permission gate must still be explained, but in plain language:
   // internal identifiers never appear in user-facing copy.
-  assert.match(card, /channel-management access/);
+  // The permission gate is explained without naming an internal identifier.
+  assert.match(card, /Only owners and admins can connect channels/);
   assert.doesNotMatch(card, /sales_operator\.channel\.manage/);
   assert.match(page, /facebookConnections/);
   assert.match(page, /telegramConnections/);
@@ -417,7 +419,7 @@ test("Desktop continuation is guarded and uses only the allowlisted contract", a
 test("frontend state and UI never handle OAuth codes, Meta tokens, grants, credentials, or raw IDs as primary copy", async () => {
   const provider = await readFile(new URL("../src/providers/sales-operator-channels-provider.tsx", import.meta.url), "utf8");
   const selection = await readFile(new URL("../components/sales-operator/InstagramAssetSelection.tsx", import.meta.url), "utf8");
-  const card = await readFile(new URL("../components/sales-operator/ChannelConnectionCard.tsx", import.meta.url), "utf8");
+  const card = await readFile(new URL("../components/sales-operator/ChannelsView.tsx", import.meta.url), "utf8");
   const combined = `${provider}\n${selection}\n${card}`;
   assert.doesNotMatch(combined, /authorizationCode|accessToken|credentialId|authorizationGrantId|ciphertext|grantedScopes/);
   assert.doesNotMatch(card, /connection\.externalAccountId/);
@@ -437,7 +439,7 @@ test("the exact Sales Operator package and worker model is used without a Sales 
 test("responsive and accessibility contracts are present on channel and asset controls", async () => {
   const styles = await readFile(new URL("../app/sales-operator/sales-operator.css", import.meta.url), "utf8");
   const selection = await readFile(new URL("../components/sales-operator/InstagramAssetSelection.tsx", import.meta.url), "utf8");
-  const card = await readFile(new URL("../components/sales-operator/ChannelConnectionCard.tsx", import.meta.url), "utf8");
+  const card = await readFile(new URL("../components/sales-operator/ChannelsView.tsx", import.meta.url), "utf8");
   assert.match(styles, /@media \(max-width: 1020px\)/);
   assert.match(styles, /@media \(max-width: 760px\)/);
   assert.match(styles, /@media \(max-width: 480px\)/);

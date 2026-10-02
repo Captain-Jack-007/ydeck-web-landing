@@ -74,9 +74,9 @@ export const sample = {
     lastOutboundDeliveryAt: at(-60 * 1000),
     lastHealthCheckAt: at(-5 * 60 * 1000),
     lastHealthyAt: at(-5 * 60 * 1000),
-    lastErrorAt: null,
-    safeErrorCode: null,
-    safeErrorMessage: null,
+    lastErrorAt: null as string | null,
+    safeErrorCode: null as string | null,
+    safeErrorMessage: null as string | null,
     revision: 3,
   }],
 
@@ -231,3 +231,59 @@ export const STATES: Record<string, MockState> = {
   sample: sample as MockState,
   new: fresh as unknown as MockState,
 };
+
+
+/* --- Channel and role variants, matching the mock's own toggles ------------- */
+
+/**
+ * The mock's "Instagram" and "Your role" toggles, applied to a state.
+ *
+ * The mock changes one in-memory flag; the API has no such flag, so each case
+ * is expressed as the channel record or permission set that would actually
+ * produce it.
+ */
+export type ChannelCase = "healthy" | "expiring" | "error" | "gated" | "unreachable";
+export type RoleCase = "owner" | "member";
+
+export function withChannelCase(state: MockState, which: ChannelCase): MockState {
+  const [channel] = state.channels;
+  if (!channel) return state;
+
+  if (which === "gated") {
+    return {
+      ...state,
+      // The entitlement is off, which is how the server reports "not enabled".
+      billing: {
+        ...state.billing,
+        entitlements: { booleans: { "agents.sales_operator.instagram_enabled": false } },
+      },
+    };
+  }
+
+  if (which === "unreachable") {
+    // Signalled by the harness, which fails the channels request itself.
+    return { ...state, channels: [] as typeof state.channels };
+  }
+
+  const variants: Record<"healthy" | "expiring" | "error", Partial<typeof channel>> = {
+    healthy: {},
+    expiring: { authorizationExpiresAt: new Date(Date.parse("2026-10-04T00:00:00.000Z")).toISOString() },
+    error: {
+      safeErrorCode: "channel_authorization_invalid",
+      safeErrorMessage: "Messages stopped arriving at 13:40",
+      lastErrorAt: new Date(Date.parse("2026-10-01T13:40:00.000Z")).toISOString(),
+    },
+  };
+
+  return { ...state, channels: [{ ...channel, ...variants[which] }] };
+}
+
+export function withRole(state: MockState, role: RoleCase): MockState {
+  if (role === "owner") return state;
+  return {
+    ...state,
+    workspace: { ...state.workspace, role: "member" },
+    // A member keeps workspace.read and loses channel management.
+    permissions: ["workspace.members.read"],
+  };
+}
