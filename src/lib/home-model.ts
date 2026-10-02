@@ -36,6 +36,8 @@ export type ChecklistInput = {
   connectedChannelCount: number;
   /** null while the member list is unknown. */
   memberCount: number | null;
+  /** Sign-in methods on the account, used to word the password step. */
+  authenticationMethods?: string[] | null;
 };
 
 export function resolveChecklist(input: ChecklistInput): ChecklistStep[] {
@@ -70,7 +72,12 @@ export function resolveChecklist(input: ChecklistInput): ChecklistStep[] {
       id: "password",
       done: input.passwordConfigured === true,
       title: "Set a password",
-      text: "A password is a backup sign-in if you joined with Google.",
+      // The mock's wording, used when we can see that Google is the only way
+      // in. Otherwise the general sentence, because asserting how someone
+      // signed up when we cannot tell would be a guess.
+      text: (input.authenticationMethods ?? []).includes("google")
+        ? "You signed up with Google; a password is a backup sign-in."
+        : "A password is a backup sign-in if you have not set one.",
       href: "/settings/security",
       action: "Set password",
     },

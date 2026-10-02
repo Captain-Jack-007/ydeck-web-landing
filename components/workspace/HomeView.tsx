@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Activity, ArrowRight, Check, Monitor, Plug, TriangleAlert, Info } from "lucide-react";
-import { Card, CardHeader, StatusPill } from "@/components/ui";
-import { Logo } from "@/components/ui/Logo";
+import { Icon } from "@/components/console/IconSprite";
+import { PREVIEW } from "@/components/console/nav";
 import { listWorkspaceMembers } from "@/src/api/workspace";
 import { groupDevices, resolveAgentStatus } from "@/src/lib/agent-status";
 import { getDesktopConnectionSummary } from "@/src/lib/desktop-portal";
@@ -17,6 +16,7 @@ import {
   resolvePlanRenewal,
 } from "@/src/lib/home-model";
 import { isChannelConnected } from "@/src/lib/sales-operator-channels";
+import { workspaceDisplayName } from "@/src/lib/workspace-name";
 import { resolveAttentionItems } from "@/src/lib/workspace-attention";
 import { useAccount } from "@/src/providers/account-provider";
 import { useAuth } from "@/src/providers/auth-provider";
@@ -25,36 +25,67 @@ import { useDevices } from "@/src/providers/device-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
+/**
+ * Home, ported from V.home() in docs/redesign/ydeck-console.html.
+ *
+ * Same elements, nesting, class names and copy as the mock; demo values are
+ * replaced with real hooks. The mock branches on its "Workspace data" toggle;
+ * here the same branch is decided by the data — an unfinished setup gets the
+ * checklist, a finished one gets the attention list.
+ *
+ * Two blocks in the mock's finished-workspace branch ("Sales Agent results" and
+ * "Conversations per day") need conversation data no endpoint provides. The
+ * mock marks them "Next" itself. They render as layout with no figures, behind
+ * the preview flag, so nothing is invented and nothing fake ships.
+ */
+
 function greetingFor(hour: number) {
   if (hour < 12) return "Good morning";
   if (hour < 18) return "Good afternoon";
   return "Good evening";
 }
 
-/**
- * Member count for the "Invite a teammate" step.
- *
- * There is no members provider, and the count must come from the same endpoint
- * the Members page reads rather than being inferred from billing seats — a seat
- * allowance is not a headcount. null means unknown, which keeps the step
- * pending instead of guessing.
- */
+/** Member count for the "Invite a teammate" step; null while unknown. */
 function useMemberCount(workspaceId: string | null) {
   const [count, setCount] = useState<number | null>(null);
-
   useEffect(() => {
-    if (!workspaceId) {
-      setCount(null);
-      return;
-    }
+    if (!workspaceId) { setCount(null); return; }
     let active = true;
     listWorkspaceMembers(workspaceId)
       .then((members) => { if (active) setCount(members.length); })
       .catch(() => { if (active) setCount(null); });
     return () => { active = false; };
   }, [workspaceId]);
-
   return count;
+}
+
+function Meter({ label, used, limit, zero }: { label: string; used: number; limit: number | null; zero?: string }) {
+  if (!limit) {
+    return (
+      <div className="usage-row">
+        <div className="l"><span>{label}</span><span>{zero ?? "—"}</span></div>
+        <div className="meter"><i style={{ width: 0 }} /></div>
+      </div>
+    );
+  }
+  const percent = Math.min(100, (used / limit) * 100);
+  return (
+    <div className="usage-row">
+      <div className="l">
+        <span>{label}</span>
+        <span>{used.toLocaleString("en-US")} / {limit.toLocaleString("en-US")}</span>
+      </div>
+      <div
+        className={`meter${percent >= 90 ? " warn" : ""}`}
+        role="meter"
+        aria-valuenow={used}
+        aria-valuemax={limit}
+        aria-label={label}
+      >
+        <i style={{ width: `${percent}%` }} />
+      </div>
+    </div>
+  );
 }
 
 export function HomeView() {
@@ -74,14 +105,10 @@ export function HomeView() {
   const agent = resolveAgentStatus({ channels: connections, status: channelsStatus, instagramEnabled });
   const connectedChannels = connections.filter((channel) => isChannelConnected(channel.status)).length;
 
-  // Security summary is authoritative; the session user record is the fallback
-  // so a slow /security call does not make a verified email look unverified for
-  // longer than it has to.
   const securityLoaded = securityStatus === "ready" || securityStatus === "error";
   const emailVerified = security?.emailVerified ?? (securityLoaded ? user?.emailVerified ?? null : null);
   const methods = security?.authenticationMethods ?? user?.authenticationMethods ?? null;
-  const passwordConfigured = security?.passwordConfigured
-    ?? (methods ? methods.includes("email_password") : null);
+  const passwordConfigured = security?.passwordConfigured ?? (methods ? methods.includes("email_password") : null);
 
   const steps = resolveChecklist({
     computerCount: grouped.computerCount,
@@ -89,230 +116,279 @@ export function HomeView() {
     passwordConfigured,
     connectedChannelCount: connectedChannels,
     memberCount,
+    authenticationMethods: methods,
   });
-  const doneCount = steps.filter((step) => step.done).length;
-  const setupComplete = doneCount === steps.length;
+  const done = steps.filter((step) => step.done).length;
+  const setupComplete = done === steps.length;
 
-  // While the checklist is on screen, unstarted setup work belongs to it alone.
-  const faults = resolveAttentionItems({
-    channels: connections, channelsStatus, channelsError, desktop, instagramEnabled, now: Date.now(),
+  const attention = resolveAttentionItems({
+    channels: connections, channelsStatus, channelsError, desktop, devices, instagramEnabled, now: Date.now(),
   }).filter((item) => (setupComplete ? true : item.kind === "fault"));
 
   const ready = channelsStatus === "ready" && devicesStatus !== "loading" && securityLoaded;
   const subtitle = resolveHomeSubtitle({
-    workspaceName: workspace?.name ?? null,
+    workspaceName: workspaceDisplayName(workspace, user),
     setupComplete,
     connectedChannelCount: connectedChannels,
     ready,
-    faultCount: faults.filter((item) => item.kind === "fault").length,
+    faultCount: attention.filter((item) => item.kind === "fault").length,
   });
 
   const meters = resolveHomeMeters({ usage: summary?.usage ?? [], memberCount, connectedChannelCount: connectedChannels });
-
-  // Everything in the mock's left column for a fully set-up workspace — the
-  // waiting-conversation list, agent results, the per-day chart — needs
-  // conversation data the API does not expose, so with setup finished and no
-  // faults there is genuinely nothing to put there. Rather than leave half the
-  // page blank, the product cards spread across the full width.
-  const showChecklist = !setupComplete;
-  const showActivity = connectedChannels === 0;
-  const hasLeftColumn = faults.length > 0 || showChecklist || showActivity;
-  const olderPairings = grouped.pairingCount - grouped.computerCount;
+  const slides = meters.find((meter) => meter.id === "slides");
   const firstName = user?.displayName?.trim().split(/\s+/)[0] ?? null;
+  const olderPairings = grouped.pairingCount - grouped.computerCount;
+
+  /* --- The two side cards, identical in both branches ---------------------- */
+
+  const productCards = (
+    <>
+      <div className="card">
+        <div className="prod">
+          <div className="prod-top">
+            <span className="prod-ic"><svg aria-hidden><use href="#yw" /></svg></span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <b>Sales Agent</b>
+              <div className="muted" style={{ fontSize: 13 }}>Customer conversations on connected channels</div>
+            </div>
+            <span className={`pill ${agent.tone}`}>{agent.label}</span>
+          </div>
+          <dl>
+            <div><dt>Channels</dt><dd>{connectedChannels}</dd></div>
+            <div><dt>Auto-replies</dt><dd>{resolveAutoReplies(connections)}</dd></div>
+            {/* No conversation endpoint, so there is no count to show. */}
+            <div><dt>Waiting</dt><dd>—</dd></div>
+          </dl>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Link className={connectedChannels ? "btn sm" : "btn primary sm"} href="/sales-operator/channels">
+              {connectedChannels ? "Channels" : "Connect a channel"}
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="prod">
+          <div className="prod-top">
+            <span className="prod-ic dk"><Icon name="i-desktop" /></span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <b>YDeck Desktop</b>
+              <div className="muted" style={{ fontSize: 13 }}>Documents into editable presentations</div>
+            </div>
+            <span className={`pill ${grouped.computerCount ? "ok" : "idle"}`}>
+              {grouped.computerCount ? "Connected" : "Not paired"}
+            </span>
+          </div>
+          <dl>
+            <div><dt>Computers</dt><dd>{grouped.computerCount}</dd></div>
+            <div><dt>Pairings</dt><dd>{grouped.pairingCount}</dd></div>
+            <div>
+              <dt>Slides</dt>
+              <dd className="tnum">
+                {(slides?.used ?? 0).toLocaleString("en-US")}
+                {slides?.limit
+                  ? <span className="muted" style={{ fontWeight: 500, fontSize: 12.5 }}> / {slides.limit.toLocaleString("en-US")}</span>
+                  : null}
+              </dd>
+            </div>
+          </dl>
+          {olderPairings > 0 ? (
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+              {olderPairings} older pairing{olderPairings > 1 ? "s" : ""} for the same computer can be tidied up.
+            </p>
+          ) : null}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Link className="btn sm" href="/settings/devices">Devices</Link>
+            <Link className="btn sm" href="/desktop-portal">Desktop overview</Link>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+
+  const planCard = (
+    <div className="card">
+      <div className="card-h">
+        <h2>Plan and usage</h2>
+        <div className="end">
+          <Link className="link" href="/settings/billing">Billing <Icon name="i-arrow" size={14} /></Link>
+        </div>
+      </div>
+      <div className="card-b usage">
+        <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+          <b style={{ fontSize: 18 }}>{resolvePlanName(summary, billingStatus)}</b>
+          <span className="muted" style={{ fontSize: 13 }}>{resolvePlanRenewal(summary)}</span>
+        </div>
+        {meters.map((meter) => (
+          <Meter key={meter.id} label={meter.label} used={meter.used} limit={meter.limit} zero={meter.zeroLabel} />
+        ))}
+      </div>
+    </div>
+  );
+
+  const greet = (
+    <div className="hello">
+      <div>
+        <h2>{firstName ? `${greeting}, ${firstName}` : greeting}</h2>
+        <p>{subtitle}</p>
+      </div>
+      {!setupComplete ? (
+        <div className="end">
+          <Link className="btn primary" href="/sales-operator/channels">
+            <Icon name="i-chan" /> Connect a channel
+          </Link>
+        </div>
+      ) : null}
+    </div>
+  );
+
+  /* --- Branch: setup unfinished -------------------------------------------- */
+
+  if (!setupComplete) {
+    return (
+      <>
+        {greet}
+        <div className="grid-main">
+          <div className="stack">
+            <div className="card">
+              <div className="card-h">
+                <h2>Get your workspace ready</h2>
+                <div className="end">
+                  <span className="mono muted" style={{ fontSize: 12.5 }}>{done} of {steps.length} done</span>
+                </div>
+              </div>
+              <div className="card-b" style={{ paddingBottom: 4 }}>
+                <div className="progress">
+                  <div
+                    className="meter"
+                    role="progressbar"
+                    aria-valuenow={done}
+                    aria-valuemin={0}
+                    aria-valuemax={steps.length}
+                    aria-label="Setup progress"
+                  >
+                    <i style={{ width: `${(done / steps.length) * 100}%` }} />
+                  </div>
+                </div>
+              </div>
+              <ul className="checklist">
+                {steps.map((step) => (
+                  <li key={step.id} className={step.done ? "done" : ""}>
+                    <span className="ck">{step.done ? <Icon name="i-check" size={14} /> : null}</span>
+                    <div><b>{step.title}</b><p>{step.text}</p></div>
+                    {step.done ? null : <Link className="btn sm" href={step.href}>{step.action}</Link>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="card">
+              <div className="card-h"><h2>Agent activity</h2></div>
+              <div className="empty">
+                <div className="empty-mark"><Icon name="i-activity" /></div>
+                <b>Nothing to supervise yet</b>
+                <p>Once Sales Agent is answering on a channel, every reply, escalation and handoff appears here.</p>
+                <Link className="btn primary" href="/sales-operator/channels">Connect a channel</Link>
+              </div>
+            </div>
+          </div>
+
+          <div className="stack">{productCards}{planCard}</div>
+        </div>
+      </>
+    );
+  }
+
+  /* --- Branch: set up ------------------------------------------------------ */
+
+  const critical = attention.some((item) => item.tone === "warning");
 
   return (
     <>
-      <header className="hm-hello">
-        <div>
-          <h2>{firstName ? `${greeting}, ${firstName}` : greeting}</h2>
-          <p>{subtitle}</p>
-        </div>
-        {connectedChannels === 0 ? (
-          <div className="hm-hello__end">
-            <Link className="ui-btn ui-btn--primary" href="/sales-operator/channels">
-              <Plug aria-hidden size={16} /> Connect a channel
-            </Link>
-          </div>
-        ) : null}
-      </header>
-
-      <div className={hasLeftColumn ? "hm-main" : "hm-main hm-main--wide"}>
-        {hasLeftColumn ? (
-        <div className="hm-stack">
-          {faults.length > 0 ? (
-            <Card>
-              <CardHeader
-                title="Needs attention"
-                end={<StatusPill tone="crit">{faults.length} item{faults.length > 1 ? "s" : ""}</StatusPill>}
-              />
-              <ul className="hm-attn">
-                {faults.map((item) => (
-                  <li key={item.id}>
-                    <span className={`hm-attn__ic hm-attn__ic--${item.tone === "warning" ? "warn" : "info"}`} aria-hidden>
-                      {item.tone === "warning" ? <TriangleAlert size={16} /> : <Info size={16} />}
+      {greet}
+      <div className="grid-main">
+        <div className="stack">
+          <div className="card">
+            <div className="card-h">
+              <h2>Needs attention</h2>
+              <div className="end">
+                {attention.length
+                  ? (
+                    <span className={`pill ${critical ? "crit" : "warn"}`}>
+                      {attention.length} item{attention.length > 1 ? "s" : ""}
                     </span>
-                    <div>
+                  )
+                  : <span className="pill ok">All clear</span>}
+              </div>
+            </div>
+            {attention.length ? (
+              <ul className="attn">
+                {attention.map((item) => (
+                  <li key={item.id}>
+                    <span className={`ai ${item.tone === "warning" ? "crit" : "info"}`}>
+                      <Icon name={item.tone === "warning" ? "i-alert" : "i-info"} />
+                    </span>
+                    <div style={{ minWidth: 0 }}>
                       <b>{item.title}</b>
                       <p>{item.description}</p>
                     </div>
-                    <Link className="ui-btn ui-btn--secondary ui-btn--sm" href={item.href}>{item.actionLabel}</Link>
+                    <Link className="btn sm" href={item.href}>{item.actionLabel}</Link>
                   </li>
                 ))}
               </ul>
-            </Card>
-          ) : null}
+            ) : (
+              <div className="empty">
+                <div className="empty-mark"><Icon name="i-check" /></div>
+                <b>Nothing needs you right now</b>
+                <p>Escalations, channel problems and setup steps show up here.</p>
+              </div>
+            )}
+          </div>
 
-          {showChecklist ? (
-            <Card>
-              <CardHeader
-                title="Get your workspace ready"
-                end={<span className="ui-mono hm-count">{doneCount} of {steps.length} done</span>}
-              />
-              <div className="hm-progress-row">
-                <div
-                  className="hm-meter"
-                  role="progressbar"
-                  aria-valuenow={doneCount}
-                  aria-valuemin={0}
-                  aria-valuemax={steps.length}
-                  aria-label="Setup progress"
-                >
-                  <i style={{ width: `${(doneCount / steps.length) * 100}%` }} />
+          {/* The mock marks both of these "Next". They need conversation data no
+              endpoint provides, so the layout is here and the figures are not —
+              and the whole block is behind the preview flag. */}
+          {PREVIEW ? (
+            <>
+              <div>
+                <div className="sec-h">
+                  <h3>Sales Agent results</h3>
+                  <span className="tag-next">Next</span>
+                  <span className="muted" style={{ fontSize: 13 }}>Needs conversation data from the API</span>
+                </div>
+                <div className="kpis">
+                  {([
+                    ["Conversations", "last 14 days"],
+                    ["Handled by agent", "of all conversations"],
+                    ["Leads qualified", "last 14 days"],
+                    ["Median first reply", "no comparison yet"],
+                  ] as [string, string][]).map(([label, note]) => (
+                    <div className="card kpi" key={label}>
+                      <span className="lbl">{label}</span>
+                      <span className="val">—</span>
+                      <span className="delta">{note}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
-              <ul className="hm-check">
-                {steps.map((step) => (
-                  <li key={step.id} data-done={step.done}>
-                    <span className="hm-check__box" aria-hidden>{step.done ? <Check size={14} /> : null}</span>
-                    <div>
-                      <b>{step.title}</b>
-                      <p>{step.text}</p>
-                    </div>
-                    {step.done ? null : (
-                      <Link className="ui-btn ui-btn--secondary ui-btn--sm" href={step.href}>{step.action}</Link>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          ) : null}
 
-          {/* No activity endpoint exists. With a channel connected there is
-              nothing honest to show, so the card is omitted rather than left
-              permanently empty. */}
-          {showActivity ? (
-            <Card>
-              <CardHeader title="Agent activity" />
-              <div className="hm-empty">
-                <span className="hm-empty__mark" aria-hidden><Activity size={22} /></span>
-                <b>Nothing to supervise yet</b>
-                <p>Once Sales Agent is answering on a channel, every reply, escalation and handoff appears here.</p>
-                <Link className="ui-btn ui-btn--primary" href="/sales-operator/channels">Connect a channel</Link>
+              <div className="card">
+                <div className="card-h">
+                  <h2>Conversations per day</h2>
+                  <span className="tag-next">Next</span>
+                  <span className="sub">Last 14 days</span>
+                </div>
+                <div className="empty">
+                  <div className="empty-mark"><Icon name="i-activity" /></div>
+                  <b>No conversation history yet</b>
+                  <p>This chart needs a conversation endpoint, which the API does not expose yet.</p>
+                </div>
               </div>
-            </Card>
+            </>
           ) : null}
         </div>
-        ) : null}
 
-        <div className="hm-stack">
-          <Card>
-            <div className="hm-prod">
-              <div className="hm-prod__top">
-                <span className="hm-prod__ic"><Logo size={24} variant="symbol" invert /></span>
-                <div>
-                  <b>Sales Agent</b>
-                  <small>Customer conversations on connected channels</small>
-                </div>
-                <StatusPill tone={agent.tone}>{agent.label}</StatusPill>
-              </div>
-              <dl>
-                <div><dt>Channels</dt><dd className="ui-tnum">{connectedChannels}</dd></div>
-                <div><dt>Auto-replies</dt><dd>{resolveAutoReplies(connections)}</dd></div>
-                <div><dt>Waiting</dt><dd>—</dd></div>
-              </dl>
-              <div className="hm-prod__act">
-                <Link
-                  className={`ui-btn ui-btn--sm ${connectedChannels === 0 ? "ui-btn--primary" : "ui-btn--secondary"}`}
-                  href="/sales-operator/channels"
-                >
-                  {connectedChannels === 0 ? "Connect a channel" : "Channels"}
-                </Link>
-              </div>
-            </div>
-          </Card>
-
-          <Card>
-            <div className="hm-prod">
-              <div className="hm-prod__top">
-                <span className="hm-prod__ic hm-prod__ic--ink"><Monitor size={20} /></span>
-                <div>
-                  <b>YDeck Desktop</b>
-                  <small>Documents into editable presentations</small>
-                </div>
-                <StatusPill tone={grouped.computerCount > 0 ? "ok" : "idle"}>
-                  {grouped.computerCount > 0 ? "Connected" : "Not paired"}
-                </StatusPill>
-              </div>
-              <dl>
-                <div><dt>Computers</dt><dd className="ui-tnum">{grouped.computerCount}</dd></div>
-                <div><dt>Pairings</dt><dd className="ui-tnum">{grouped.pairingCount}</dd></div>
-                <div>
-                  <dt>Slides</dt>
-                  <dd className="ui-tnum">
-                    {meters[0].used.toLocaleString("en-US")}
-                    {meters[0].limit ? <span> / {meters[0].limit.toLocaleString("en-US")}</span> : null}
-                  </dd>
-                </div>
-              </dl>
-              {olderPairings > 0 ? (
-                <p className="hm-prod__note">
-                  {olderPairings} older pairing{olderPairings > 1 ? "s" : ""} for the same computer can be tidied up.
-                </p>
-              ) : null}
-              <div className="hm-prod__act">
-                <Link className="ui-btn ui-btn--secondary ui-btn--sm" href="/settings/devices">Devices</Link>
-                <Link className="ui-btn ui-btn--ghost ui-btn--sm" href="/desktop-portal">Desktop overview</Link>
-              </div>
-            </div>
-          </Card>
-
-          <Card>
-            <CardHeader
-              title="Plan and usage"
-              end={<Link className="ui-link" href="/settings/billing">Billing <ArrowRight aria-hidden size={14} /></Link>}
-            />
-            <div className="hm-usage">
-              <div className="hm-usage__plan">
-                <b>{resolvePlanName(summary, billingStatus)}</b>
-                <span>{resolvePlanRenewal(summary)}</span>
-              </div>
-              {meters.map((meter) => {
-                const pct = meter.limit ? Math.min(100, (meter.used / meter.limit) * 100) : 0;
-                return (
-                  <div className="hm-usage__row" key={meter.id}>
-                    <div className="hm-usage__l">
-                      <span>{meter.label}</span>
-                      <span>
-                        {meter.limit
-                          ? `${meter.used.toLocaleString("en-US")} / ${meter.limit.toLocaleString("en-US")}`
-                          : meter.zeroLabel ?? "—"}
-                      </span>
-                    </div>
-                    <div
-                      className={`hm-meter${pct >= 90 ? " hm-meter--warn" : ""}`}
-                      role="meter"
-                      aria-valuenow={meter.used}
-                      aria-valuemax={meter.limit ?? undefined}
-                      aria-label={meter.label}
-                    >
-                      <i style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-        </div>
+        <div className="stack">{productCards}{planCard}</div>
       </div>
     </>
   );

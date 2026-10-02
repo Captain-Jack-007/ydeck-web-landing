@@ -25,6 +25,11 @@ const MOCK = `file://${path.resolve("docs/redesign/ydeck-console.html")}`;
 const OUT = "docs/redesign/diff";
 const VIEWPORT = { width: 1440, height: 900 };
 
+/** The mock's own "now". Fixture timestamps are relative to this instant, and
+ *  the timezone is pinned so the greeting does not depend on the machine. */
+const FIXED_TIME = new Date("2026-10-01T14:30:00.000Z");
+const TIMEZONE = "UTC";
+
 const arg = (flag: string) => {
   const index = process.argv.indexOf(flag);
   return index > 0 ? process.argv[index + 1] : undefined;
@@ -100,7 +105,9 @@ const FREEZE = `
 `;
 
 async function shootMock(browser: Browser, screen: Screen, stateKey: string) {
-  const context = await browser.newContext({ viewport: VIEWPORT, colorScheme: "light", deviceScaleFactor: 1 });
+  const context = await browser.newContext({
+    viewport: VIEWPORT, colorScheme: "light", deviceScaleFactor: 1, timezoneId: TIMEZONE,
+  });
   const page = await context.newPage();
   await page.goto(MOCK, { waitUntil: "load" });
   await page.addStyleTag({ content: FREEZE });
@@ -128,9 +135,16 @@ async function shootMock(browser: Browser, screen: Screen, stateKey: string) {
 
 async function shootApp(browser: Browser, screen: Screen, stateKey: string) {
   const state = STATES[stateKey];
-  const context = await browser.newContext({ viewport: VIEWPORT, colorScheme: "light", deviceScaleFactor: 1 });
+  const context = await browser.newContext({
+    viewport: VIEWPORT, colorScheme: "light", deviceScaleFactor: 1, timezoneId: TIMEZONE,
+  });
   await context.addCookies([{ name: "ydeck_csrf", value: "fixture", url: BASE }]);
   const page = await context.newPage();
+
+  // The mock is written as "Good afternoon"; the app greets by the real clock,
+  // so without this the comparison fails differently depending on when it runs.
+  // Fixture timestamps are relative to this same instant.
+  await page.clock.install({ time: FIXED_TIME });
 
   // Only the API. A broader pattern routes RSC payloads through Playwright and
   // leaves the app stuck loading.

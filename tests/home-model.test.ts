@@ -287,3 +287,71 @@ test("a healthy channel is never reported as needing attention", () => {
     assert.equal(normalizeConnectionStatus(status).tone, "success");
   }
 });
+
+/* --- Stale computers -------------------------------------------------------- */
+
+const device = (lastSeenAt: string | null, name = "MacBook-Air.local") => ({
+  id: name, name, status: "active", lastSeenAt,
+});
+
+test("a computer unused for three weeks is surfaced, with its name", () => {
+  const now = Date.parse("2026-10-01T00:00:00Z");
+  const items = resolveAttentionItems({
+    ...attentionInput,
+    now,
+    channels: [channel()],
+    devices: [device("2026-09-07T00:00:00Z")] as never,
+  });
+  const stale = items.find((item) => item.id.startsWith("device-stale"));
+  assert.ok(stale, "a 24-day-old computer should be surfaced");
+  assert.match(stale.title, /hasn't been used in 3 weeks/);
+  assert.match(stale.description, /MacBook-Air\.local/);
+  // Revoking it is routine, so this is information rather than an alarm.
+  assert.equal(stale.tone, "info");
+});
+
+test("a computer in regular use is not surfaced", () => {
+  const now = Date.parse("2026-10-01T00:00:00Z");
+  for (const lastSeen of ["2026-09-29T00:00:00Z", "2026-09-15T00:00:00Z"]) {
+    const items = resolveAttentionItems({
+      ...attentionInput, now, channels: [channel()], devices: [device(lastSeen)] as never,
+    });
+    assert.equal(items.some((item) => item.id.startsWith("device-stale")), false, `${lastSeen} is recent`);
+  }
+});
+
+test("a computer with no last-seen time is not guessed about", () => {
+  const items = resolveAttentionItems({
+    ...attentionInput,
+    now: Date.parse("2026-10-01T00:00:00Z"),
+    channels: [channel()],
+    devices: [device(null)] as never,
+  });
+  assert.equal(items.some((item) => item.id.startsWith("device-stale")), false);
+});
+
+test("repeat pairings of one computer raise one item, not one per pairing", () => {
+  const now = Date.parse("2026-10-01T00:00:00Z");
+  const items = resolveAttentionItems({
+    ...attentionInput,
+    now,
+    channels: [channel()],
+    devices: [
+      device("2026-09-01T00:00:00Z"),
+      device("2026-08-01T00:00:00Z"),
+      device("2026-07-01T00:00:00Z"),
+    ] as never,
+  });
+  assert.equal(items.filter((item) => item.id.startsWith("device-stale")).length, 1);
+});
+
+test("the password step says how you signed in only when it can tell", () => {
+  const google = resolveChecklist({ ...COMPLETE, passwordConfigured: false, authenticationMethods: ["google"] })
+    .find((item) => item.id === "password");
+  assert.match(google!.text, /You signed up with Google/);
+
+  // No evidence either way: no claim about how they signed up.
+  const unknown = resolveChecklist({ ...COMPLETE, passwordConfigured: false, authenticationMethods: null })
+    .find((item) => item.id === "password");
+  assert.doesNotMatch(unknown!.text, /Google/);
+});

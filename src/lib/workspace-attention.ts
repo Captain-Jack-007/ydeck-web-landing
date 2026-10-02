@@ -1,4 +1,6 @@
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
+import type { AccountDesktopDevice } from "@/src/api/types";
+import { groupDevices } from "@/src/lib/agent-status";
 import type { DesktopConnectionSummary } from "@/src/lib/desktop-portal";
 import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 
@@ -36,12 +38,16 @@ export type AttentionItem = {
 };
 
 const EXPIRY_WARNING_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+/** A computer unused this long is worth a look: it may no longer be in use. */
+const STALE_DEVICE_MS = 21 * 24 * 60 * 60 * 1000;
 
 export function resolveAttentionItems(input: {
   channels: SalesChannelConnection[];
   channelsStatus: string;
   channelsError: { message: string } | null;
   desktop: DesktopConnectionSummary;
+  /** Raw devices, for the stale-computer check. */
+  devices?: AccountDesktopDevice[];
   instagramEnabled: boolean;
   now: number;
 }): AttentionItem[] {
@@ -126,6 +132,24 @@ export function resolveAttentionItems(input: {
       description: "Review your plan to enable Instagram business messaging for this workspace.",
       actionLabel: "View plans",
       href: "/settings/plans",
+    });
+  }
+
+  // A computer that has not checked in for three weeks. Revoking it is the
+  // routine answer, so this is information rather than a fault — but it is
+  // worth surfacing, because an unused pairing is still a way in.
+  for (const computer of groupDevices(input.devices ?? []).activeComputers) {
+    const lastSeen = computer.latest.lastSeenAt ? Date.parse(computer.latest.lastSeenAt) : NaN;
+    if (!Number.isFinite(lastSeen) || input.now - lastSeen < STALE_DEVICE_MS) continue;
+    const weeks = Math.floor((input.now - lastSeen) / (7 * 24 * 60 * 60 * 1000));
+    items.push({
+      id: `device-stale-${computer.key}`,
+      kind: "fault",
+      tone: "info",
+      title: `A Desktop computer hasn't been used in ${weeks} weeks`,
+      description: `${computer.latest.name ?? "Unknown computer"}. Revoke it if it is no longer in use.`,
+      actionLabel: "Review",
+      href: "/settings/devices",
     });
   }
 
