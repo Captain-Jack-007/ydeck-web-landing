@@ -101,8 +101,24 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setWorkspaces(mergeAuthoritativeWorkspace(nextCurrent, list));
   }, []);
 
-  const refreshWorkspace = useCallback(async () => {
-    const requestId = ++workspaceRequestId.current;
+  /**
+   * Load the workspace for the current session.
+   *
+   * Written as an effect with its own cancellation flag rather than a shared
+   * request-id counter. The counter version could strand the provider: the
+   * effect re-ran whenever sessionVersion changed (the auth provider bumps it
+   * in four places), and a run that took the unauthenticated early-return still
+   * incremented the counter, so an in-flight authenticated fetch was discarded
+   * when it landed while no replacement fetch had been started. The workspace
+   * then stayed null for the rest of the session, and because billing, channels
+   * and members are workspace-scoped, those endpoints were never requested at
+   * all -- the sidebar read "Workspace", the agent pill stayed on "Checking",
+   * and Billing sat on skeletons forever.
+   *
+   * With cleanup-based cancellation the two are inseparable: whatever cancels a
+   * run is the same thing that starts its replacement.
+   */
+  useEffect(() => {
     if (authStatus !== "authenticated") {
       setWorkspaces([]);
       setCurrent(null);
@@ -110,39 +126,54 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setError(null);
       return;
     }
-    // Deliberately NOT clearing current/workspaces here. refreshWorkspace is
-    // re-created whenever sessionVersion changes, and the auth provider bumps
-    // that in four places. Clearing first meant an increment landing mid-flight
-    // discarded the in-flight result (requestId guard below) while the state
-    // was already null — leaving the workspace permanently unresolved, which in
-    // turn stopped billing and channels from ever being requested.
-    // Keeping the previous value also removes a flicker on every session
-    // refresh; status still reports "loading" for anything that cares.
+
+    let cancelled = false;
+    // The previous value is deliberately kept while loading: clearing it first
+    // made every session refresh flicker, and anything that cares reads status.
+    setStatus("loading");
+    setError(null);
+    setCacheVersion((value) => value + 1);
+
+    void (async () => {
+      try {
+        const nextState = await loadServerWorkspaceState();
+        if (cancelled) return;
+        applyCurrent(nextState.current, nextState.workspaces);
+        setError(nextState.listError ? workspaceErrorMessage(nextState.listError) : null);
+        setStatus("ready");
+      } catch (loadError) {
+        if (cancelled) return;
+        setCurrent(null);
+        setWorkspaces([]);
+        setError(workspaceErrorMessage(loadError));
+        setStatus("error");
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [applyCurrent, authStatus, sessionVersion, user?.id]);
+
+  /** Manual refresh, for retry buttons. Shares the same cancellation rule. */
+  const refreshWorkspace = useCallback(async () => {
+    if (authStatus !== "authenticated") return;
+    const requestId = ++workspaceRequestId.current;
     setStatus("loading");
     setError(null);
     setCacheVersion((value) => value + 1);
     try {
       const nextState = await loadServerWorkspaceState();
-      if (workspaceRequestId.current !== requestId) {
-        return;
-      }
+      if (workspaceRequestId.current !== requestId) return;
       applyCurrent(nextState.current, nextState.workspaces);
       setError(nextState.listError ? workspaceErrorMessage(nextState.listError) : null);
       setStatus("ready");
     } catch (loadError) {
-      if (workspaceRequestId.current !== requestId) {
-        return;
-      }
+      if (workspaceRequestId.current !== requestId) return;
       setCurrent(null);
       setWorkspaces([]);
       setError(workspaceErrorMessage(loadError));
       setStatus("error");
     }
-  }, [applyCurrent, authStatus, sessionVersion, user?.id]);
-
-  useEffect(() => {
-    void refreshWorkspace();
-  }, [refreshWorkspace]);
+  }, [applyCurrent, authStatus]);
 
   const selectWorkspace = useCallback(
     async (workspaceId: string) => {

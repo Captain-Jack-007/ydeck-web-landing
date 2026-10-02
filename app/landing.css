@@ -1,0 +1,1580 @@
+/* =============================================================================
+   YDeck public landing page — Workspace Grid identity
+
+   Palette is the brand kit in assets/ydeck-logo-files/README.txt:
+     Grid Blue #2140C9 · Ink #0E1630 · Tile Tint #DCE1F7 · Paper #FFFFFF
+   Blue carries primary actions, links, active states and brand accents only.
+   Tile Tint is decoration and surfaces — never body text.
+   ========================================================================== */
+
+.yd {
+  --blue: #2140c9;
+  --blue-deep: #1a33a1;
+  --blue-ink: #16287e; /* blue text on light surfaces: 8.6:1 on paper */
+  --tint: #dce1f7;
+  --tint-soft: #eef1fc;
+  --ink: #0e1630;
+  --ink-2: #2b3758;
+  --muted: #566179;
+  --paper: #ffffff;
+  --surface: #f7f8fc;
+  --line: #e3e7f3;
+  --line-strong: #c9d0e8;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 14px;
+  --shadow-sm: 0 1px 2px rgba(14, 22, 48, 0.05);
+  --shadow: 0 10px 30px rgba(14, 22, 48, 0.08);
+  --max: 1240px;
+  --pad: 32px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+.yd *,
+.yd *::before,
+.yd *::after {
+  box-sizing: border-box;
+}
+
+.yd :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.yd img,
+.yd svg {
+  max-width: 100%;
+}
+
+.yd-shell {
+  margin: 0 auto;
+  max-width: var(--max);
+  padding-inline: var(--pad);
+  width: 100%;
+}
+
+.yd-sr {
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+/* --- Type -------------------------------------------------------------- */
+
+.yd h1,
+.yd h2,
+.yd h3,
+.yd h4 {
+  color: var(--ink);
+  letter-spacing: -0.022em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.yd p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.yd-eyebrow {
+  color: var(--blue-ink);
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  margin-bottom: 14px;
+  text-transform: uppercase;
+}
+
+.yd-h2 {
+  font-size: clamp(1.75rem, 1.2rem + 1.9vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1.12;
+}
+
+.yd-lead {
+  color: var(--ink-2);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  margin-top: 16px;
+  max-width: 62ch;
+}
+
+.yd-section {
+  padding-block: clamp(64px, 7vw, 104px);
+}
+
+.yd-section--tint {
+  background: var(--surface);
+  border-block: 1px solid var(--line);
+}
+
+.yd-section-head {
+  margin-bottom: 44px;
+  max-width: 68ch;
+}
+
+/* --- Brand lockup ------------------------------------------------------- */
+
+.yd-brand {
+  align-items: center;
+  color: var(--ink);
+  display: inline-flex;
+  /* Clear space = one tile + gutter, per the brand README. */
+  gap: 12px;
+  text-decoration: none;
+}
+
+.yd-brand__mark {
+  display: block;
+  flex: none;
+  height: 30px;
+  width: 30px;
+}
+
+.yd-brand__word {
+  font-family: "Figtree", sans-serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  text-transform: lowercase;
+}
+
+.yd-brand--invert,
+.yd-brand--invert .yd-brand__word {
+  color: #fff;
+}
+
+/* --- Buttons ------------------------------------------------------------ */
+
+.yd-btn {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-flex;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  gap: 8px;
+  justify-content: center;
+  min-height: 46px;
+  padding-inline: 20px;
+  text-decoration: none;
+  transition: background-color 180ms var(--ease), border-color 180ms var(--ease), color 180ms var(--ease);
+  white-space: nowrap;
+}
+
+.yd-btn--primary {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+
+.yd-btn--primary:hover {
+  background: var(--blue-deep);
+  border-color: var(--blue-deep);
+}
+
+.yd-btn--secondary {
+  background: var(--paper);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.yd-btn--secondary:hover {
+  border-color: var(--ink-2);
+}
+
+.yd-btn--onblue {
+  background: #fff;
+  border-color: #fff;
+  color: var(--blue-deep);
+}
+
+.yd-btn--onblue:hover {
+  background: var(--tint);
+  border-color: var(--tint);
+}
+
+.yd-btn--ghostblue {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.5);
+  color: #fff;
+}
+
+.yd-btn--ghostblue:hover {
+  border-color: #fff;
+}
+
+.yd-btn--sm {
+  font-size: 0.875rem;
+  min-height: 40px;
+  padding-inline: 14px;
+}
+
+/* --- Status pills ------------------------------------------------------- */
+
+.yd-pill {
+  align-items: center;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  gap: 6px;
+  letter-spacing: 0.05em;
+  padding: 4px 10px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.yd-pill--live {
+  background: #e6f4ec;
+  color: #0f6b3f;
+}
+
+.yd-pill--beta {
+  background: var(--tint);
+  color: var(--blue-ink);
+}
+
+.yd-pill--soon {
+  background: #eef0f5;
+  color: #525c75;
+}
+
+/* --- Header ------------------------------------------------------------- */
+
+.yd-header {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.yd-header__bar {
+  align-items: center;
+  display: flex;
+  gap: 24px;
+  min-height: 68px;
+}
+
+.yd-header__nav {
+  align-items: center;
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.yd-header__nav a {
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  padding: 8px 12px;
+  text-decoration: none;
+}
+
+.yd-header__nav a:hover {
+  background: var(--tint-soft);
+  color: var(--ink);
+}
+
+.yd-header__actions {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.yd-lang {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+}
+
+.yd-lang button {
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: var(--ink-2);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  min-height: 28px;
+  padding-inline: 10px;
+}
+
+.yd-lang button[aria-pressed="true"] {
+  background: var(--blue);
+  color: #fff;
+}
+
+.yd-signin {
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  padding: 8px 10px;
+  text-decoration: none;
+}
+
+.yd-signin:hover {
+  color: var(--ink);
+}
+
+.yd-burger {
+  align-items: center;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--ink);
+  cursor: pointer;
+  display: none;
+  height: 42px;
+  justify-content: center;
+  width: 42px;
+}
+
+.yd-mobile-nav {
+  border-top: 1px solid var(--line);
+  display: none;
+  padding-block: 12px 20px;
+}
+
+.yd-mobile-nav[data-open="true"] {
+  display: block;
+}
+
+.yd-mobile-nav a {
+  align-items: center;
+  border-radius: 8px;
+  color: var(--ink);
+  display: flex;
+  font-size: 1rem;
+  font-weight: 600;
+  justify-content: space-between;
+  min-height: 50px;
+  padding-inline: 12px;
+  text-decoration: none;
+}
+
+.yd-mobile-nav a:hover {
+  background: var(--tint-soft);
+}
+
+.yd-mobile-nav__cta {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+/* --- Hero --------------------------------------------------------------- */
+
+.yd-hero {
+  border-bottom: 1px solid var(--line);
+  overflow: clip;
+  padding-block: clamp(48px, 6vw, 84px);
+  position: relative;
+}
+
+/* A small tile motif, deliberately confined to one corner rather than a
+   page-wide grid. */
+.yd-hero::before {
+  background-image:
+    linear-gradient(var(--tint) 1px, transparent 1px),
+    linear-gradient(90deg, var(--tint) 1px, transparent 1px);
+  background-size: 86px 86px;
+  content: "";
+  inset: -40px auto auto -40px;
+  height: 340px;
+  mask-image: radial-gradient(ellipse at top left, #000, transparent 72%);
+  opacity: 0.8;
+  pointer-events: none;
+  position: absolute;
+  width: 420px;
+}
+
+.yd-hero__grid {
+  align-items: center;
+  display: grid;
+  gap: clamp(36px, 4vw, 64px);
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  position: relative;
+}
+
+.yd-hero h1 {
+  font-size: clamp(2.25rem, 1.3rem + 3.2vw, 3.5rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+}
+
+.yd-hero__sub {
+  color: var(--ink-2);
+  font-size: 1.125rem;
+  line-height: 1.6;
+  margin-top: 20px;
+  max-width: 48ch;
+}
+
+.yd-hero__cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 30px;
+}
+
+.yd-hero__note {
+  align-items: center;
+  color: var(--ink-2);
+  display: flex;
+  font-size: 0.875rem;
+  font-weight: 500;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+/* --- Demo surface ------------------------------------------------------- */
+
+.yd-demo {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.yd-demo__bar {
+  align-items: center;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+}
+
+.yd-demo__title {
+  align-items: center;
+  display: flex;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  gap: 8px;
+}
+
+.yd-demo__tag {
+  background: var(--tint);
+  border-radius: 999px;
+  color: var(--blue-ink);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-left: auto;
+  padding: 4px 9px;
+  text-transform: uppercase;
+}
+
+.yd-demo__body {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr) 176px;
+  min-height: 352px;
+}
+
+.yd-demo__rail {
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 10px;
+}
+
+.yd-demo__rail span {
+  align-items: center;
+  border-radius: 6px;
+  color: var(--ink-2);
+  display: flex;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  gap: 8px;
+  padding: 8px 9px;
+}
+
+.yd-demo__rail span.is-active {
+  background: var(--tint);
+  color: var(--blue-ink);
+}
+
+.yd-demo__rail-label {
+  color: #6a7490;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  padding: 12px 9px 6px;
+  text-transform: uppercase;
+}
+
+.yd-demo__thread {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.yd-demo__channel {
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.yd-demo__channel strong {
+  font-size: 0.875rem;
+}
+
+.yd-demo__messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.yd-msg {
+  border-radius: 12px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  max-width: 85%;
+  padding: 11px 13px;
+}
+
+.yd-msg small {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+  opacity: 0.75;
+  text-transform: uppercase;
+}
+
+.yd-msg--customer {
+  align-self: flex-start;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.yd-msg--agent {
+  align-self: flex-end;
+  background: var(--blue);
+  color: #fff;
+}
+
+.yd-msg--human {
+  align-self: flex-end;
+  background: var(--ink);
+  color: #fff;
+}
+
+.yd-demo__source {
+  align-items: center;
+  border-top: 1px dashed var(--line-strong);
+  color: var(--ink-2);
+  display: flex;
+  font-size: 0.75rem;
+  gap: 7px;
+  margin-top: auto;
+  padding: 10px 16px;
+}
+
+.yd-demo__composer {
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.yd-demo__composer input {
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--ink);
+  flex: 1;
+  font-family: inherit;
+  font-size: 0.875rem;
+  min-height: 40px;
+  min-width: 0;
+  padding-inline: 11px;
+}
+
+.yd-demo__side {
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+}
+
+.yd-demo__side h4 {
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.yd-demo__facts {
+  display: grid;
+  gap: 9px;
+}
+
+.yd-demo__facts div {
+  display: grid;
+  gap: 2px;
+}
+
+.yd-demo__facts dt {
+  color: var(--ink-2);
+  font-size: 0.6875rem;
+}
+
+.yd-demo__facts dd {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.yd-demo__state {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 9px 10px;
+}
+
+.yd-demo__state[data-human="true"] {
+  background: #fff6e8;
+  border-color: #f0d9b4;
+  color: #7a4e07;
+}
+
+.yd-demo__actions {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+}
+
+/* --- Foundation strip ---------------------------------------------------- */
+
+.yd-foundation {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.yd-foundation div {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+}
+
+.yd-foundation strong {
+  display: block;
+  font-size: 0.9375rem;
+}
+
+.yd-foundation small {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.yd-ico {
+  align-items: center;
+  background: var(--tint);
+  border-radius: 10px;
+  color: var(--blue-ink);
+  display: inline-flex;
+  flex: none;
+  height: 40px;
+  justify-content: center;
+  width: 40px;
+}
+
+/* --- Stage cards (how it works) ------------------------------------------ */
+
+.yd-stages {
+  counter-reset: stage;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.yd-stage {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+}
+
+.yd-stage__n {
+  align-items: center;
+  background: var(--ink);
+  border-radius: 8px;
+  color: #fff;
+  display: inline-flex;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  height: 30px;
+  justify-content: center;
+  margin-bottom: 16px;
+  width: 30px;
+}
+
+.yd-stage h3 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.yd-stage p {
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  margin-top: 8px;
+}
+
+.yd-frag {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  margin-top: 18px;
+  padding: 12px;
+}
+
+.yd-frag strong {
+  display: block;
+  font-size: 0.75rem;
+  margin-bottom: 6px;
+}
+
+.yd-frag p {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  margin: 0;
+}
+
+/* --- Platform overview --------------------------------------------------- */
+
+.yd-platform {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.yd-platform__col {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px;
+}
+
+.yd-platform__col h3 {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  margin-top: 14px;
+}
+
+.yd-platform__col ul {
+  display: grid;
+  gap: 7px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.yd-platform__col li {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  padding-left: 16px;
+  position: relative;
+}
+
+.yd-platform__col li::before {
+  background: var(--blue);
+  border-radius: 2px;
+  content: "";
+  height: 6px;
+  left: 0;
+  position: absolute;
+  top: 7px;
+  width: 6px;
+}
+
+/* --- Paired panels ------------------------------------------------------- */
+
+.yd-pair {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.yd-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 28px;
+}
+
+.yd-panel--agent {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+.yd-panel--agent h3 {
+  color: #fff;
+}
+
+.yd-panel--operator {
+  background: var(--paper);
+}
+
+.yd-panel h3 {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.yd-panel__role {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  margin-bottom: 10px;
+  text-transform: uppercase;
+}
+
+.yd-panel--agent .yd-panel__role {
+  color: var(--tint);
+}
+
+.yd-panel--operator .yd-panel__role {
+  color: var(--blue-ink);
+}
+
+.yd-list {
+  display: grid;
+  gap: 11px;
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+}
+
+.yd-list li {
+  display: grid;
+  font-size: 0.9375rem;
+  gap: 10px;
+  grid-template-columns: 18px minmax(0, 1fr);
+  line-height: 1.5;
+}
+
+.yd-panel--agent .yd-list li {
+  color: #dfe4f5;
+}
+
+.yd-panel--operator .yd-list li {
+  color: var(--ink-2);
+}
+
+.yd-list svg {
+  margin-top: 3px;
+}
+
+.yd-panel--agent .yd-list svg {
+  color: var(--tint);
+}
+
+.yd-panel--operator .yd-list svg {
+  color: var(--blue);
+}
+
+/* --- Channels ------------------------------------------------------------ */
+
+.yd-channels {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.yd-channel {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px;
+}
+
+.yd-channel--live {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(33, 64, 201, 0.08);
+}
+
+.yd-channel strong {
+  display: block;
+  font-size: 1rem;
+  margin-block: 14px 8px;
+}
+
+.yd-channel p {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+
+/* --- Knowledge ----------------------------------------------------------- */
+
+.yd-split {
+  align-items: center;
+  display: grid;
+  gap: clamp(32px, 4vw, 60px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.yd-know {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.yd-know__head {
+  align-items: center;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.yd-know__head strong {
+  font-size: 0.875rem;
+}
+
+.yd-know__rows {
+  display: grid;
+}
+
+.yd-know__row {
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  padding: 13px 16px;
+}
+
+.yd-know__row:last-child {
+  border-bottom: 0;
+}
+
+.yd-know__row strong {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.yd-know__row small {
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}
+
+/* --- Control (dark) ------------------------------------------------------ */
+
+.yd-dark {
+  background: var(--ink);
+  color: #fff;
+}
+
+.yd-dark h2,
+.yd-dark h3 {
+  color: #fff;
+}
+
+.yd-dark .yd-lead {
+  color: #c3cbe4;
+}
+
+.yd-dark .yd-eyebrow {
+  color: var(--tint);
+}
+
+.yd-controls {
+  display: grid;
+  gap: 14px;
+}
+
+.yd-control {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius);
+  display: flex;
+  gap: 14px;
+  padding: 18px 20px;
+}
+
+.yd-control__txt {
+  min-width: 0;
+}
+
+.yd-control strong {
+  display: block;
+  font-size: 0.9375rem;
+}
+
+.yd-control small {
+  color: #b9c2dd;
+  font-size: 0.8125rem;
+}
+
+.yd-control__val {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  margin-left: auto;
+  padding: 5px 11px;
+  white-space: nowrap;
+}
+
+/* --- Use cases (editorial) ------------------------------------------------ */
+
+.yd-cases {
+  display: grid;
+  gap: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.yd-case {
+  border-left: 1px solid var(--line);
+  padding: 4px 28px;
+}
+
+.yd-case:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+
+.yd-case h3 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.yd-case p {
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  margin-top: 10px;
+}
+
+/* --- Agent catalog -------------------------------------------------------- */
+
+.yd-catalog {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 1.15fr 1fr;
+}
+
+.yd-agent-feature {
+  background: linear-gradient(180deg, #27499e 0%, var(--blue) 100%);
+  border-radius: var(--radius-lg);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  padding: 30px;
+}
+
+.yd-agent-feature h3 {
+  color: #fff;
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-top: 16px;
+}
+
+.yd-agent-feature p {
+  color: #dde3f8;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  margin-top: 10px;
+}
+
+.yd-agent-feature .yd-btn {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+.yd-planned {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.yd-planned__item {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px;
+}
+
+.yd-planned__item strong {
+  display: block;
+  font-size: 0.9375rem;
+  margin-block: 10px 6px;
+}
+
+.yd-planned__item p {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  margin-bottom: 10px;
+}
+
+/* --- Steps ---------------------------------------------------------------- */
+
+.yd-steps {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.yd-step {
+  border-top: 3px solid var(--tint);
+  padding-top: 18px;
+}
+
+.yd-step:first-child {
+  border-top-color: var(--blue);
+}
+
+.yd-step span {
+  color: var(--blue-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+}
+
+.yd-step h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-top: 8px;
+}
+
+.yd-step p {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  margin-top: 8px;
+}
+
+/* --- Pricing -------------------------------------------------------------- */
+
+.yd-pricing {
+  align-items: start;
+  display: grid;
+  gap: clamp(28px, 4vw, 56px);
+  grid-template-columns: 1fr 1fr;
+}
+
+.yd-factors {
+  display: grid;
+  gap: 14px;
+}
+
+.yd-factor {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+}
+
+.yd-factor strong {
+  display: block;
+  font-size: 0.9375rem;
+  margin-bottom: 5px;
+}
+
+.yd-factor p {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* --- FAQ ------------------------------------------------------------------ */
+
+.yd-faq {
+  border-top: 1px solid var(--line);
+  margin: 0 auto;
+  max-width: 820px;
+}
+
+.yd-faq details {
+  border-bottom: 1px solid var(--line);
+}
+
+.yd-faq summary {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  gap: 16px;
+  justify-content: space-between;
+  list-style: none;
+  padding: 22px 4px;
+}
+
+.yd-faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.yd-faq summary svg {
+  color: var(--blue);
+  flex: none;
+  transition: transform 200ms var(--ease);
+}
+
+.yd-faq details[open] summary svg {
+  transform: rotate(45deg);
+}
+
+.yd-faq p {
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  max-width: 70ch;
+  padding: 0 4px 24px;
+}
+
+/* --- Final CTA ------------------------------------------------------------ */
+
+.yd-final {
+  background: var(--blue);
+  color: #fff;
+  text-align: center;
+}
+
+.yd-final h2 {
+  color: #fff;
+  font-size: clamp(1.9rem, 1.2rem + 2.4vw, 2.9rem);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.yd-final p {
+  color: #dbe1f8;
+  font-size: 1.0625rem;
+  margin: 18px auto 0;
+  max-width: 54ch;
+}
+
+.yd-final__cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 30px;
+}
+
+.yd-final__note {
+  color: #cdd5f2;
+  font-size: 0.875rem;
+  margin-top: 20px;
+}
+
+/* --- Footer --------------------------------------------------------------- */
+
+.yd-footer {
+  background: var(--ink);
+  color: #c3cbe4;
+  padding-block: 60px 32px;
+}
+
+.yd-footer__top {
+  display: grid;
+  gap: 40px;
+  grid-template-columns: 1.4fr repeat(3, 1fr);
+}
+
+.yd-footer__about p {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  margin-top: 16px;
+  max-width: 34ch;
+}
+
+.yd-footer h4 {
+  color: #fff;
+  font-size: 0.8125rem;
+  letter-spacing: 0.07em;
+  margin-bottom: 14px;
+  text-transform: uppercase;
+}
+
+.yd-footer ul {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.yd-footer a {
+  color: #c3cbe4;
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.yd-footer a:hover {
+  color: #fff;
+}
+
+.yd-footer__bottom {
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: space-between;
+  margin-top: 44px;
+  padding-top: 22px;
+}
+
+.yd-footer__legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.yd-footer__bottom small {
+  font-size: 0.8125rem;
+}
+
+/* --- Responsive ------------------------------------------------------------ */
+
+@media (max-width: 1080px) {
+  .yd-platform,
+  .yd-channels,
+  .yd-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .yd-hero__grid,
+  .yd-split,
+  .yd-pricing,
+  .yd-catalog {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .yd-demo__body {
+    grid-template-columns: 124px minmax(0, 1fr);
+  }
+
+  .yd-demo__side {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    grid-column: 1 / -1;
+  }
+
+  .yd-demo__actions {
+    grid-auto-flow: column;
+  }
+}
+
+@media (max-width: 900px) {
+  .yd-header__nav,
+  .yd-signin {
+    display: none;
+  }
+
+  .yd-burger {
+    display: inline-flex;
+  }
+
+  .yd-header__nav {
+    margin-right: 0;
+  }
+
+  .yd-header__actions {
+    margin-left: auto;
+  }
+
+  .yd-stages,
+  .yd-cases,
+  .yd-pair,
+  .yd-foundation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .yd-case {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 20px 0 0;
+  }
+
+  .yd-case:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .yd {
+    --pad: 20px;
+  }
+
+  .yd-platform,
+  .yd-channels,
+  .yd-steps,
+  .yd-planned {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The demo recomposes rather than shrinking: the rail becomes a scrolling
+     strip so the conversation keeps full width and stays readable. */
+  .yd-demo__body {
+    display: block;
+    min-height: 0;
+  }
+
+  .yd-demo__rail {
+    border-bottom: 1px solid var(--line);
+    border-right: 0;
+    flex-direction: row;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 10px;
+    scrollbar-width: none;
+  }
+
+  .yd-demo__rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .yd-demo__rail-label {
+    display: none;
+  }
+
+  .yd-demo__rail span {
+    white-space: nowrap;
+  }
+
+  .yd-demo__side {
+    border-top: 1px solid var(--line);
+  }
+
+  .yd-msg {
+    max-width: 95%;
+  }
+
+  .yd-footer__top {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .yd-footer__about {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yd *,
+  .yd *::before,
+  .yd *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* --- Narrow-screen header -------------------------------------------------
+   At 390px the bar cannot hold brand + language + CTA + menu button without
+   clipping, so the language selector moves into the mobile menu. The
+   capability is relocated, never removed. */
+
+.yd-lang--mobile {
+  display: none;
+  margin-top: 14px;
+  width: fit-content;
+}
+
+@media (max-width: 720px) {
+  .yd-header__actions > .yd-lang {
+    display: none;
+  }
+
+  .yd-lang--mobile {
+    display: inline-flex;
+  }
+
+  .yd-header__bar .yd-btn--sm {
+    max-width: 44vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 420px) {
+  /* Below this the CTA competes with the menu button; the same action is the
+     first item in the opened menu. */
+  .yd-header__bar > .yd-header__actions > .yd-btn {
+    display: none;
+  }
+}
+
+/* --- Demo side panel ------------------------------------------------------
+   The automation switch carries two labels, so it needs room to wrap rather
+   than being clipped by the fixed side column. */
+
+.yd-demo__body {
+  grid-template-columns: 136px minmax(0, 1fr) 196px;
+}
+
+.yd-demo__actions .yd-btn {
+  height: auto;
+  min-height: 40px;
+  padding-block: 8px;
+  white-space: normal;
+}
+
+.yd-demo__toggle-label {
+  font-weight: 600;
+}
+
+.yd-demo__toggle-val {
+  color: var(--blue-ink);
+  font-weight: 700;
+}
+
+@media (max-width: 1080px) {
+  .yd-demo__body {
+    grid-template-columns: 124px minmax(0, 1fr);
+  }
+}

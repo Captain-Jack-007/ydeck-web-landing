@@ -1,39 +1,41 @@
 "use client";
 
 import { Logo } from "@/components/ui/Logo";
-import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import {
   AlertCircle,
-  Activity,
   ArrowRight,
-  BadgeCheck,
   Building2,
-  Check,
-  ChevronDown,
-  CheckCircle2,
-  CreditCard,
-  FileText,
-  Info,
-  Laptop,
   Loader2,
-  Menu,
-  Shield,
-  ShieldCheck,
-  Settings,
-  TriangleAlert,
-  User,
-  UsersRound,
   X,
 } from "lucide-react";
-import { useBilling } from "@/src/providers/billing-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 import { getHumanErrorMessage } from "@/src/api/client";
-import { ConsoleShell } from "@/components/console/ConsoleShell";
+import { AppShell } from "@/components/console/AppShell";
+import {
+  Alert as UiAlert,
+  Button as UiButton,
+  Card as UiCard,
+  CardHeader as UiCardHeader,
+  EmptyState as UiEmptyState,
+  ErrorDetails as UiErrorDetails,
+  PageHeader as UiPageHeader,
+  Skeleton as UiSkeleton,
+  StatusPill,
+  type Tone,
+} from "@/components/ui";
 
+/**
+ * Every primitive below renders the design system in @/components/ui.
+ *
+ * Settings grew its own `account-*` component set, which is why Settings,
+ * Sales Agent and Workspace read as three products: identical concepts had
+ * three different shapes. These wrappers keep the call signatures the pages
+ * already use, so the surfaces converge without rewriting eight pages, and
+ * there is exactly one implementation of a button, a card and a pill again.
+ */
 export function Button({
   children,
   loading,
@@ -45,21 +47,10 @@ export function Button({
   loadingLabel?: ReactNode;
   variant?: "primary" | "secondary" | "danger" | "ghost";
 }) {
-  const { className, ...rest } = props;
   return (
-    <button
-      {...rest}
-      aria-busy={loading || undefined}
-      className={["account-button", `account-button--${variant}`, className].filter(Boolean).join(" ")}
-      disabled={rest.disabled || loading}
-    >
-      {loading ? (
-        <>
-          <Loader2 aria-hidden className="account-button__spinner" size={17} />
-          <span aria-live="polite">{loadingLabel}</span>
-        </>
-      ) : children}
-    </button>
+    <UiButton {...props} variant={variant} loading={loading} loadingLabel={loadingLabel}>
+      {children}
+    </UiButton>
   );
 }
 
@@ -77,10 +68,10 @@ export function TextInput({
 }) {
   const { className, ...rest } = props;
   return (
-    <label className="account-field">
+    <label className="ui-field">
       <span>{label}</span>
       {trailing ? (
-        <span className="account-field__control">
+        <span className="ui-field__control">
           <input className={className} {...rest} />
           {trailing}
         </span>
@@ -109,7 +100,7 @@ export function SelectInput({
 }) {
   const { className, ...rest } = props;
   return (
-    <label className="account-field">
+    <label className="ui-field">
       <span>{label}</span>
       <select className={className} {...rest}>
         {children}
@@ -128,44 +119,48 @@ export function Alert({
   title?: string;
   children: ReactNode;
 }) {
-  const Icon = tone === "danger" ? AlertCircle : tone === "warning" ? TriangleAlert : tone === "success" ? CheckCircle2 : Info;
+  const mapped = tone === "danger" ? "crit" : tone === "warning" ? "warn" : tone === "success" ? "ok" : "info";
+
+  // A request ID belongs behind a disclosure, not in the sentence a person has
+  // to read to understand what went wrong.
   const requestIdMatch = typeof children === "string"
     ? children.match(/^(.*?)(?:\s+Request ID:\s+([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)\.?)$/)
     : null;
+
   return (
-    <div className={`account-alert account-alert--${tone}`} role={tone === "danger" ? "alert" : "status"}>
-      <Icon aria-hidden size={17} />
-      <div>
-        {title ? <strong>{title}</strong> : null}
-        {requestIdMatch ? (
-          <>
-            <span>{requestIdMatch[1]}</span>
-            <details className="account-alert__details">
-              <summary>Technical details</summary>
-              <small>Request ID: {requestIdMatch[2]}</small>
-            </details>
-          </>
-        ) : (
-          <span>{children}</span>
-        )}
-      </div>
-    </div>
+    <UiAlert tone={mapped} title={title}>
+      {requestIdMatch ? (
+        <>
+          <span>{requestIdMatch[1]}</span>
+          <details className="ui-details">
+            <summary>Technical details</summary>
+            <small>Request ID: {requestIdMatch[2]}</small>
+          </details>
+        </>
+      ) : children}
+    </UiAlert>
   );
 }
 
+/**
+ * Pages pass free-form tone strings ("success", "pending", "revoked", a raw
+ * status from the API). They collapse to the five the design system has, so a
+ * new status string cannot silently introduce a sixth colour.
+ */
+const BADGE_TONES: Record<string, Tone> = {
+  success: "ok", ok: "ok", active: "ok", connected: "ok", verified: "ok", paid: "ok",
+  warning: "warn", warn: "warn", pending: "warn", expiring: "warn", paused: "warn", past_due: "warn",
+  danger: "crit", crit: "crit", error: "crit", failed: "crit", blocked: "crit", revoked: "crit",
+  info: "info", accent: "info",
+  neutral: "idle", idle: "idle", inactive: "idle", unknown: "idle",
+};
+
 export function StatusBadge({ children, tone = "neutral" }: { children: ReactNode; tone?: string }) {
-  const safeTone = tone.toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
-  return <span className={`account-badge account-badge--${safeTone}`}>{children}</span>;
+  return <StatusPill tone={BADGE_TONES[tone.toLowerCase()] ?? "idle"}>{children}</StatusPill>;
 }
 
 export function SkeletonBlock({ rows = 3 }: { rows?: number }) {
-  return (
-    <div className="account-skeleton-stack" aria-label="Loading">
-      {Array.from({ length: rows }, (_, index) => (
-        <span key={index} />
-      ))}
-    </div>
-  );
+  return <UiSkeleton rows={rows} />;
 }
 
 export function ErrorDetails({
@@ -177,16 +172,7 @@ export function ErrorDetails({
   category: string;
   timestamp: string;
 }) {
-  return (
-    <details className="account-error-details">
-      <summary>Technical details</summary>
-      <dl>
-        <div><dt>Request ID</dt><dd>{requestId ?? "Not provided"}</dd></div>
-        <div><dt>Error category</dt><dd>{category}</dd></div>
-        <div><dt>Timestamp</dt><dd>{timestamp}</dd></div>
-      </dl>
-    </details>
-  );
+  return <UiErrorDetails requestId={requestId} code={category} timestamp={timestamp} />;
 }
 
 export function EmptyState({
@@ -200,14 +186,7 @@ export function EmptyState({
   children: ReactNode;
   action?: ReactNode;
 }) {
-  return (
-    <div className="account-empty">
-      {icon ? <div className="account-empty__icon">{icon}</div> : null}
-      <h3>{title}</h3>
-      <p>{children}</p>
-      {action ? <div>{action}</div> : null}
-    </div>
-  );
+  return <UiEmptyState icon={icon} title={title} action={action}>{children}</UiEmptyState>;
 }
 
 function BrandMark({ invert = false }: { invert?: boolean }) {
@@ -261,356 +240,26 @@ export function AuthShell({
   );
 }
 
-const settingsNav = [
-  {
-    group: "Personal",
-    items: [
-      { href: "/settings/profile", label: "Profile", icon: User },
-      { href: "/settings/security", label: "Security", icon: Shield },
-    ],
-  },
-  {
-    group: "Desktop",
-    items: [{ href: "/settings/devices", label: "Devices", icon: Laptop }],
-  },
-  {
-    group: "Workspace",
-    items: [
-      { href: "/settings/access", label: "Access", icon: UsersRound },
-      { href: "/settings/billing", label: "Billing", icon: CreditCard },
-      { href: "/settings/plans", label: "Plans", icon: BadgeCheck },
-      { href: "/settings/invoices", label: "Invoices", icon: FileText },
-    ],
-  },
-  {
-    group: "Account",
-    items: [{ href: "/settings/account", label: "Account & data", icon: Settings }],
-  },
-];
-
-function SettingsNavigation({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
-  return (
-    <nav className="settings-nav settings-nav--grouped" aria-label="Settings sections">
-      {settingsNav.map((group) => (
-        <div className="settings-nav-group" key={group.group}>
-          <span>{group.group}</span>
-          {group.items.map((item) => {
-            const Icon = item.icon;
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                className={active ? "active" : ""}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                onClick={onNavigate}
-              >
-                <Icon aria-hidden size={17} />
-                {item.label}
-              </Link>
-            );
-          })}
-        </div>
-      ))}
-    </nav>
-  );
-}
-
-function WorkspaceSwitcher({
-  workspace,
-  workspaces,
-  status,
-  onSelect,
-}: {
-  workspace: ReturnType<typeof useWorkspace>["workspace"];
-  workspaces: ReturnType<typeof useWorkspace>["workspaces"];
-  status: ReturnType<typeof useWorkspace>["status"];
-  onSelect: (workspaceId: string) => Promise<void>;
-}) {
-  const [open, setOpen] = useState(false);
-  const switcherRef = useRef<HTMLDivElement>(null);
-  const menuId = useId();
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const handlePointerDown = (event: MouseEvent) => {
-      if (!switcherRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        switcherRef.current?.querySelector<HTMLButtonElement>(".settings-workspace-trigger")?.focus();
-      }
-    };
-    document.addEventListener("mousedown", handlePointerDown);
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open]);
-
-  return (
-    <div className="settings-workspace-switcher" ref={switcherRef}>
-      <button
-        className="settings-workspace-trigger"
-        type="button"
-        aria-expanded={open}
-        aria-haspopup="menu"
-        aria-controls={menuId}
-        disabled={status === "loading"}
-        onClick={() => setOpen((current) => !current)}
-      >
-        <span className="settings-workspace-trigger__icon"><Building2 aria-hidden size={16} /></span>
-        <span className="settings-workspace-trigger__copy">
-          <strong title={workspace?.name}>{workspace?.name ?? "Workspace"}</strong>
-          <small>{workspaces.length === 1 ? "1 available workspace" : `${workspaces.length} available workspaces`}</small>
-        </span>
-        {status === "loading" ? <Loader2 aria-hidden className="account-button__spinner" size={16} /> : <ChevronDown aria-hidden size={16} />}
-      </button>
-      {open ? (
-        <div className="settings-workspace-menu" id={menuId} role="menu" aria-label="Choose workspace">
-          <div className="settings-workspace-menu__heading">Switch workspace</div>
-          {workspaces.map((item) => {
-            const active = item.id === workspace?.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={active}
-                onClick={() => {
-                  setOpen(false);
-                  if (!active) {
-                    void onSelect(item.id);
-                  }
-                }}
-              >
-                <span className="settings-workspace-menu__mark"><Building2 aria-hidden size={15} /></span>
-                <span>
-                  <strong>{item.name}</strong>
-                  <small>{item.type === "personal" ? "Personal workspace" : item.role ? `${item.role} access` : "Workspace"}</small>
-                </span>
-                {active ? <Check aria-hidden size={16} /> : null}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 export function SettingsShell({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
-  const { workspace, workspaces, selectWorkspace, refreshWorkspace, status, error, membership } = useWorkspace();
-  const { summary } = useBilling();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
-  const activeItem = settingsNav.flatMap((group) => group.items).find((item) => item.href === pathname);
-  const ActiveItemIcon = activeItem?.icon ?? Settings;
-
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!mobileOpen) {
-      return;
-    }
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const drawer = document.getElementById("settings-mobile-drawer");
-    const focusableSelector =
-      'button:not([disabled]), [href], select:not([disabled]), [tabindex]:not([tabindex="-1"])';
-    window.requestAnimationFrame(() => drawer?.querySelector<HTMLElement>(focusableSelector)?.focus());
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMobileOpen(false);
-        mobileMenuButtonRef.current?.focus();
-        return;
-      }
-      if (event.key !== "Tab" || !drawer) {
-        return;
-      }
-      const focusable = Array.from(drawer.querySelectorAll<HTMLElement>(focusableSelector));
-      if (focusable.length === 0) {
-        event.preventDefault();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [mobileOpen]);
-
-  const sidebarContent = (mobile = false) => (
-    <>
-      {mobile ? (
-        <div className="settings-sidebar__mobile-actions">
-          <button className="settings-mobile-close" type="button" onClick={() => setMobileOpen(false)} aria-label="Close settings menu">
-            <X aria-hidden size={20} />
-          </button>
-        </div>
-      ) : null}
-
-      <div className={`settings-workspace-card${workspace ? "" : " settings-workspace-card--personal"}`}>
-        <span className="settings-workspace-card__label">Workspace</span>
-        {(status === "loading" || status === "idle") && workspaces.length === 0 ? (
-          <div className="settings-workspace-state" aria-live="polite">
-            <Loader2 aria-hidden className="account-button__spinner" size={17} />
-            <span><strong>Loading workspaces</strong><small>Restoring account context</small></span>
-          </div>
-        ) : status === "error" ? (
-          <div className="settings-workspace-state" aria-live="polite">
-            <AlertCircle aria-hidden size={17} />
-            <span><strong>Workspace unavailable</strong><small>Server context was not restored</small></span>
-            <Button type="button" variant="ghost" onClick={() => void refreshWorkspace()}>
-              Retry
-            </Button>
-          </div>
-        ) : workspaces.length > 0 ? (
-          <>
-            <WorkspaceSwitcher workspace={workspace} workspaces={workspaces} status={status} onSelect={selectWorkspace} />
-            <div className="settings-context__meta">
-              <StatusBadge tone={membership?.role ?? "neutral"}>{membership?.role ?? "Role unavailable"}</StatusBadge>
-              {summary?.subscription ? (
-                <StatusBadge tone={summary.subscription.planKey === "free" ? "free" : "paid"}>
-                  {summary.subscription.planName ?? summary.subscription.planKey}
-                </StatusBadge>
-              ) : status === "loading" ? (
-                <span className="settings-context__loading">Loading billing context</span>
-              ) : null}
-            </div>
-          </>
-        ) : (
-          <div className="settings-workspace-state">
-            <Building2 aria-hidden size={17} />
-            <span><strong>Workspace unavailable</strong><small>Retry to restore server context</small></span>
-          </div>
-        )}
-      </div>
-      {error ? <div className="settings-sidebar__error"><Alert tone="danger">{error}</Alert></div> : null}
-      <SettingsNavigation pathname={pathname} onNavigate={mobile ? () => setMobileOpen(false) : undefined} />
-    </>
-  );
-
-  const mobileChrome = (
-    <>
-      <header className="settings-mobile-bar">
-        <div className="settings-mobile-brand">
-          <span className="settings-mobile-brand__icon"><ActiveItemIcon aria-hidden size={18} /></span>
-          <span>
-            <strong>{activeItem?.label ?? "Settings"}</strong>
-            <small>Account settings</small>
-          </span>
-        </div>
-        <button
-          ref={mobileMenuButtonRef}
-          className="settings-mobile-menu"
-          type="button"
-          aria-expanded={mobileOpen}
-          aria-controls="settings-mobile-drawer"
-          onClick={() => setMobileOpen(true)}
-        >
-          <Menu aria-hidden size={20} />
-          <span>Menu</span>
-        </button>
-      </header>
-      {mobileOpen ? (
-        <div className="settings-mobile-backdrop" role="presentation" onMouseDown={() => setMobileOpen(false)}>
-          <aside
-            id="settings-mobile-drawer"
-            className="settings-sidebar settings-sidebar--mobile"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Settings menu"
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            {sidebarContent(true)}
-          </aside>
-        </div>
-      ) : null}
-    </>
-  );
-
-  return (
-    <ConsoleShell
-      surfaceClassName="settings-page"
-      sidebar={sidebarContent()}
-      sidebarClassName="settings-sidebar settings-sidebar--desktop"
-      sidebarLabel="Settings"
-      beforeContent={mobileChrome}
-    >
-      {children}
-    </ConsoleShell>
-  );
+  return <AppShell>{children}</AppShell>;
 }
 
+/**
+ * The scope eyebrow and the large icon are gone: the shell's top bar already
+ * shows the section and the page title, so repeating them here was the
+ * duplicated chrome the redesign set out to remove.
+ */
 export function SettingsHeader({
   title,
   description,
   action,
-  scope = "Account",
 }: {
   title: string;
   description: string;
   action?: ReactNode;
   scope?: "Personal" | "Desktop" | "Workspace" | "Account";
 }) {
-  const HeaderIcon = title === "Profile"
-    ? User
-    : title === "Security"
-      ? ShieldCheck
-      : title === "Devices"
-        ? Laptop
-        : title === "Workspace access"
-          ? UsersRound
-        : title === "Billing"
-          ? CreditCard
-          : title === "Plans"
-            ? BadgeCheck
-            : title === "Invoices"
-              ? FileText
-              : title === "Account" || title === "Account and data"
-                ? Settings
-                : Activity;
-  const scopeLabel = scope === "Personal"
-    ? "Personal settings"
-    : scope === "Desktop"
-      ? "Desktop access"
-      : scope === "Workspace"
-        ? "Workspace settings"
-        : "Account and data";
-
-  return (
-    <header className="settings-header">
-      <div className="settings-header__identity">
-        <span className="settings-header__icon" aria-hidden><HeaderIcon size={21} /></span>
-        <div>
-          <span className="settings-header__scope">{scopeLabel}</span>
-          <h1>{title}</h1>
-          <p>{description}</p>
-        </div>
-      </div>
-      {action ? <div className="settings-header__action">{action}</div> : null}
-    </header>
-  );
+  return <UiPageHeader title={title} description={description} actions={action} />;
 }
 
 export function Panel({
@@ -627,18 +276,10 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={["account-panel", className].filter(Boolean).join(" ")}>
-      {title || description ? (
-        <div className="account-panel__heading">
-          <div>
-            {title ? <h2>{title}</h2> : null}
-            {description ? <p>{description}</p> : null}
-          </div>
-          {action ? <div className="account-panel__action">{action}</div> : null}
-        </div>
-      ) : null}
+    <UiCard className={className}>
+      {title || description ? <UiCardHeader title={title} sub={description} end={action} /> : null}
       {children}
-    </section>
+    </UiCard>
   );
 }
 
@@ -660,15 +301,16 @@ export function SettingsRow({
   className?: string;
 }) {
   return (
-    <div className={["settings-row", className].filter(Boolean).join(" ")}>
-      {icon ? <span className="settings-row__icon" aria-hidden>{icon}</span> : null}
-      <div className="settings-row__body">
-        <span>{label}</span>
+    <div className={["ui-row", className].filter(Boolean).join(" ")}>
+      {icon ? <span className="ui-row__icon" aria-hidden>{icon}</span> : null}
+      <div className="ui-row__body">
+        <span className="ui-row__label">{label}</span>
         <strong>{value}</strong>
         {detail ? <small>{detail}</small> : null}
       </div>
-      {status ? <div className="settings-row__status">{status}</div> : null}
-      {action ? <div className="settings-row__action">{action}</div> : null}
+      {status || action ? (
+        <div className="ui-row__end">{status}{action}</div>
+      ) : null}
     </div>
   );
 }
@@ -744,7 +386,7 @@ export function WorkspaceRequiredState({
     return (
       <section className="workspace-required" aria-live="polite" aria-busy="true">
         <div className="workspace-required__icon" aria-hidden>
-          <Loader2 className="account-button__spinner" size={22} />
+          <Loader2 className="ui-spin" size={22} />
         </div>
         <div>
           <h2>Restoring workspace</h2>
@@ -832,7 +474,7 @@ export function WorkspaceRequiredState({
 }
 
 export function StatusSummary({ children }: { children: ReactNode }) {
-  return <div className="status-summary">{children}</div>;
+  return <div className="ui-rows">{children}</div>;
 }
 
 export function StatusItem({
@@ -852,19 +494,16 @@ export function StatusItem({
   statusLabel?: ReactNode;
   action?: ReactNode;
 }) {
+  const mapped = BADGE_TONES[tone.toLowerCase()] ?? "idle";
   return (
-    <div className="status-item">
-      {icon ? <span className={`status-item__icon status-item__icon--${tone}`} aria-hidden>{icon}</span> : null}
-      <div className="status-item__body">
-        <span>{label}</span>
-        <strong>{value}</strong>
-        {detail ? <small>{detail}</small> : null}
-      </div>
-      <div className="status-item__side">
-        {statusLabel ? <StatusBadge tone={tone}>{statusLabel}</StatusBadge> : null}
-        {action}
-      </div>
-    </div>
+    <SettingsRow
+      icon={icon ? <span className={`ui-row__icon--${mapped}`}>{icon}</span> : undefined}
+      label={label}
+      value={value}
+      detail={detail}
+      status={statusLabel ? <StatusPill tone={mapped}>{statusLabel}</StatusPill> : undefined}
+      action={action}
+    />
   );
 }
 
@@ -948,7 +587,7 @@ export function ConfirmationDialog({
 
   return (
     <div
-      className="account-dialog-backdrop"
+      className="ui-backdrop"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !loading) {
@@ -958,22 +597,22 @@ export function ConfirmationDialog({
     >
       <section
         ref={dialogRef}
-        className="account-dialog"
+        className="ui-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         tabIndex={-1}
       >
-        <button className="account-dialog__close" type="button" onClick={onCancel} aria-label="Close dialog">
+        <button className="ui-dialog__close" type="button" onClick={onCancel} aria-label="Close dialog">
           <X aria-hidden size={17} />
         </button>
-        <div className="account-dialog__heading">
+        <div className="ui-dialog__heading">
           <h2 id={titleId}>{title}</h2>
           <p id={descriptionId}>{description}</p>
         </div>
-        {children ? <div className="account-dialog__body">{children}</div> : null}
-        <div className="account-dialog__actions">
+        {children ? <div className="ui-dialog__body">{children}</div> : null}
+        <div className="ui-dialog__actions">
           <Button type="button" variant="secondary" onClick={onCancel} disabled={loading}>
             Cancel
           </Button>
@@ -988,7 +627,7 @@ export function ConfirmationDialog({
 
 export function DangerZone({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
-    <details className="danger-zone">
+    <details className="ui-danger">
       <summary>
         <span>
           <strong>{title}</strong>
@@ -996,7 +635,7 @@ export function DangerZone({ title, description, children }: { title: string; de
         </span>
         <ArrowRight aria-hidden size={17} />
       </summary>
-      <div className="danger-zone__content">{children}</div>
+      <div className="ui-danger__body">{children}</div>
     </details>
   );
 }

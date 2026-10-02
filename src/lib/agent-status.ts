@@ -62,30 +62,48 @@ export function resolveAgentStatus(input: {
  * use this one selector so the three screens cannot drift again.
  */
 export function groupDevices<T extends { name?: string | null; status?: string; lastSeenAt?: string | null }>(devices: T[]) {
-  const active = devices.filter((device) => device.status === "active");
   const byName = new Map<string, T[]>();
 
-  for (const device of active) {
+  // Every device is grouped, not just the active ones: the Devices page has to
+  // show a revoked or blocked pairing, and dropping it here would make it
+  // disappear from the only screen where it can be dealt with.
+  for (const device of devices) {
     const key = (device.name ?? "Unknown computer").trim().toLowerCase();
     const list = byName.get(key) ?? [];
     list.push(device);
     byName.set(key, list);
   }
 
-  const computers = [...byName.entries()].map(([, pairings]) => {
-    const sorted = [...pairings].sort((a, b) => {
-      const at = a.lastSeenAt ? Date.parse(a.lastSeenAt) : 0;
-      const bt = b.lastSeenAt ? Date.parse(b.lastSeenAt) : 0;
-      return bt - at;
-    });
-    return { latest: sorted[0], pairings: sorted, older: sorted.slice(1) };
+  const newestFirst = (a: T, b: T) => {
+    const at = a.lastSeenAt ? Date.parse(a.lastSeenAt) : 0;
+    const bt = b.lastSeenAt ? Date.parse(b.lastSeenAt) : 0;
+    return bt - at;
+  };
+
+  const computers = [...byName.entries()].map(([key, group]) => {
+    const pairings = [...group].sort(newestFirst);
+    const active = pairings.filter((device) => device.status === "active");
+    return {
+      key,
+      /** Newest active pairing, or the newest of any state when none is active. */
+      latest: active[0] ?? pairings[0],
+      pairings,
+      active,
+      /** Active pairings beyond the newest — the ones safe to tidy up. */
+      older: active.slice(1),
+      hasActive: active.length > 0,
+    };
   });
+
+  const activeComputers = computers.filter((computer) => computer.hasActive);
 
   return {
     computers,
-    computerCount: computers.length,
-    pairingCount: active.length,
-    /** Pairings beyond the newest one, across every computer. */
-    staleCount: computers.reduce((total, computer) => total + computer.older.length, 0),
+    activeComputers,
+    /** Physical machines with at least one working pairing. */
+    computerCount: activeComputers.length,
+    pairingCount: devices.filter((device) => device.status === "active").length,
+    /** Active pairings beyond the newest one, across every computer. */
+    staleCount: activeComputers.reduce((total, computer) => total + computer.older.length, 0),
   };
 }

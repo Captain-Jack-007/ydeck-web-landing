@@ -5,6 +5,7 @@ import { Monitor } from "lucide-react";
 import { Alert, Button, ConfirmationDialog, DangerZone, EmptyState, ErrorDetails, Panel, SettingsHeader, SkeletonBlock, StatusBadge, TextInput } from "@/components/account/ui";
 import { getHumanErrorMessage } from "@/src/api/client";
 import type { AccountDesktopDevice } from "@/src/api/types";
+import { groupDevices } from "@/src/lib/agent-status";
 import { formatDateTime } from "@/src/lib/format";
 import { formatPairingCodeInput, isCompletePairingCode, isPairingFailureDecision } from "@/src/lib/desktop-pairing";
 import { useAuth } from "@/src/providers/auth-provider";
@@ -14,6 +15,9 @@ export default function DevicesPage() {
   const { user, signOut } = useAuth();
   const { devices, status, error, approveCode, denyCode, resetPairingDecision, revokeDevice, revokeAll, pairingDecision, refreshDevices } =
     useDevices();
+  // The same selector Home uses, so the two screens cannot disagree about how
+  // many computers are connected.
+  const grouped = groupDevices(devices);
   const [userCode, setUserCode] = useState("");
   const [reason, setReason] = useState("");
   const [revokeAllConfirmation, setRevokeAllConfirmation] = useState("");
@@ -261,8 +265,12 @@ export default function DevicesPage() {
       </Panel>
 
       <Panel
-        title="Connected devices"
-        description="Review Desktop devices that can access this YDeck account."
+        title={status === "ready"
+          ? `${grouped.computerCount} computer${grouped.computerCount === 1 ? "" : "s"}`
+          : "Connected computers"}
+        description={grouped.pairingCount > grouped.computerCount
+          ? `${grouped.pairingCount} pairings · repeat pairings are grouped under one computer`
+          : "Computers that can use YDeck Desktop with this account."}
       >
         {error ? <Alert tone="danger">{error}</Alert> : null}
         {status === "loading" ? (
@@ -288,58 +296,83 @@ export default function DevicesPage() {
             Start pairing from YDeck Desktop and approve the request here to connect your first device.
           </EmptyState>
         ) : (
-          <div className="account-table">
-            {devices.map((device) => (
-              <div className="account-table-row device-row" key={device.id}>
-                <div className="device-row__identity">
-                  <span className="device-row__icon" aria-hidden>
-                    <Monitor size={19} />
-                  </span>
-                  <div>
+          <div className="dev-list">
+            {grouped.computers.map((computer) => {
+              const device = computer.latest;
+              const older = computer.older;
+              return (
+                <div className="dev-row" key={computer.key}>
+                  <span className="dev-row__icon" aria-hidden><Monitor size={19} /></span>
+
+                  <div className="dev-row__body">
                     <strong>{device.name ?? "Unnamed Desktop device"}</strong>
                     <small>
                       {[device.platform, device.architecture].filter(Boolean).join(" · ") || "Platform details unavailable"}
-                      {device.firstSeenAt ? ` · Connected ${formatDateTime(device.firstSeenAt)}` : ""}
+                      {device.appVersion ? ` · YDeck Desktop ${device.appVersion}` : ""}
                     </small>
+                    <small>Last used {formatDateTime(device.lastSeenAt ?? device.firstSeenAt ?? null)}</small>
+                    {/* Why access ended matters more than that it ended: it is
+                        the difference between "I did that" and "I did not". */}
+                    {device.status === "revoked" && device.revokeReason ? (
+                      <small>{`Revoked: ${device.revokeReason.replaceAll("_", " ")}`}</small>
+                    ) : null}
+
+                    {/* One computer can hold many pairings; listing each as its
+                        own machine is what made a single laptop look like seven.
+                        The extras stay available, just not as separate rows. */}
+                    {older.length > 0 ? (
+                      <details className="dev-row__older">
+                        <summary>
+                          {older.length} older pairing{older.length > 1 ? "s" : ""} for this computer
+                        </summary>
+                        <ul>
+                          {older.map((pairing) => (
+                            <li key={pairing.id}>
+                              <span>
+                                {pairing.appVersion ? `Version ${pairing.appVersion}` : "Version unavailable"}
+                                {" · paired "}
+                                {formatDateTime(pairing.approvedAt ?? pairing.firstSeenAt ?? null)}
+                              </span>
+                              <Button
+                                variant="ghost"
+                                type="button"
+                                loading={pendingDeviceId === pairing.id}
+                                disabled={pendingDeviceId !== null || pendingRevokeAll || refreshingDevices}
+                                onClick={() => setDeviceToRevoke(pairing)}
+                              >
+                                Revoke
+                              </Button>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : null}
+                  </div>
+
+                  <div className="dev-row__end">
+                    {device.current ? <StatusBadge tone="current">This computer</StatusBadge> : null}
+                    {computer.hasActive ? (
+                      computer.active.length > 1
+                        ? <StatusBadge tone="active">{computer.active.length} pairings</StatusBadge>
+                        : <StatusBadge tone="active">Connected</StatusBadge>
+                    ) : (
+                      <StatusBadge tone={device.status ?? "neutral"}>{device.status ?? "Not connected"}</StatusBadge>
+                    )}
+                    {computer.hasActive ? (
+                      <Button
+                        variant="secondary"
+                        type="button"
+                        loading={computer.active.some((pairing) => pairing.id === pendingDeviceId)}
+                        disabled={pendingDeviceId !== null || pendingRevokeAll || refreshingDevices}
+                        onClick={() => setDeviceToRevoke(device)}
+                      >
+                        {computer.active.length > 1 ? "Revoke all" : "Revoke access"}
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
-                <dl className="device-row__facts">
-                  <div><dt>Software</dt><dd>{device.appVersion ? `${device.appVersion}${device.appBuild ? ` (${device.appBuild})` : ""}` : "Version unavailable"}<small>{device.releaseChannel ?? "Channel unavailable"}</small></dd></div>
-                  <div><dt>Activity</dt><dd>{formatDateTime(device.lastSeenAt ?? device.firstSeenAt ?? null)}<small>Last reported</small></dd></div>
-                  <div>
-                    <dt>Trust</dt>
-                    <dd>
-                      {device.trustLevel?.replaceAll("_", " ") ?? "Standard"}
-                      <small>
-                        {device.status === "revoked" && device.revokeReason
-                          ? `Revoked: ${device.revokeReason.replaceAll("_", " ")}`
-                          : device.approvedAt
-                            ? `Approved ${formatDateTime(device.approvedAt)}`
-                            : "Approval time unavailable"}
-                      </small>
-                    </dd>
-                  </div>
-                </dl>
-                <div className="device-row__actions">
-                  {device.current ? <StatusBadge tone="current">Current</StatusBadge> : null}
-                  {device.trustLevel && device.trustLevel !== "standard" ? (
-                    <StatusBadge tone={device.trustLevel === "blocked" ? "danger" : "warning"}>{device.trustLevel.replaceAll("_", " ")}</StatusBadge>
-                  ) : null}
-                  <StatusBadge tone={device.status === "active" ? "success" : device.status ?? "neutral"}>{device.status ?? "Connected"}</StatusBadge>
-                  {device.status !== "revoked" ? (
-                    <Button
-                      variant="secondary"
-                      type="button"
-                      loading={pendingDeviceId === device.id}
-                      disabled={pendingDeviceId !== null || pendingRevokeAll || refreshingDevices}
-                      onClick={() => setDeviceToRevoke(device)}
-                    >
-                      Revoke access
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </Panel>

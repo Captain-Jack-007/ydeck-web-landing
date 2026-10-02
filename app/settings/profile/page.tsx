@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MailCheck } from "lucide-react";
 import { Alert, Button, Panel, RecoveryState, SettingsHeader, SettingsRow, SkeletonBlock, StatusBadge, TextInput } from "@/components/account/ui";
+import { AccountTabs } from "@/components/console/SectionTabs";
 import { getHumanErrorMessage } from "@/src/api/client";
 import { useAccount } from "@/src/providers/account-provider";
 
@@ -83,10 +84,10 @@ export default function ProfilePage() {
   return (
     <>
       <SettingsHeader
-        title="Profile"
-        description="Manage the identity shown across YDeck and connected Desktop installations."
-        scope="Personal"
+        title="Your account"
+        description="These settings apply to you in every workspace."
       />
+      <AccountTabs />
       {feedback ? <Alert tone={feedback.tone}>{feedback.message}</Alert> : null}
       {profileStatus === "loading" || profileStatus === "idle" ? (
         <Panel title="Personal details" description="Loading your profile information.">

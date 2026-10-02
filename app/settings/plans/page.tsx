@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Alert, Button, EmptyState, Panel, SettingsHeader, SkeletonBlock, StatusBadge, WorkspaceRequiredState } from "@/components/account/ui";
+import { BillingTabs } from "@/components/console/SectionTabs";
 import { getHumanErrorMessage } from "@/src/api/client";
 import { formatCurrencyMinor } from "@/src/lib/format";
 import { useBilling } from "@/src/providers/billing-provider";
@@ -27,10 +28,10 @@ export default function PlansPage() {
   return (
     <>
       <SettingsHeader
-        title="Plans"
-        description="Compare available workspace plans and start checkout when your role allows billing changes."
-        scope="Workspace"
+        title="Billing"
+        description="The subscription, usage and payment history for this workspace."
       />
+      <BillingTabs />
       {actionError ? <Alert tone="danger">{actionError}</Alert> : null}
       {!workspace ? (
         <WorkspaceRequiredState

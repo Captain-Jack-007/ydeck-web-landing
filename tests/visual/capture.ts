@@ -190,7 +190,11 @@ async function capture(browser: Browser, scenario: Scenario, theme: "light" | "d
         // "Checking" means a provider has not resolved yet.
         return !/\bChecking\b/.test(body);
       },
-      { timeout: 15_000 },
+      // The provider chain is sequential (refresh -> me -> current workspace ->
+      // list -> billing/channels), and each hop goes through route
+      // interception. 15s was close enough to the real settle time that a
+      // loaded machine produced half-rendered screenshots.
+      { timeout: 30_000 },
     )
     .catch(() => {});
   await page.waitForTimeout(600);

@@ -374,6 +374,7 @@
 .ui-alert--info { background: var(--yd-info-bg); border-color: var(--yd-info); color: var(--yd-info); }
 .ui-alert--warn { background: var(--yd-warn-bg); border-color: var(--yd-warn); color: var(--yd-warn); }
 .ui-alert--crit { background: var(--yd-crit-bg); border-color: var(--yd-crit); color: var(--yd-crit); }
+.ui-alert--ok { background: var(--yd-ok-bg); border-color: var(--yd-ok); color: var(--yd-ok); }
 
 .ui-alert__body span {
   color: var(--yd-ink);
@@ -769,4 +770,269 @@
 
 .ui-link:hover {
   text-decoration: underline;
+}
+
+/* --- Settings rows -----------------------------------------------------------
+   One labelled fact with an optional status and action. Settings had its own
+   row shape per page; this is the single one every page now uses. */
+
+.ui-rows {
+  display: grid;
+}
+
+.ui-rows > .ui-row + .ui-row,
+.ui-card > .ui-row + .ui-row {
+  border-top: 1px solid var(--yd-line);
+}
+
+.ui-row {
+  align-items: center;
+  display: grid;
+  gap: var(--yd-space-3);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: var(--yd-space-4) var(--yd-space-5);
+}
+
+.ui-row:not(:has(.ui-row__icon)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.ui-row__icon {
+  align-items: center;
+  background: var(--yd-surface-sunken);
+  border-radius: var(--yd-radius-md);
+  color: var(--yd-accent-strong);
+  display: grid;
+  flex: none;
+  height: 34px;
+  place-items: center;
+  width: 34px;
+}
+
+.ui-row__icon--ok { color: var(--yd-ok); }
+.ui-row__icon--warn { color: var(--yd-warn); }
+.ui-row__icon--crit { color: var(--yd-crit); }
+.ui-row__icon--idle { color: var(--yd-muted); }
+
+.ui-row__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ui-row__label {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-xs);
+}
+
+.ui-row__body strong {
+  font-weight: var(--yd-weight-plus);
+  overflow-wrap: anywhere;
+}
+
+.ui-row__body small {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+}
+
+.ui-row__end {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--yd-space-2);
+  justify-content: flex-end;
+}
+
+@media (max-width: 680px) {
+  .ui-row,
+  .ui-row:not(:has(.ui-row__icon)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ui-row__end {
+    justify-content: flex-start;
+  }
+}
+
+/* --- Danger zone -------------------------------------------------------------
+   Destructive actions stay collapsed. The summary states what is inside rather
+   than shouting; the colour appears once it is open and relevant. */
+
+.ui-danger {
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-line);
+  border-radius: var(--yd-radius-lg);
+}
+
+.ui-danger > summary {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: var(--yd-space-3);
+  justify-content: space-between;
+  list-style: none;
+  padding: var(--yd-space-4) var(--yd-space-5);
+}
+
+.ui-danger > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ui-danger > summary:hover {
+  background: var(--yd-surface-subtle);
+}
+
+.ui-danger > summary:focus-visible {
+  outline: 2px solid var(--yd-accent);
+  outline-offset: -2px;
+}
+
+.ui-danger summary span {
+  display: grid;
+  gap: 2px;
+}
+
+.ui-danger summary strong {
+  color: var(--yd-crit);
+  font-weight: var(--yd-weight-plus);
+}
+
+.ui-danger summary small {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+}
+
+.ui-danger[open] > summary {
+  border-bottom: 1px solid var(--yd-line);
+}
+
+.ui-danger[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+.ui-danger__body {
+  display: grid;
+  gap: var(--yd-space-4);
+  padding: var(--yd-space-5);
+}
+
+/* --- Dialog extras ----------------------------------------------------------- */
+
+.ui-dialog__heading {
+  display: grid;
+  gap: 4px;
+}
+
+.ui-dialog__heading p {
+  color: var(--yd-muted);
+  margin: 0;
+}
+
+.ui-dialog__close {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: var(--yd-radius-sm);
+  color: var(--yd-muted);
+  cursor: pointer;
+  display: grid;
+  height: 32px;
+  justify-self: end;
+  place-items: center;
+  width: 32px;
+}
+
+.ui-dialog__close:hover {
+  background: var(--yd-surface-subtle);
+  color: var(--yd-ink);
+}
+
+/* --- Form fields -------------------------------------------------------------
+   Settings used `account-field` with its own control styling. One field shape
+   now, matching the mock: label above, control, then hint or error. */
+
+.ui-field {
+  display: grid;
+  gap: 6px;
+}
+
+.ui-field > span {
+  font-size: 13.5px;
+  font-weight: var(--yd-weight-semibold);
+}
+
+.ui-field input,
+.ui-field select,
+.ui-field textarea {
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-line-control);
+  border-radius: var(--yd-radius-md);
+  color: var(--yd-ink);
+  font: inherit;
+  padding: 9px 12px;
+  width: 100%;
+}
+
+.ui-field textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+
+.ui-field input:focus-visible,
+.ui-field select:focus-visible,
+.ui-field textarea:focus-visible {
+  border-color: var(--yd-accent);
+  outline: 2px solid var(--yd-accent);
+  outline-offset: 0;
+}
+
+.ui-field input::placeholder,
+.ui-field textarea::placeholder {
+  /* Muted, not faint: placeholder text still has to clear 4.5:1. */
+  color: var(--yd-muted);
+}
+
+.ui-field input:disabled,
+.ui-field select:disabled {
+  background: var(--yd-surface-sunken);
+  color: var(--yd-muted);
+  cursor: not-allowed;
+}
+
+/* A control with a trailing affordance (show/hide password, a unit, a copy
+   button) keeps one focus ring around the pair rather than two. */
+.ui-field__control {
+  align-items: center;
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-line-control);
+  border-radius: var(--yd-radius-md);
+  display: flex;
+  gap: 4px;
+  padding-right: 6px;
+}
+
+.ui-field__control:focus-within {
+  border-color: var(--yd-accent);
+  outline: 2px solid var(--yd-accent);
+}
+
+.ui-field__control input {
+  border: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-field__control input:focus-visible {
+  outline: none;
+}
+
+.ui-field small {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-xs);
+}
+
+.ui-field strong[role="alert"] {
+  color: var(--yd-crit);
+  font-size: var(--yd-text-sm);
+  font-weight: var(--yd-weight-semibold);
 }

@@ -17,9 +17,11 @@ import {
   StatusBadge,
   TextInput,
 } from "@/components/account/ui";
+import { AccountTabs } from "@/components/console/SectionTabs";
 import { changePassword, logoutAll, setAccountPassword } from "@/src/api/auth";
 import { getHumanErrorMessage } from "@/src/api/client";
 import { formatDateTime } from "@/src/lib/format";
+import { groupSessions, staleSessionCount } from "@/src/lib/sessions";
 import { useAccount } from "@/src/providers/account-provider";
 import { useAuth } from "@/src/providers/auth-provider";
 
@@ -85,7 +87,7 @@ export default function SecurityPage() {
   const [revokeOthersDialogOpen, setRevokeOthersDialogOpen] = useState(false);
   const [busyAction, setBusyAction] = useState<"password" | "logout-all" | "revoke-others" | null>(null);
   const [pendingSessionId, setPendingSessionId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ tone: "success" | "danger"; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "success" | "warning" | "danger"; message: string } | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const busy = busyAction !== null || pendingSessionId !== null;
   const recentSecurityActivity = [
@@ -99,7 +101,10 @@ export default function SecurityPage() {
   const recommendedStepCount = Number(!emailVerified) + Number(!passwordConfigured);
   const needsAttention = securityStatus === "ready" && recommendedStepCount > 0;
   const activeSessionCount = sessionsStatus === "ready" ? sessions.length : security?.activeSessionCount ?? 0;
-  const visibleSessions = showAllSessions ? sessions : sessions.slice(0, 5);
+  // Grouped by browser: one laptop signed in 76 times is one row, not 76.
+  const sessionGroups = groupSessions(sessions);
+  const visibleGroups = showAllSessions ? sessionGroups : sessionGroups.slice(0, 5);
+  const staleCount = staleSessionCount(sessionGroups);
   const otherSessionCount = sessions.filter((session) => !session.current).length;
 
   async function handlePasswordSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -161,6 +166,38 @@ export default function SecurityPage() {
     }
   }
 
+  /**
+   * Signing out a browser means every sign-in it holds, not just the newest.
+   * Revoking one at a time would leave the row on screen with a smaller count,
+   * which reads as the action having failed.
+   */
+  async function handleRevokeSessionGroup(sessionIds: string[]) {
+    setPendingSessionId(sessionIds[0] ?? null);
+    setFeedback(null);
+    try {
+      const results = await Promise.allSettled(sessionIds.map((id) => revokeSession(id)));
+      const failed = results.filter((result) => result.status === "rejected");
+      if (failed.length === 0) {
+        setFeedback({
+          tone: "success",
+          message: sessionIds.length > 1
+            ? `All ${sessionIds.length} sign-ins for that browser were signed out.`
+            : "That browser was signed out.",
+        });
+      } else {
+        // Partial success is still progress; saying nothing worked would be wrong.
+        setFeedback({
+          tone: "warning",
+          message: `${sessionIds.length - failed.length} of ${sessionIds.length} sign-ins were signed out. Try again for the rest.`,
+        });
+      }
+    } catch (revokeError) {
+      setFeedback({ tone: "danger", message: getHumanErrorMessage(revokeError) });
+    } finally {
+      setPendingSessionId(null);
+    }
+  }
+
   async function handleRevokeOthers() {
     setBusyAction("revoke-others");
     setFeedback(null);
@@ -182,12 +219,12 @@ export default function SecurityPage() {
   return (
     <div className="security-page">
       <SettingsHeader
-        title="Security"
-        description="Manage sign-in protection and review where your account is active."
-        scope="Personal"
+        title="Your account"
+        description="These settings apply to you in every workspace."
         action={securityStatus === "ready" ? (
           <span className={`security-health ${needsAttention ? "security-health--attention" : "security-health--secure"}`}>
             <span aria-hidden />
+      <AccountTabs />
             {needsAttention
               ? `${recommendedStepCount} ${recommendedStepCount === 1 ? "step" : "steps"} recommended`
               : "Protection active"}
@@ -353,34 +390,42 @@ export default function SecurityPage() {
             </EmptyState>
           ) : (
             <div className="security-session-list">
-              {visibleSessions.map((session) => (
-                <div className="security-session" key={session.id}>
+              {staleCount > 0 ? (
+                <p className="security-session-list__note">
+                  {staleCount} older sign-in{staleCount > 1 ? "s were" : " was"} never ended. Signing out other
+                  browsers clears {staleCount > 1 ? "them" : "it"} without affecting this one.
+                </p>
+              ) : null}
+              {visibleGroups.map((group) => (
+                <div className="security-session" key={group.id}>
                   <span className="security-session__icon" aria-hidden><MonitorSmartphone size={17} /></span>
                   <div className="security-session__body">
-                    <strong>{session.deviceName ?? session.clientType ?? "Browser session"}</strong>
-                    <span>{[session.browser, session.platform, session.location].filter(Boolean).join(" · ") || "Device details unavailable"}</span>
-                    <small>Last active {formatDateTime(session.lastUsedAt ?? session.createdAt ?? null)}</small>
+                    <strong>
+                      {group.label}
+                      {group.count > 1 ? <span className="security-session__count"> · {group.count} sign-ins</span> : null}
+                    </strong>
+                    <span>{group.detail}</span>
+                    <small>Last active {formatDateTime(group.lastUsedAt)}</small>
                   </div>
                   <div className="security-session__action">
-                    {session.current ? <StatusBadge tone="current">Current session</StatusBadge> : null}
-                    {!session.current ? (
+                    {group.current ? <StatusBadge tone="current">This browser</StatusBadge> : (
                       <Button
                         variant="secondary"
                         type="button"
-                        loading={pendingSessionId === session.id}
-                        loadingLabel="Revoking…"
+                        loading={group.sessions.some((session) => session.id === pendingSessionId)}
+                        loadingLabel="Signing out…"
                         disabled={busy}
-                        onClick={() => void handleRevokeSession(session.id)}
+                        onClick={() => void handleRevokeSessionGroup(group.sessions.map((session) => session.id))}
                       >
-                        Revoke
+                        {group.count > 1 ? "Sign out all" : "Sign out"}
                       </Button>
-                    ) : null}
+                    )}
                   </div>
                 </div>
               ))}
-              {sessions.length > 5 ? (
+              {sessionGroups.length > 5 ? (
                 <button className="security-session-list__toggle" type="button" onClick={() => setShowAllSessions((expanded) => !expanded)}>
-                  {showAllSessions ? "Show fewer sessions" : `Show ${sessions.length - 5} more sessions`}
+                  {showAllSessions ? "Show fewer browsers" : `Show ${sessionGroups.length - 5} more browsers`}
                 </button>
               ) : null}
             </div>

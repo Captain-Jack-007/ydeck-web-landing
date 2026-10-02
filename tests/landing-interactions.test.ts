@@ -37,9 +37,10 @@ test("landing navigation exposes an accessible mobile disclosure", async () => {
   assert.match(page, /event\.key !== "Escape"/);
   assert.match(page, /menuButtonRef\.current\?\.focus\(\)/);
   assert.match(page, /onClick=\{\(\) => setMenuOpen\(false\)\}/);
-  assert.match(page, /openMenu: "Open navigation"/);
-  assert.match(page, /openMenu: "Открыть навигацию"/);
-  assert.match(page, /openMenu: "Navigatsiyani ochish"/);
+  const copy = await source("../components/ydeck/landingCopy.ts");
+  assert.match(copy, /openMenu: "Open menu"/);
+  assert.match(copy, /openMenu: "Открыть меню"/);
+  assert.match(copy, /openMenu: "Menyuni ochish"/);
 });
 
 test("landing navigation sends authenticated users to the console", async () => {
@@ -48,10 +49,12 @@ test("landing navigation sends authenticated users to the console", async () => 
   assert.match(page, /const \{ status: authStatus \} = useAuth\(\)/);
   assert.match(page, /authStatus === "authenticated"/);
   assert.match(page, /authStatus === "unauthenticated" \|\| authStatus === "error"/);
-  assert.match(page, /href="\/workspace"/);
-  assert.match(page, /goToConsole: "Go to console"/);
-  assert.match(page, /goToConsole: "Перейти в консоль"/);
-  assert.match(page, /goToConsole: "Konsolga o‘tish"/);
+  // Authenticated visitors go to the workspace; everyone else to the agent.
+  assert.match(page, /isAuthenticated \? "\/workspace" : "\/sales-operator\/channels"/);
+  const copy = await source("../components/ydeck/landingCopy.ts");
+  assert.match(copy, /console: "Go to workspace"/);
+  assert.match(copy, /console: "В рабочее пространство"/);
+  assert.match(copy, /console: "Ish maydoniga"/);
 });
 
 test("landing locale changes update the current URL before reload", async () => {

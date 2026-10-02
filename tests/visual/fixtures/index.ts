@@ -125,15 +125,44 @@ export const devices = {
   }],
 };
 
+/**
+ * Sessions are created per sign-in, so a real account accumulates many for one
+ * browser. `many` reproduces that: 24 sign-ins from one laptop, two from a
+ * phone, one from somewhere unfamiliar — the case grouping exists for.
+ */
 export const sessions = {
-  many: Array.from({ length: 6 }, (_, i) => ({
-    id: `ses_${i + 1}`,
-    current: i === 0,
-    browser: i < 3 ? "Chrome" : "Safari",
-    os: i < 4 ? "macOS" : "iOS",
-    location: i < 4 ? "Tashkent, UZ" : "Almaty, KZ",
-    lastSeenAt: iso(-(i * 3) * 60 * 60 * 1000),
-  })),
+  many: [
+    ...Array.from({ length: 24 }, (_, i) => ({
+      id: `ses_chrome_${i + 1}`,
+      current: i === 0,
+      clientType: "web",
+      browser: "Chrome",
+      platform: "macOS",
+      location: "Tashkent, UZ",
+      createdAt: iso(-(i * 2) * DAY),
+      lastUsedAt: iso(-(i * 3) * 60 * 60 * 1000),
+    })),
+    ...Array.from({ length: 2 }, (_, i) => ({
+      id: `ses_safari_${i + 1}`,
+      current: false,
+      clientType: "mobile",
+      browser: "Safari",
+      platform: "iOS",
+      location: "Tashkent, UZ",
+      createdAt: iso(-(i + 3) * DAY),
+      lastUsedAt: iso(-(i + 1) * DAY),
+    })),
+    {
+      id: "ses_unfamiliar",
+      current: false,
+      clientType: "web",
+      browser: "Firefox",
+      platform: "Windows",
+      location: "Almaty, KZ",
+      createdAt: iso(-20 * DAY),
+      lastUsedAt: iso(-18 * DAY),
+    },
+  ],
 };
 
 const freeBilling = {

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarClock, CreditCard, Gauge, ShieldCheck } from "lucide-react";
 import { Alert, Button, ConfirmationDialog, EmptyState, Panel, SettingsHeader, SettingsRow, SkeletonBlock, StatusBadge, WorkspaceRequiredState } from "@/components/account/ui";
+import { BillingTabs } from "@/components/console/SectionTabs";
 import { getHumanErrorMessage } from "@/src/api/client";
 import { formatCurrencyMinor, formatDateTime } from "@/src/lib/format";
 import { useBilling } from "@/src/providers/billing-provider";
@@ -74,10 +75,9 @@ export default function BillingPage() {
     <>
       <SettingsHeader
         title="Billing"
-        description="Review the workspace subscription, payment state, usage, and billing actions available to your role."
-        scope="Workspace"
-        action={workspace ? <Link className="account-button account-button--secondary" href="/settings/plans">Compare plans</Link> : undefined}
+        description="The subscription, usage and payment history for this workspace."
       />
+      <BillingTabs />
       {returnMessage ? <Alert tone="success">{returnMessage}</Alert> : null}
       {actionFeedback ? <Alert tone={actionFeedback.tone}>{actionFeedback.message}</Alert> : null}
       {!workspace ? (

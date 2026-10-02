@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { AlertCircle, Check, ChevronRight, Info, Loader2, TriangleAlert, X } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, ChevronRight, Info, Loader2, TriangleAlert, X } from "lucide-react";
 
 /**
  * YDeck console design system.
@@ -200,12 +200,12 @@ export function Alert({
   children,
   action,
 }: {
-  tone?: "info" | "warn" | "crit";
+  tone?: "info" | "ok" | "warn" | "crit";
   title?: ReactNode;
   children?: ReactNode;
   action?: ReactNode;
 }) {
-  const Icon = tone === "crit" ? AlertCircle : tone === "warn" ? TriangleAlert : Info;
+  const Icon = tone === "crit" ? AlertCircle : tone === "warn" ? TriangleAlert : tone === "ok" ? CheckCircle2 : Info;
   return (
     <div className={`ui-alert ui-alert--${tone}`} role={tone === "crit" ? "alert" : "status"}>
       <Icon aria-hidden size={17} className="ui-alert__icon" />

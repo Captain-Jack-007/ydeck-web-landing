@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button, EmptyState, Panel, SettingsHeader, SkeletonBlock, StatusBadge, WorkspaceRequiredState } from "@/components/account/ui";
+import { BillingTabs } from "@/components/console/SectionTabs";
 import { isAllowedBillingUrl } from "@/src/lib/billing-url";
 import { formatCurrencyMinor, formatDateTime } from "@/src/lib/format";
 import { useBilling } from "@/src/providers/billing-provider";
@@ -33,10 +34,10 @@ export default function InvoicesPage() {
   return (
     <>
       <SettingsHeader
-        title="Invoices"
-        description="Review workspace invoice history and open provider-hosted receipts when available."
-        scope="Workspace"
+        title="Billing"
+        description="The subscription, usage and payment history for this workspace."
       />
+      <BillingTabs />
       {!workspace ? (
         <WorkspaceRequiredState
           title="Select a workspace to view invoices"

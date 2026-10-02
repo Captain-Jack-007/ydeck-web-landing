@@ -134,17 +134,30 @@ test("agent catalogue never presents unbuilt agents as usable", async () => {
   }
 });
 
-test("settings shell avoids duplicate product navigation", async () => {
+test("settings brings no navigation of its own", async () => {
   const settingsUi = await readFile(new URL("../components/account/ui.tsx", import.meta.url), "utf8");
-  // Settings mounts no top bar of its own; it inherits the one ConsoleShell owns.
-  assert.match(settingsUi, /ConsoleShell/);
+
+  // Settings is one section of the console. It renders the shared shell and
+  // nothing else: no sidebar, no workspace switcher, no top bar, no mobile
+  // drawer. Any of those reappearing is Settings becoming its own product again.
+  assert.match(settingsUi, /AppShell/);
   assert.doesNotMatch(settingsUi, /<ProductTopBar \/>/);
   assert.doesNotMatch(settingsUi, /Account Center|YDeck account controls|Back to YDeck|settings-back-link/);
-  assert.doesNotMatch(settingsUi, /className="settings-account"/);
-  assert.doesNotMatch(settingsUi, /No workspace available/);
-  assert.match(settingsUi, /WorkspaceSwitcher/);
-  assert.match(settingsUi, /href: "\/settings\/access"/);
+  assert.doesNotMatch(settingsUi, /WorkspaceSwitcher|settings-workspace-card/);
+  assert.doesNotMatch(settingsUi, /settings-sidebar|settings-mobile-close/);
   assert.doesNotMatch(settingsUi, /<select[^>]*value=\{workspace\?\.id/);
+});
+
+test("settings primitives render the design system rather than a parallel one", async () => {
+  const settingsUi = await readFile(new URL("../components/account/ui.tsx", import.meta.url), "utf8");
+
+  // Settings had its own button, card, badge and empty state. Those shapes are
+  // what made one product look like three, so the primitives must stay
+  // wrappers over @/components/ui instead of growing a second implementation.
+  assert.match(settingsUi, /from "@\/components\/ui"/);
+  for (const legacy of ["account-button", "account-panel", "account-badge", "account-empty", "account-alert", "account-dialog"]) {
+    assert.doesNotMatch(settingsUi, new RegExp(legacy), `${legacy} is a parallel implementation`);
+  }
 });
 
 test("settings pages present product language instead of raw backend data", async () => {
@@ -162,7 +175,9 @@ test("settings pages present product language instead of raw backend data", asyn
   assert.match(devices, /Approve and return/);
   assert.doesNotMatch(devices, /<span>4<\/span>|<span>5<\/span>/);
   assert.match(security, /security-posture/);
-  assert.match(security, /visibleSessions/);
+  // Sessions are grouped per browser, not listed per sign-in.
+  assert.match(security, /visibleGroups/);
+  assert.match(security, /groupSessions/);
   assert.doesNotMatch(security, /<StatusSummary>|Show password fields/);
   assert.match(layout, /settings-production\.css/);
   assert.match(account, /searchParams\.get\("action"\) !== "delete-account"/);
