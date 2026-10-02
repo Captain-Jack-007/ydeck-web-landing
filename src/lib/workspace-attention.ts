@@ -14,8 +14,19 @@ import type { DesktopConnectionSummary } from "@/src/lib/desktop-portal";
 
 export type AttentionTone = "warning" | "info";
 
+/**
+ * "fault" is something that is broken or degraded right now. "setup" is work
+ * that was never started.
+ *
+ * Home needs the distinction: while the setup checklist is on screen, setup
+ * work belongs there and only there, so listing it again under "Needs
+ * attention" made a new workspace look like a failing one.
+ */
+export type AttentionKind = "fault" | "setup";
+
 export type AttentionItem = {
   id: string;
+  kind: AttentionKind;
   tone: AttentionTone;
   title: string;
   description: string;
@@ -38,6 +49,7 @@ export function resolveAttentionItems(input: {
   if (input.channelsStatus === "error") {
     items.push({
       id: "channels-unavailable",
+      kind: "fault",
       tone: "warning",
       title: "We couldn't load your connected channels",
       description: "There was a problem reaching YDeck Cloud. Your existing connections haven't been changed.",
@@ -50,10 +62,24 @@ export function resolveAttentionItems(input: {
     if (channel.safeErrorCode) {
       items.push({
         id: `channel-error-${channel.id}`,
+        kind: "fault",
         tone: "warning",
         title: `${channel.accountName || channel.provider} needs a check`,
         description: channel.safeErrorMessage ?? "This channel reported a problem and may not be handling messages.",
         actionLabel: "Review channel",
+        href: "/sales-operator/channels",
+      });
+      continue;
+    }
+
+    if (channel.status === "paused" || (channel.status === "connected" && !channel.inboundIngestionEnabled)) {
+      items.push({
+        id: `channel-paused-${channel.id}`,
+        kind: "fault",
+        tone: "warning",
+        title: `${channel.accountName || channel.provider} is paused`,
+        description: "New messages wait for your team until you resume this channel.",
+        actionLabel: "Open channel",
         href: "/sales-operator/channels",
       });
       continue;
@@ -67,6 +93,7 @@ export function resolveAttentionItems(input: {
     if (Number.isFinite(expiresAt) && expiresAt - input.now < EXPIRY_WARNING_WINDOW_MS) {
       items.push({
         id: `channel-expiry-${channel.id}`,
+        kind: "fault",
         tone: "info",
         title: `Authorization for ${channel.accountName || channel.provider} expires soon`,
         description: "Refresh the authorization so message handling continues without interruption.",
@@ -80,9 +107,10 @@ export function resolveAttentionItems(input: {
   if (input.channelsStatus === "ready" && !hasConnectedChannel) {
     items.push({
       id: "no-channels",
+      kind: "setup",
       tone: "info",
       title: "No customer channels connected",
-      description: "Sales Operator needs a connected business account before it can handle conversations.",
+      description: "Sales Agent needs a connected business account before it can handle conversations.",
       actionLabel: "Connect a channel",
       href: "/sales-operator/channels",
     });
@@ -91,6 +119,7 @@ export function resolveAttentionItems(input: {
   if (!input.instagramEnabled) {
     items.push({
       id: "instagram-not-entitled",
+      kind: "setup",
       tone: "info",
       title: "Instagram isn't included in the current plan",
       description: "Review your plan to enable Instagram business messaging for this workspace.",
@@ -102,6 +131,7 @@ export function resolveAttentionItems(input: {
   if (input.desktop.state === "attention") {
     items.push({
       id: "desktop-attention",
+      kind: "fault",
       tone: "warning",
       title: "A Desktop device needs review",
       description: input.desktop.detail,

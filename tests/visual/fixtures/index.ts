@@ -145,6 +145,7 @@ const freeBilling = {
   usage: [
     { metric: "monthly_slides", used: 12, limit: 50, remaining: 38 },
     { metric: "team_members", used: 1, limit: 3, remaining: 2 },
+    { metric: "sales_agent_channels", used: 0, limit: 1, remaining: 1 },
   ],
 };
 
@@ -162,8 +163,9 @@ export const billing = {
       currentPeriodEnd: iso(21 * DAY),
     },
     usage: [
-      { metric: "monthly_slides", used: 47, limit: 50, remaining: 3 },
-      { metric: "team_members", used: 29, limit: 30, remaining: 1 },
+      { metric: "monthly_slides", used: 412, limit: 2000, remaining: 1588 },
+      { metric: "team_members", used: 4, limit: 10, remaining: 6 },
+      { metric: "sales_agent_channels", used: 1, limit: 3, remaining: 2 },
     ],
   },
 
@@ -194,10 +196,42 @@ export const invoices = {
   },
 };
 
-export const members = [
-  { id: "mem_1", displayName: "Sample Operator", email: user.primaryEmail, role: "owner", status: "active", lastSeenAt: iso(-60 * 1000) },
-  { id: "mem_2", displayName: "Sample Teammate", email: "teammate@example.invalid", role: "member", status: "invited", lastSeenAt: null },
-];
+const owner = { id: "mem_1", displayName: "Sample Operator", email: user.primaryEmail, role: "owner", status: "active", lastSeenAt: iso(-60 * 1000) };
+
+export const members = {
+  /** Nobody invited yet — the "Invite a teammate" step stays pending. */
+  solo: [owner],
+  team: [
+    owner,
+    { id: "mem_2", displayName: "Sample Teammate", email: "teammate@example.invalid", role: "member", status: "invited", lastSeenAt: null },
+  ],
+};
+
+/**
+ * Account security summary.
+ *
+ * emailVerified and passwordConfigured are stated explicitly because Home's
+ * checklist treats an absent field as unknown and keeps the step pending — so
+ * leaving them out would silently change what the screenshots show.
+ */
+export const security = {
+  verified: {
+    emailVerified: true,
+    passwordConfigured: true,
+    authenticationMethods: ["email_password"],
+    passwordChangedAt: iso(-45 * DAY),
+    activeSessionCount: sessions.many.length,
+    sessions: sessions.many,
+  },
+  unverified: {
+    emailVerified: false,
+    passwordConfigured: false,
+    authenticationMethods: ["google"],
+    passwordChangedAt: null,
+    activeSessionCount: 1,
+    sessions: sessions.many.slice(0, 1),
+  },
+};
 
 /** Permission sets, to exercise the gated states. */
 export const permissions = {

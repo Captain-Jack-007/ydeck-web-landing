@@ -7,7 +7,7 @@ import { AppShell } from "@/components/console/AppShell";
  * Every signed-in surface now renders the same AppShell. The old per-section
  * props (sidebar, sidebarClassName, surfaceClassName, beforeContent) are
  * accepted and ignored: sections no longer bring their own chrome, which is
- * what kept Workspace, Sales Operator and Settings looking like three products.
+ * what kept Workspace, Sales Agent and Settings looking like three products.
  *
  * Callers should move to AppShell directly; this exists so the migration did
  * not have to touch every route in one commit.

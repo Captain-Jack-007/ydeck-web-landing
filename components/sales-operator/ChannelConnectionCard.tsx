@@ -260,7 +260,7 @@ export function ChannelConnectionCard({ connection }: { connection: SalesChannel
       <ConfirmationDialog
         open={disconnectOpen}
         title={`Disconnect ${providerLabel(connection.provider)}?`}
-        description="Sales Operator will stop using this account and Cloud will revoke or invalidate provider authorization according to policy. CRM customers, leads, conversations, messages, and audit history are not deleted."
+        description="Sales Agent will stop using this account and Cloud will revoke or invalidate provider authorization according to policy. CRM customers, leads, conversations, messages, and audit history are not deleted."
         confirmLabel="Disconnect channel"
         loading={disconnectPending}
         onCancel={() => setDisconnectOpen(false)}

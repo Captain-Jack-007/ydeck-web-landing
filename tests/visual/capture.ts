@@ -59,11 +59,11 @@ const defaults: Overrides = {
   "/api/v1/plans": [],
   "/api/v1/account/devices": { devices: fx.devices.single },
   "/api/v1/account/sessions": { sessions: fx.sessions.many },
-  "/api/v1/account/security": { passwordSetAt: new Date().toISOString(), sessions: fx.sessions.many },
+  "/api/v1/account/security": fx.security.verified,
   "/api/v1/account/profile": fx.user,
   billing: fx.billing.free,
   channels: { connections: fx.channels.connected },
-  members: { members: fx.members },
+  members: { members: fx.members.team },
   invoices: fx.invoices.some,
 };
 
@@ -85,9 +85,47 @@ function respond(url: string, overrides: Overrides): unknown {
 }
 
 const scenarios: Scenario[] = [
-  { name: "home", route: "/workspace", state: "default" },
-  { name: "home", route: "/workspace", state: "needs-attention", api: { channels: { connections: fx.channels.errored }, "/api/v1/account/devices": { devices: fx.devices.attention } } },
-  { name: "home", route: "/workspace", state: "fresh", api: { channels: { connections: fx.channels.empty }, "/api/v1/account/devices": { devices: fx.devices.none } } },
+  /* The four Home states the redesign is reviewed against. Named after the
+     mock's own "Mock states" toggle so a screenshot can be put next to the
+     matching mock view without translating the label. */
+
+  // (a) A workspace at the start: no channel, nothing paired, no teammate. Two
+  //     of five steps done, so the checklist leads and there are no faults.
+  { name: "home", route: "/workspace", state: "your-current-state", api: {
+    channels: { connections: fx.channels.empty },
+    "/api/v1/account/devices": { devices: fx.devices.none },
+    members: { members: fx.members.solo },
+  } },
+
+  // (b) Setup finished and the channel healthy: checklist gone, agent on shift.
+  { name: "home", route: "/workspace", state: "all-done", api: {
+    channels: { connections: fx.channels.connected },
+    "/api/v1/account/devices": { devices: fx.devices.single },
+    members: { members: fx.members.team },
+    billing: fx.billing.paid,
+  } },
+
+  // (c) Channel reporting a fault.
+  { name: "home", route: "/workspace", state: "channel-error", api: {
+    channels: { connections: fx.channels.errored },
+    "/api/v1/account/devices": { devices: fx.devices.single },
+    members: { members: fx.members.team },
+    billing: fx.billing.paid,
+  } },
+
+  // (d) Authorization inside the expiry window.
+  { name: "home", route: "/workspace", state: "auth-expiring", api: {
+    channels: { connections: fx.channels.expiring },
+    "/api/v1/account/devices": { devices: fx.devices.single },
+    members: { members: fx.members.team },
+    billing: fx.billing.paid,
+  } },
+
+  // Duplicate pairings, which the Desktop card should offer to tidy up.
+  { name: "home", route: "/workspace", state: "repeat-pairings", api: {
+    "/api/v1/account/devices": { devices: fx.devices.repeatPairings },
+    members: { members: fx.members.team },
+  } },
 
   { name: "channels", route: "/sales-operator/channels", state: "connected" },
   { name: "channels", route: "/sales-operator/channels", state: "expiring", api: { channels: { connections: fx.channels.expiring } } },

@@ -20,10 +20,13 @@ export type NavItem = {
   match?: (pathname: string) => boolean;
 };
 
-export type NavGroup = { label?: string; items: NavItem[] };
+export type NavGroup = { label?: string; crumb?: string; items: NavItem[] };
 
 export const NAV: NavGroup[] = [
   {
+    // The group has no sidebar heading, but Home still shows "Overview" as its
+    // breadcrumb — same as the mock's route table.
+    crumb: "Overview",
     items: [{ href: "/workspace", label: "Home", icon: "home", match: (p) => p === "/workspace" }],
   },
   {
@@ -77,7 +80,7 @@ export function visibleNav(): NavGroup[] {
 export function groupFor(pathname: string): string | null {
   for (const group of NAV) {
     if (group.items.some((item) => (item.match ? item.match(pathname) : pathname === item.href))) {
-      return group.label ?? null;
+      return group.label ?? group.crumb ?? null;
     }
   }
   if (pathname.startsWith("/settings")) return "Your account";

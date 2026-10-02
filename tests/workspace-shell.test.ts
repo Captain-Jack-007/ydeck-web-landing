@@ -276,7 +276,7 @@ test("main workspace leads with workspace state, not the Desktop product", async
   const portalSource = `${portal}\n${portalComponents}`;
 
   // Home is the workspace dashboard; the Desktop product moved to its own route.
-  assert.match(workspace, /WorkspaceDashboard/);
+  assert.match(workspace, /HomeView/);
   assert.doesNotMatch(workspace, /DesktopPortalHome/);
   assert.match(portalRoute, /DesktopPortalHome/);
 
@@ -289,8 +289,8 @@ test("main workspace leads with workspace state, not the Desktop product", async
   assert.doesNotMatch(portalSource, /Cloud Mode|Create a presentation|Recent presentations|Starting prompts/);
 });
 
-test("workspace dashboard reports real state and never invents activity", async () => {
-  const dashboard = await readFile(new URL("../components/workspace/WorkspaceDashboard.tsx", import.meta.url), "utf8");
+test("Home reports real state and never invents activity", async () => {
+  const dashboard = await readFile(new URL("../components/workspace/HomeView.tsx", import.meta.url), "utf8");
   const attention = await readFile(new URL("../src/lib/workspace-attention.ts", import.meta.url), "utf8");
 
   // Figures come from providers, not literals.
@@ -299,7 +299,7 @@ test("workspace dashboard reports real state and never invents activity", async 
   assert.match(dashboard, /useBilling/);
 
   // No activity endpoint exists, so the section must be an empty state.
-  assert.match(dashboard, /EmptyState/);
+  assert.match(dashboard, /Nothing to supervise yet/);
   assert.doesNotMatch(dashboard, /\b\d{2,}\s*(runs|conversations|tokens|messages)\b/i);
   assert.doesNotMatch(dashboard, /1\.8M|142 runs/);
 

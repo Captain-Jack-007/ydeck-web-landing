@@ -9,7 +9,6 @@ import {
   UserRoundCheck, Users, X,
 } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
-import { StatusPill } from "@/components/ui";
 import { groupFor, titleFor, visibleNav } from "@/components/console/nav";
 import { resolveAgentStatus } from "@/src/lib/agent-status";
 import { useAuth } from "@/src/providers/auth-provider";
@@ -71,7 +70,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [drawer, wsOpen, acctOpen]);
 
   const planName = summary?.subscription.planName ?? summary?.subscription.planKey ?? "Free";
-  const role = workspace?.role ?? null;
+  // Role arrives lowercase from the API; it reads as a label here, not a value.
+  const rawRole = workspace?.role ?? null;
+  const role = rawRole ? rawRole.charAt(0).toUpperCase() + rawRole.slice(1) : null;
   const email = user?.primaryEmail ?? "";
   const name = user?.displayName?.trim() || email || "Your account";
   const initial = (workspace?.name ?? name).trim().charAt(0).toUpperCase();
@@ -94,7 +95,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="ap-ws__av" aria-hidden>{initial}</span>
           <span className="ap-ws__txt">
             <b>{workspace?.name ?? "Workspace"}</b>
-            <small>{planName}{role ? ` · ${role}` : ""}</small>
+            <small>{planName} plan{role ? ` · ${role}` : ""}</small>
           </span>
           <ChevronDown aria-hidden size={15} />
         </button>
@@ -143,8 +144,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Derived from live channel state — the one place a manager can see what
           the agent is doing without opening a page. */}
       <div className="ap-foot">
-        <b><Bot aria-hidden size={15} /> Sales Agent</b>
-        <StatusPill tone={agent.tone}>{agent.label}</StatusPill>
+        <b><span className={`ap-dot ap-dot--${agent.tone}`} aria-hidden /> Sales Agent · {agent.label}</b>
+        <p>{agent.detail}</p>
       </div>
     </>
   );
@@ -183,7 +184,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={() => setAcctOpen((v) => !v)}
             >
               <span className="ap-acct__av" aria-hidden>{name.charAt(0).toUpperCase()}</span>
-              <ChevronDown aria-hidden size={15} />
             </button>
 
             {acctOpen ? (

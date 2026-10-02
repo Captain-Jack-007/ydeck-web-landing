@@ -42,7 +42,7 @@ export function IntegrationsPage() {
       <section className="console-section" aria-labelledby="integrations-channels">
         <SectionHeader
           title={<span id="integrations-channels">Customer channels</span>}
-          description="Business messaging accounts that Sales Operator can use."
+          description="Business messaging accounts that Sales Agent can use."
           action={
             <Link className="console-link" href="/sales-operator/channels">
               Manage channels <ArrowRight aria-hidden size={14} />
@@ -61,7 +61,7 @@ export function IntegrationsPage() {
               </Link>
             }
           >
-            Connect a business messaging account so Sales Operator can handle incoming customer conversations.
+            Connect a business messaging account so Sales Agent can handle incoming customer conversations.
           </EmptyState>
         ) : (
           <ul className="integration-list">

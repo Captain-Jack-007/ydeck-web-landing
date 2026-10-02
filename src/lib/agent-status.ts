@@ -9,7 +9,9 @@ import type { Tone } from "@/components/ui";
  * agent-status endpoint, so this is the honest best signal available.
  */
 
-export type AgentStatus = { tone: Tone; label: string };
+/** `detail` is the one sentence under the sidebar status: what this state means
+ *  for the user, and where to go about it. */
+export type AgentStatus = { tone: Tone; label: string; detail: string };
 
 const EXPIRY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -23,32 +25,32 @@ export function resolveAgentStatus(input: {
 
   // Unknown beats everything: never imply the agent is working when we could
   // not load the state it depends on.
-  if (input.status === "error") return { tone: "idle", label: "Status unavailable" };
-  if (input.status === "loading" || input.status === "idle") return { tone: "idle", label: "Checking" };
+  if (input.status === "error") return { tone: "idle", label: "Status unavailable", detail: "We couldn’t load channel status. Your connections haven’t changed." };
+  if (input.status === "loading" || input.status === "idle") return { tone: "idle", label: "Checking", detail: "Reading the current channel status." };
 
   const connected = input.channels.filter((channel) => channel.status === "connected" || channel.status === "paused");
 
   if (connected.length === 0) {
     return input.instagramEnabled
-      ? { tone: "idle", label: "Needs a channel" }
-      : { tone: "idle", label: "Not enabled" };
+      ? { tone: "idle", label: "Needs a channel", detail: "Connect a customer channel to put the agent to work." }
+      : { tone: "idle", label: "Not enabled", detail: "Instagram is not enabled for this workspace yet." };
   }
 
   if (connected.some((channel) => channel.safeErrorCode)) {
-    return { tone: "crit", label: "Not receiving messages" };
+    return { tone: "crit", label: "Not receiving messages", detail: "Open Channels and test the connection." };
   }
 
   if (connected.every((channel) => channel.status === "paused" || !channel.inboundIngestionEnabled)) {
-    return { tone: "warn", label: "Paused" };
+    return { tone: "warn", label: "Paused", detail: "New messages wait for your team until you resume the channel." };
   }
 
   const expiringSoon = connected.some((channel) => {
     const expiresAt = channel.authorizationExpiresAt ? Date.parse(channel.authorizationExpiresAt) : NaN;
     return Number.isFinite(expiresAt) && expiresAt - now < EXPIRY_WINDOW_MS;
   });
-  if (expiringSoon) return { tone: "warn", label: "Needs attention" };
+  if (expiringSoon) return { tone: "warn", label: "Needs attention", detail: "Open Channels to see what needs a check." };
 
-  return { tone: "ok", label: "On shift" };
+  return { tone: "ok", label: "On shift", detail: "Answering on connected channels. Every handoff comes to your team." };
 }
 
 /**

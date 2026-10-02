@@ -121,17 +121,19 @@
    The dot is reinforcement, never the signal: the label always carries the
    meaning in words. */
 
+/* Sentence case, not uppercase. These read as short status sentences ("Needs a
+   channel", "Not receiving messages"); uppercasing them costs legibility at
+   11.5px and makes every state look like an alarm. */
 .ui-pill {
   align-items: center;
   border-radius: var(--yd-radius-full);
   display: inline-flex;
   font-family: var(--yd-font-mono);
-  font-size: var(--yd-text-2xs);
+  font-size: 11.5px;
   font-weight: var(--yd-weight-medium);
   gap: 6px;
-  letter-spacing: var(--yd-tracking-label);
-  padding: 4px 10px;
-  text-transform: uppercase;
+  line-height: 1;
+  padding: 5px 8px;
   white-space: nowrap;
 }
 
@@ -147,6 +149,11 @@
 .ui-pill--warn { background: var(--yd-warn-bg); color: var(--yd-warn); }
 .ui-pill--crit { background: var(--yd-crit-bg); color: var(--yd-crit); }
 .ui-pill--idle { background: var(--yd-idle-bg); color: var(--yd-idle); }
+
+.ui-pill--idle .ui-pill__dot {
+  background: transparent;
+  border: 1.5px solid currentColor;
+}
 .ui-pill--info { background: var(--yd-info-bg); color: var(--yd-info); }
 
 .ui-next {
@@ -743,4 +750,23 @@
 
 .ui-toast button:hover {
   opacity: 1;
+}
+
+/* --- Small utilities --------------------------------------------------------- */
+
+.ui-tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-link {
+  align-items: center;
+  color: var(--yd-link);
+  display: inline-flex;
+  font-size: var(--yd-text-sm);
+  gap: 4px;
+  text-decoration: none;
+}
+
+.ui-link:hover {
+  text-decoration: underline;
 }

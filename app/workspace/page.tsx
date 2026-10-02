@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { AppShell } from "@/components/console/AppShell";
-import { WorkspaceDashboard } from "@/components/workspace/WorkspaceDashboard";
+import { HomeView } from "@/components/workspace/HomeView";
 import { RequireAuth } from "@/src/providers/auth-provider";
 
 export default function WorkspacePage() {
@@ -14,7 +14,7 @@ export default function WorkspacePage() {
     >
       <RequireAuth>
         <AppShell>
-          <WorkspaceDashboard />
+          <HomeView />
         </AppShell>
       </RequireAuth>
     </Suspense>

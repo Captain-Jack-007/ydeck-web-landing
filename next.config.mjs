@@ -15,6 +15,11 @@ export function resolveApiProxyTarget(phase, configuredTarget = process.env.YDEC
 
 /** @type {(phase: string) => import('next').NextConfig} */
 const createNextConfig = (phase) => ({
+  // Bottom-left is where the console's sidebar footer shows Sales Agent status,
+  // and the dev badge sat on top of it.
+  devIndicators: {
+    position: "bottom-right",
+  },
   async redirects() {
     return [
       {

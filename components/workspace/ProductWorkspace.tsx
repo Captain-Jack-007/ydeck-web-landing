@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ConsoleShell } from "@/components/console/ConsoleShell";
-import { WorkspaceDashboard } from "@/components/workspace/WorkspaceDashboard";
+import { HomeView } from "@/components/workspace/HomeView";
 import { useAuth } from "@/src/providers/auth-provider";
 
 export function ProductWorkspace() {
@@ -37,7 +37,7 @@ export function ProductWorkspace() {
   // state. Global navigation lives in the shell's top bar.
   return (
     <ConsoleShell surfaceClassName="workspace-shell workspace-dashboard">
-      <WorkspaceDashboard />
+      <HomeView />
     </ConsoleShell>
   );
 }

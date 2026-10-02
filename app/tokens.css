@@ -72,8 +72,9 @@
 
   /* --- Type ---------------------------------------------------------------
      Self-hosted in app/fonts.css — see the note there on why not next/font.
-     Only the weights actually shipped are usable: the previous system declared
-     620/650/680/720/740/750/760/780/790/850, none of which could render. */
+     Figtree ships as a 300-900 variable face, so the in-between weights the
+     design uses (650 for card titles, 750 for page headings) render exactly
+     rather than snapping to the nearest static instance. */
   --yd-font-ui: "Figtree", "Helvetica Neue", Arial, sans-serif;
   --yd-font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
 
@@ -85,13 +86,16 @@
   --yd-text-xl: 1.0625rem; /* 17px  section title         */
   --yd-text-2xl: 1.25rem; /* 20px                        */
   --yd-text-3xl: 1.5rem; /* 24px  page title            */
+  --yd-text-greet: 1.5625rem; /* 25px  home greeting      */
   --yd-text-4xl: 1.75rem; /* 28px                        */
   --yd-text-5xl: 2rem; /* 32px                        */
 
   --yd-weight-regular: 400;
   --yd-weight-medium: 500;
   --yd-weight-semibold: 600;
+  --yd-weight-plus: 650;   /* card and list titles  */
   --yd-weight-bold: 700;
+  --yd-weight-heading: 750; /* page greeting, top bar */
   --yd-weight-black: 800;
 
   --yd-leading-tight: 1.25;

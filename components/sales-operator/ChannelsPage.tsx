@@ -45,7 +45,7 @@ export function ChannelsPage() {
         <AlertCircle aria-hidden size={22} />
         <div>
           <h1 id="channels-workspace-error">Workspace context unavailable</h1>
-          <p>{workspaceError ?? "Sales Operator channels cannot load without an authoritative active workspace."}</p>
+          <p>{workspaceError ?? "Sales Agent channels cannot load without an authoritative active workspace."}</p>
         </div>
       </section>
     );

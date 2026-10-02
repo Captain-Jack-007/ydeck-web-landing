@@ -51,9 +51,9 @@ function ConnectedExperience({ connection }: { connection: SalesChannelConnectio
   return (
     <section className="instagram-completion" aria-labelledby="instagram-connected-title" data-state="CONNECTED">
       <span className="instagram-completion__icon instagram-completion__icon--success"><CheckCircle2 aria-hidden size={28} /></span>
-      <p className="instagram-completion__brand">YDeck · Sales Operator</p>
+      <p className="instagram-completion__brand">YDeck · Sales Agent</p>
       <h1 id="instagram-connected-title">Instagram connected</h1>
-      <p><strong>{identity}</strong> is now connected to YDeck Sales Operator.</p>
+      <p><strong>{identity}</strong> is now connected to YDeck Sales Agent.</p>
       <p>New Instagram conversations can now be handled through YDeck.</p>
       <div className="instagram-completion__actions">
         {desktopEnabled ? (
