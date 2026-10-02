@@ -1,4 +1,4 @@
-import { FEATURES, type Feature } from "@/src/lib/features";
+import { FEATURES_OFF, type Feature, type FeatureFlags } from "@/src/lib/features";
 
 /**
  * Console navigation.
@@ -78,11 +78,17 @@ export const NAV: NavGroup[] = [
   },
 ];
 
-/** Groups with flagged-off pages removed. */
-export function visibleNav(): NavGroup[] {
+/**
+ * Groups with flagged-off pages removed.
+ *
+ * Flags are passed in rather than imported: they are resolved on the server and
+ * delivered through context, and a module-level read in client code would see
+ * nothing.
+ */
+export function visibleNav(features: FeatureFlags = FEATURES_OFF): NavGroup[] {
   return NAV.map((group) => ({
     ...group,
-    items: group.items.filter((item) => !item.feature || FEATURES[item.feature]),
+    items: group.items.filter((item) => !item.feature || features[item.feature]),
   })).filter((group) => group.items.length > 0);
 }
 

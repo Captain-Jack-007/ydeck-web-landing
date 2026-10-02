@@ -688,9 +688,9 @@ function agentStatus() {
 // ---------------- Shell ----------------
 const NAV = [
   { items: [['home', 'Home', 'i-home']] },
-  { label: 'Sales Agent', items: [['conversations', 'Conversations', 'i-chat', 1, 'count'], ['leads', 'Leads', 'i-lead', 1], ['channels', 'Channels', 'i-chan'], ['setup', 'Agent setup', 'i-sliders', 1]] },
+  { label: 'Sales Agent', items: [['conversations', 'Conversations', 'i-chat', 0, 'count'], ['leads', 'Leads', 'i-lead'], ['channels', 'Channels', 'i-chan'], ['setup', 'Agent setup', 'i-sliders']] },
   { label: 'Desktop', items: [['desktop', 'Overview', 'i-desktop'], ['devices', 'Devices', 'i-laptop']] },
-  { label: 'Workspace', items: [['agents', 'Agents', 'i-agent'], ['activity', 'Activity log', 'i-activity', 1], ['members', 'Members', 'i-members'], ['billing', 'Billing', 'i-billing']] },
+  { label: 'Workspace', items: [['agents', 'Agents', 'i-agent'], ['activity', 'Activity log', 'i-activity'], ['members', 'Members', 'i-members'], ['billing', 'Billing', 'i-billing']] },
 ];
 function renderShell() {
   const base = S.route.split('/')[0];

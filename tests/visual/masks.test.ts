@@ -31,7 +31,7 @@ test("masked blocks are rendered only behind a feature flag", async () => {
 
   // Everything a temporary mask covers must sit behind a flag, so a build with
   // the flag off has no element under the mask.
-  const previewStart = home.indexOf("{FEATURES.conversations ? (");
+  const previewStart = home.indexOf("{conversationsEnabled ? (");
   assert.ok(previewStart > 0, "Home should gate its analytics blocks on a flag");
   const previewEnd = home.indexOf(") : null}", previewStart);
   const guarded = home.slice(previewStart, previewEnd);

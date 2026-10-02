@@ -281,7 +281,7 @@ test("every signed-in screen uses one shell with the same navigation", async () 
   }
 
   // Pages still being rolled out are hidden by their own flag.
-  assert.match(nav, /FEATURES\[item\.feature\]/);
+  assert.match(nav, /features\[item\.feature\]/);
 
   // No internal identifiers in navigation copy.
   assert.doesNotMatch(nav, /ydeck\.sales-operator|sales\.operator\.v1|instagram_enabled|channel\.manage/);
@@ -606,20 +606,6 @@ test("no route renders a console inside another console", async () => {
   await walk(appDir);
 });
 
-test("each Sales page is gated by its own flag and absent when off", async () => {
-  // These were "planned screens" behind one preview flag. The server audit
-  // showed the routes already exist, so they are real pages; the flags only
-  // hold each one back until the deploy serving it is live.
-  const features = await readFile(new URL("../src/lib/features.ts", import.meta.url), "utf8");
-  for (const flag of ["CONVERSATIONS", "LEADS", "AGENT_SETUP", "ACTIVITY"]) {
-    assert.match(features, new RegExp(`NEXT_PUBLIC_FEATURE_${flag}`), `missing flag for ${flag}`);
-  }
-  // On in development, off everywhere else unless set.
-  assert.match(features, /process\.env\.NODE_ENV === "development"/);
-
-  const page = await readFile(new URL("../app/sales-operator/conversations/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /if \(!FEATURES\.conversations\) notFound\(\);/);
-});
 
 test("a flagged page carries no Next tag, because it is a real page", async () => {
   const shell = await readFile(new URL("../components/console/AppShell.tsx", import.meta.url), "utf8");
@@ -629,13 +615,22 @@ test("a flagged page carries no Next tag, because it is a real page", async () =
   assert.match(nav, /feature: "conversations"/);
 });
 
-test("feature flags default off anywhere that is not development", async () => {
-  const features = await readFile(new URL("../src/lib/features.ts", import.meta.url), "utf8");
 
-  // `next start` leaves NODE_ENV undefined here, so a `!== "production"` test
-  // is true on a production server and every flag defaults on — the opposite
-  // of what the flags are for. Development must be tested for explicitly.
-  assert.match(features, /process\.env\.NODE_ENV === "development"/);
-  const code = features.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*/g, "");
-  assert.doesNotMatch(code, /NODE_ENV !== "production"/);
+test("the Sales pages are gated by the server-only flags, not by the page alone", async () => {
+  // Resolution rules and the end-to-end 404 live in
+  // tests/visual/feature-flags.test.ts, which runs against a real build. This
+  // only checks the wiring: the middleware is the gate and the page is a
+  // backstop, and neither reads a NEXT_PUBLIC value.
+  const middleware = await readFile(new URL("../middleware.ts", import.meta.url), "utf8");
+  assert.match(middleware, /featureForPath/);
+  assert.match(middleware, /resolveFeatures/);
+
+  const page = await readFile(new URL("../app/sales-operator/conversations/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /if \(!resolveFeatures\(\)\.conversations\) notFound\(\);/);
+  assert.match(page, /force-dynamic/);
+
+  for (const file of ["../components/console/nav.ts", "../components/console/AppShell.tsx", "../components/workspace/HomeView.tsx"]) {
+    const source = await readFile(new URL(file, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /NEXT_PUBLIC_FEATURE/, `${file} must not read a flag in the browser`);
+  }
 });

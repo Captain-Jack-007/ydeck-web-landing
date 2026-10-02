@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
-import { FEATURES } from "@/src/lib/features";
+import { useFeature } from "@/src/providers/features-provider";
 import { listWorkspaceMembers } from "@/src/api/workspace";
 import { groupDevices, resolveAgentStatus } from "@/src/lib/agent-status";
 import { getDesktopConnectionSummary } from "@/src/lib/desktop-portal";
@@ -90,6 +90,7 @@ function Meter({ label, used, limit, zero }: { label: string; used: number; limi
 }
 
 export function HomeView() {
+  const conversationsEnabled = useFeature("conversations");
   const { user } = useAuth();
   const { workspace } = useWorkspace();
   const { security, securityStatus } = useAccount();
@@ -125,7 +126,7 @@ export function HomeView() {
   // Server-reported items first: a failed reply or a customer waiting is more
   // urgent than anything derived locally.
   const attention = [
-    ...overviewAttentionItems(overview, { conversationsAvailable: FEATURES.conversations }),
+    ...overviewAttentionItems(overview, { conversationsAvailable: conversationsEnabled }),
     ...resolveAttentionItems({
       channels: connections, channelsStatus, channelsError, desktop, devices, instagramEnabled, now: Date.now(),
     }),
@@ -173,7 +174,7 @@ export function HomeView() {
             <Link className={connectedChannels ? "btn sm" : "btn primary sm"} href="/sales-operator/channels">
               {connectedChannels ? "Channels" : "Connect a channel"}
             </Link>
-            {FEATURES.conversations && waiting !== null && waiting > 0 ? (
+            {conversationsEnabled && waiting !== null && waiting > 0 ? (
               <Link className="btn sm" href="/sales-operator/conversations">Conversations</Link>
             ) : null}
           </div>
@@ -361,7 +362,7 @@ export function HomeView() {
           {/* The mock marks both of these "Next". They need conversation data no
               endpoint provides, so the layout is here and the figures are not —
               and the whole block is behind the preview flag. */}
-          {FEATURES.conversations ? (
+          {conversationsEnabled ? (
             <>
               <div data-mask="kpis">
                 <div className="sec-h">

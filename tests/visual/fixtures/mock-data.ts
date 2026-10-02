@@ -14,6 +14,32 @@
  * so those are converted against the mock's own "today", 1 October 2026.
  */
 
+/** A conversation row as the list route returns it today. */
+type FixtureConversation = {
+  id: string;
+  provider: string;
+  connectionId: string;
+  status: string;
+  unreadCount: number;
+  detectedIntent: string | null;
+  priority: string;
+  assignedManagerId: string | null;
+  manualTakeoverActive: boolean;
+  summary: string | null;
+  lastMessageAt: string | null;
+  lastCustomerMessageAt: string | null;
+  closedAt: string | null;
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+  customer: { displayName: string | null; username: string | null };
+  channel: { provider: string; accountName: string | null; username: string | null };
+  lead: { status: string; score: number } | null;
+  mode: "human_takeover" | "ai_active";
+  latestMessage: { text: string | null; kind: string; direction: string; at: string } | null;
+  needsAttention: boolean;
+};
+
 const TODAY = Date.parse("2026-10-01T14:30:00.000Z");
 const DAY = 86_400_000;
 const at = (offsetMs: number) => new Date(TODAY + offsetMs).toISOString();
@@ -133,7 +159,7 @@ export const sample = {
    * Mirrors the mock's CONVS: three needing a person, one the agent is
    * handling with a draft awaiting review.
    */
-  conversations: [
+  conversations: ([
     {
       id: "tm", provider: "instagram", connectionId: "ig1", status: "waiting_for_manager",
       unreadCount: 1, detectedIntent: "pricing", priority: "high",
@@ -218,7 +244,7 @@ export const sample = {
       latestMessage: { text: "Do you have the Nordic bed in 160?", kind: "text" as const, direction: "inbound" as const, at: at(-75 * 60 * 1000) },
       needsAttention: false,
     },
-  ],
+  ] as FixtureConversation[]),
 
   /** Leads, keyed by the conversation they belong to. */
   leads: {
@@ -319,7 +345,7 @@ export const fresh = {
 
   invoices: { items: [], page: 1, limit: 10, total: 0, hasNextPage: false },
 
-  conversations: [] as typeof sample.conversations,
+  conversations: [] as FixtureConversation[],
   leads: {} as Record<string, unknown>,
 
   // No installation yet, which is what the server returns for a fresh workspace.
@@ -389,5 +415,42 @@ export function withRole(state: MockState, role: RoleCase): MockState {
     workspace: { ...state.workspace, role: "member" },
     // A member keeps workspace.read and loses channel management.
     permissions: ["workspace.members.read"],
+  };
+}
+
+
+/* --- Conversation take-over cases ------------------------------------------ */
+
+/**
+ * Who, if anyone, holds the first conversation.
+ *
+ * The mock has one flag per conversation (`state: 'you' | 'human' | 'agent'`);
+ * the API expresses the same thing as `manualTakeoverActive` plus
+ * `assignedManagerId`, so each case is built the way the server would report it.
+ */
+export type TakeoverCase = "none" | "me" | "someone-else";
+
+/** The signed-in user in the sample fixture. */
+export const SAMPLE_USER_ID = "usr_sample";
+
+export function withTakeover(state: MockState, which: TakeoverCase): MockState {
+  if (which === "none") return state;
+  const [first, ...rest] = state.conversations;
+  if (!first) return state;
+
+  return {
+    ...state,
+    conversations: [
+      {
+        ...first,
+        manualTakeoverActive: true,
+        assignedManagerId: which === "me" ? SAMPLE_USER_ID : "m2",
+        // Once a person holds it, the server stops flagging it for attention.
+        needsAttention: false,
+        status: "active",
+        revision: first.revision + 1,
+      },
+      ...rest,
+    ],
   };
 }

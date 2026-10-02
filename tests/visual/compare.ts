@@ -18,7 +18,7 @@ import path from "node:path";
 import { chromium, type Browser, type Page, type Route } from "playwright";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
-import { STATES, withChannelCase, withRole, type ChannelCase, type RoleCase } from "./fixtures/mock-data";
+import { STATES, withChannelCase, withRole, withTakeover, type ChannelCase, type RoleCase, type TakeoverCase } from "./fixtures/mock-data";
 
 const BASE = process.env.YDECK_BASE_URL ?? "http://localhost:3005";
 const MOCK = `file://${path.resolve("docs/redesign/ydeck-console.html")}`;
@@ -49,6 +49,13 @@ type State = {
   workspace: "sample" | "new";
   channel?: ChannelCase;
   role?: RoleCase;
+  takeover?: TakeoverCase;
+  /**
+   * Make every conversation write answer 409, so the conflict path is captured
+   * rather than described. The server returns this when someone else already
+   * holds the conversation.
+   */
+  conflict?: boolean;
 };
 
 type Screen = {
@@ -83,7 +90,14 @@ const SCREENS: Screen[] = [
     name: "conversations",
     hash: "#conversations",
     route: "/sales-operator/conversations",
-    states: [ws("sample"), ws("new")],
+    states: [
+      ws("sample"),
+      ws("new"),
+      { name: "taken-over-by-me", workspace: "sample", takeover: "me" },
+      { name: "taken-over-by-other", workspace: "sample", takeover: "someone-else" },
+      { name: "conflict", workspace: "sample", takeover: "someone-else", conflict: true },
+      { name: "viewer", workspace: "sample", role: "member" },
+    ],
   },
   { name: "devices", hash: "#devices", route: "/settings/devices", states: [ws("new"), ws("sample")] },
   { name: "security", hash: "#security", route: "/settings/security", states: [ws("new"), ws("sample")] },
@@ -98,6 +112,7 @@ function stateData(state: State) {
   let data = STATES[state.workspace];
   if (state.channel) data = withChannelCase(data, state.channel);
   if (state.role) data = withRole(data, state.role);
+  if (state.takeover) data = withTakeover(data, state.takeover);
   return data;
 }
 
@@ -358,6 +373,23 @@ async function shootApp(browser: Browser, screen: Screen, state: State, masks: M
   // leaves the app stuck loading.
   await page.route("**/api/v1/**", async (route: Route) => {
     const { pathname } = new URL(route.request().url());
+
+    if (state.conflict && route.request().method() === "POST" && pathname.includes("/conversations/")) {
+      await route.fulfill({
+        status: 409,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: {
+            code: "CONVERSATION_ALREADY_TAKEN_OVER",
+            message: "Another team member has already taken over this conversation.",
+            details: { retryable: false, currentRevision: 3 },
+            requestId: "req_conflict",
+            retryable: false,
+          },
+        }),
+      });
+      return;
+    }
 
     // "Can't load" is a failing channels request, not a different payload.
     if (state.channel === "unreachable" && pathname.endsWith("/sales-operator/channels")) {

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, IconSprite } from "@/components/console/IconSprite";
 import { groupFor, titleFor, visibleNav } from "@/components/console/nav";
+import { useFeatures } from "@/src/providers/features-provider";
 import { resolveAgentStatus } from "@/src/lib/agent-status";
 import { workspaceDisplayName, workspaceInitials } from "@/src/lib/workspace-name";
 import { useAuth } from "@/src/providers/auth-provider";
@@ -37,6 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { workspace, workspaces, selectWorkspace } = useWorkspace();
   const { summary } = useBilling();
   const { connections, status: channelsStatus, instagramEnabled, overview } = useSalesOperatorChannels();
+  const features = useFeatures();
 
   const agent = resolveAgentStatus({ channels: connections, status: channelsStatus, instagramEnabled });
   // Conversations a person still has to answer, from the overview endpoint.
@@ -128,7 +130,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="nav" aria-label="Main">
-          {visibleNav().map((group, index) => (
+          {visibleNav(features).map((group, index) => (
             <div key={group.label ?? `g${index}`} style={{ display: "contents" }}>
               {group.label ? <h6>{group.label}</h6> : null}
               {group.items.map((item) => {
