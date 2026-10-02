@@ -172,8 +172,26 @@ export function parseInstagramCallback(input: {
   };
 }
 
+/**
+ * The API reports a working channel as either "active" or "connected".
+ *
+ * Both spellings are live, and the console had split over them: this file
+ * matched only "active", so a channel reported as "connected" fell through to
+ * the default and rendered "Needs attention" in red while the sidebar, derived
+ * separately, said "On shift". Home had the mirror of the same bug — it counted
+ * only "connected", so an "active" channel would have shown as no channel at
+ * all, which drives the setup checklist, the subtitle and the agent status.
+ *
+ * Every surface reads this predicate so the two spellings cannot split again.
+ */
+export const CONNECTED_CHANNEL_STATUSES = ["active", "connected"] as const;
+
+export function isChannelConnected(status: string | null | undefined): boolean {
+  return status != null && (CONNECTED_CHANNEL_STATUSES as readonly string[]).includes(status);
+}
+
 export function normalizeConnectionStatus(status: string) {
-  if (status === "active") return { label: "Connected", tone: "success" };
+  if (isChannelConnected(status)) return { label: "Connected", tone: "success" };
   if (status === "paused") return { label: "Paused", tone: "warning" };
   if (["connecting", "account_selection_required"].includes(status)) return { label: "Connecting", tone: "neutral" };
   if (status === "authorization_expired") return { label: "Authorization expired", tone: "danger" };

@@ -5,6 +5,7 @@ import { ArrowRight, Camera, Laptop, MessagesSquare, Send } from "lucide-react";
 import { PageHeader, SectionHeader } from "@/components/console/PageHeader";
 import { EmptyState, StatusBadge } from "@/components/account/ui";
 import { getDesktopConnectionSummary } from "@/src/lib/desktop-portal";
+import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 import { useDevices } from "@/src/providers/device-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
@@ -17,13 +18,13 @@ const PROVIDER_META: Record<string, { label: string; icon: typeof Camera }> = {
 
 function channelTone(connection: SalesChannelConnection) {
   if (connection.safeErrorCode) return "warning";
-  if (connection.status === "connected") return "paid";
+  if (isChannelConnected(connection.status)) return "paid";
   return "neutral";
 }
 
 function channelLabel(connection: SalesChannelConnection) {
   if (connection.safeErrorCode) return "Needs attention";
-  if (connection.status === "connected") return "Connected";
+  if (isChannelConnected(connection.status)) return "Connected";
   return connection.status.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 }
 

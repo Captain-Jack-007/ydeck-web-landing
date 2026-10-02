@@ -16,6 +16,7 @@ import {
   resolvePlanName,
   resolvePlanRenewal,
 } from "@/src/lib/home-model";
+import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 import { resolveAttentionItems } from "@/src/lib/workspace-attention";
 import { useAccount } from "@/src/providers/account-provider";
 import { useAuth } from "@/src/providers/auth-provider";
@@ -71,7 +72,7 @@ export function HomeView() {
   const grouped = groupDevices(devices);
   const desktop = getDesktopConnectionSummary(devices, devicesStatus);
   const agent = resolveAgentStatus({ channels: connections, status: channelsStatus, instagramEnabled });
-  const connectedChannels = connections.filter((channel) => channel.status === "connected").length;
+  const connectedChannels = connections.filter((channel) => isChannelConnected(channel.status)).length;
 
   // Security summary is authoritative; the session user record is the fallback
   // so a slow /security call does not make a verified email look unverified for

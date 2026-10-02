@@ -579,3 +579,16 @@ test("planned screens state what they need instead of inventing it", async () =>
     assert.doesNotMatch(page, /\b\d{2,}\b/, `${route} must not contain example figures`);
   }
 });
+
+test("status pills show labels, never raw API identifiers", async () => {
+  // "active", "owner", "past_due" are backend vocabulary. Rendering them
+  // directly put lowercase identifiers on screen beside sentence-case copy.
+  for (const page of ["access", "devices", "invoices"]) {
+    const source = await readFile(new URL(`../app/settings/${page}/page.tsx`, import.meta.url), "utf8");
+    assert.doesNotMatch(
+      source,
+      /<StatusBadge[^>]*>\{(?:\w+\??\.)+(?:status|role)\s*(?:\?\?|\})/,
+      `${page} renders a raw status or role into a pill`,
+    );
+  }
+});

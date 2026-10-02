@@ -11,6 +11,13 @@ import { formatPairingCodeInput, isCompletePairingCode, isPairingFailureDecision
 import { useAuth } from "@/src/providers/auth-provider";
 import { useDevices } from "@/src/providers/device-provider";
 
+/** API values like "revoked" are identifiers; the console shows labels. */
+function humanLabel(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const words = value.replaceAll("_", " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export default function DevicesPage() {
   const { user, signOut } = useAuth();
   const { devices, status, error, approveCode, denyCode, resetPairingDecision, revokeDevice, revokeAll, pairingDecision, refreshDevices } =
@@ -356,7 +363,7 @@ export default function DevicesPage() {
                         ? <StatusBadge tone="active">{computer.active.length} pairings</StatusBadge>
                         : <StatusBadge tone="active">Connected</StatusBadge>
                     ) : (
-                      <StatusBadge tone={device.status ?? "neutral"}>{device.status ?? "Not connected"}</StatusBadge>
+                      <StatusBadge tone={device.status ?? "neutral"}>{humanLabel(device.status) ?? "Not connected"}</StatusBadge>
                     )}
                     {computer.hasActive ? (
                       <Button

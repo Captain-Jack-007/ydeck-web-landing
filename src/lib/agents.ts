@@ -1,6 +1,7 @@
 import type { WorkspaceBillingSummary } from "@/src/api/types";
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
 import type { DesktopConnectionSummary } from "@/src/lib/desktop-portal";
+import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 
 /**
  * The YDeck agent catalogue.
@@ -83,11 +84,11 @@ export const AGENTS: AgentDefinition[] = [
 ];
 
 export function isChannelHealthy(connection: SalesChannelConnection) {
-  return connection.status === "connected" && !connection.safeErrorCode;
+  return isChannelConnected(connection.status) && !connection.safeErrorCode;
 }
 
 export function countConnectedChannels(connections: SalesChannelConnection[]) {
-  return connections.filter((connection) => connection.status === "connected").length;
+  return connections.filter((connection) => isChannelConnected(connection.status)).length;
 }
 
 /**
@@ -114,7 +115,7 @@ export function resolveAgentStatus(
       return { tone: "neutral", label: "Status unavailable" };
     }
 
-    const connected = context.channels.filter((channel) => channel.status === "connected");
+    const connected = context.channels.filter((channel) => isChannelConnected(channel.status));
     if (connected.length === 0) {
       return { tone: "setup", label: "Needs setup", detail: "No customer channels connected yet" };
     }

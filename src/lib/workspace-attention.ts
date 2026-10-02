@@ -1,5 +1,6 @@
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
 import type { DesktopConnectionSummary } from "@/src/lib/desktop-portal";
+import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 
 /**
  * Items that genuinely need the user to do something.
@@ -72,7 +73,7 @@ export function resolveAttentionItems(input: {
       continue;
     }
 
-    if (channel.status === "paused" || (channel.status === "connected" && !channel.inboundIngestionEnabled)) {
+    if (channel.status === "paused" || (isChannelConnected(channel.status) && !channel.inboundIngestionEnabled)) {
       items.push({
         id: `channel-paused-${channel.id}`,
         kind: "fault",
@@ -85,7 +86,7 @@ export function resolveAttentionItems(input: {
       continue;
     }
 
-    if (channel.status !== "connected") {
+    if (!isChannelConnected(channel.status)) {
       continue;
     }
 
@@ -103,7 +104,7 @@ export function resolveAttentionItems(input: {
     }
   }
 
-  const hasConnectedChannel = input.channels.some((channel) => channel.status === "connected");
+  const hasConnectedChannel = input.channels.some((channel) => isChannelConnected(channel.status));
   if (input.channelsStatus === "ready" && !hasConnectedChannel) {
     items.push({
       id: "no-channels",

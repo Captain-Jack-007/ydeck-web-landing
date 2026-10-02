@@ -10,6 +10,7 @@ import {
   resolvePlanName,
   resolvePlanRenewal,
 } from "@/src/lib/home-model";
+import { isChannelConnected, normalizeConnectionStatus } from "@/src/lib/sales-operator-channels";
 import { resolveAttentionItems } from "@/src/lib/workspace-attention";
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
 import type { WorkspaceBillingSummary } from "@/src/api/types";
@@ -257,4 +258,32 @@ test("the plan name distinguishes loading from unavailable", () => {
   assert.equal(resolvePlanName(billing(), "ready"), "Free");
   assert.equal(resolvePlanName(null, "loading"), "Loading");
   assert.equal(resolvePlanName(null, "error"), "Unavailable");
+});
+
+/* --- One definition of "connected" ----------------------------------------- */
+
+test("both status spellings the API uses count as connected", () => {
+  // The console had split over this: the channel card matched only "active" and
+  // rendered a healthy channel as "Needs attention" in red, while the sidebar,
+  // derived separately, said "On shift" about the same channel.
+  for (const status of ["active", "connected"]) {
+    assert.equal(isChannelConnected(status), true, `${status} should count as connected`);
+    assert.equal(resolveAutoReplies([channel({ status, automatedRepliesEnabled: true })]), "On");
+    assert.equal(step("channel", { ...COMPLETE, connectedChannelCount: 1 }).done, true);
+  }
+});
+
+test("statuses that are not working do not count as connected", () => {
+  for (const status of ["pending", "connecting", "paused", "disconnected", "revoked", "authorization_expired", ""]) {
+    assert.equal(isChannelConnected(status), false, `${status} must not count as connected`);
+  }
+  assert.equal(isChannelConnected(null), false);
+  assert.equal(isChannelConnected(undefined), false);
+});
+
+test("a healthy channel is never reported as needing attention", () => {
+  for (const status of ["active", "connected"]) {
+    assert.equal(normalizeConnectionStatus(status).label, "Connected");
+    assert.equal(normalizeConnectionStatus(status).tone, "success");
+  }
 });

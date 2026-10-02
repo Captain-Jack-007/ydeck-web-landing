@@ -1,3 +1,4 @@
+import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
 
 export const INSTAGRAM_COMPLETION_TTL_MS = 10 * 60 * 1000;
@@ -229,7 +230,7 @@ export function instagramErrorExperience(value: string | null | undefined) {
 }
 
 export function isConnectedInstagramChannel(connection: SalesChannelConnection) {
-  return connection.provider === "instagram" && ["active", "connected"].includes(connection.status);
+  return connection.provider === "instagram" && isChannelConnected(connection.status);
 }
 
 export function resolveConnectedInstagramChannel(

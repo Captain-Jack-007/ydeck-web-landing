@@ -1,5 +1,6 @@
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
 import type { UsageSummary, WorkspaceBillingSummary } from "@/src/api/types";
+import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 
 /**
  * Everything Home displays, derived from real API state.
@@ -120,7 +121,7 @@ export function resolveHomeSubtitle(input: {
 
 /** "—" when there is no connected channel: there is nothing for replies to be on for. */
 export function resolveAutoReplies(channels: Pick<SalesChannelConnection, "status" | "automatedRepliesEnabled">[]) {
-  const connected = channels.filter((channel) => channel.status === "connected");
+  const connected = channels.filter((channel) => isChannelConnected(channel.status));
   if (connected.length === 0) return "—";
   return connected.some((channel) => channel.automatedRepliesEnabled) ? "On" : "Off";
 }

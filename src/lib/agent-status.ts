@@ -1,5 +1,6 @@
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
 import type { Tone } from "@/components/ui";
+import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 
 /**
  * Sales Agent status for the sidebar footer.
@@ -28,7 +29,7 @@ export function resolveAgentStatus(input: {
   if (input.status === "error") return { tone: "idle", label: "Status unavailable", detail: "We couldn’t load channel status. Your connections haven’t changed." };
   if (input.status === "loading" || input.status === "idle") return { tone: "idle", label: "Checking", detail: "Reading the current channel status." };
 
-  const connected = input.channels.filter((channel) => channel.status === "connected" || channel.status === "paused");
+  const connected = input.channels.filter((channel) => isChannelConnected(channel.status) || channel.status === "paused");
 
   if (connected.length === 0) {
     return input.instagramEnabled
