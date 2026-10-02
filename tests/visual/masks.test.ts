@@ -26,13 +26,13 @@ test("every temporary mask names the server capability that will remove it", () 
   }
 });
 
-test("masked blocks are rendered only behind the preview flag", async () => {
+test("masked blocks are rendered only behind a feature flag", async () => {
   const home = await readFile(new URL("../../components/workspace/HomeView.tsx", import.meta.url), "utf8");
 
-  // Everything a temporary mask covers must sit inside the PREVIEW branch, so
-  // a shipped build has no element under the mask.
-  const previewStart = home.indexOf("{PREVIEW ? (");
-  assert.ok(previewStart > 0, "Home should gate its planned blocks on PREVIEW");
+  // Everything a temporary mask covers must sit behind a flag, so a build with
+  // the flag off has no element under the mask.
+  const previewStart = home.indexOf("{FEATURES.conversations ? (");
+  assert.ok(previewStart > 0, "Home should gate its analytics blocks on a flag");
   const previewEnd = home.indexOf(") : null}", previewStart);
   const guarded = home.slice(previewStart, previewEnd);
 
@@ -40,7 +40,7 @@ test("masked blocks are rendered only behind the preview flag", async () => {
     assert.ok(home.includes(block), `Home no longer renders "${block}" — update the mask list`);
     assert.ok(
       guarded.includes(block),
-      `"${block}" is rendered outside the preview flag, so its mask would hide shipped UI`,
+      `"${block}" is rendered outside the feature flag, so its mask would hide shipped UI`,
     );
   }
 });

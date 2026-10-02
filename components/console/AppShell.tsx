@@ -140,7 +140,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                     {item.href === "/sales-operator/conversations" && waiting > 0 ? (
                       <span className="count" aria-label={`${waiting} waiting`}>{waiting}</span>
                     ) : null}
-                    {item.planned ? <span className="nx">Next</span> : null}
                   </Link>
                 );
               })}

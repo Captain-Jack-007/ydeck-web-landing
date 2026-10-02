@@ -1,10 +1,12 @@
+import { FEATURES, type Feature } from "@/src/lib/features";
+
 /**
  * Console navigation.
  *
- * Mirrors the NAV constant in docs/redesign/ydeck-console.html. `planned: true`
- * items only appear when NEXT_PUBLIC_CONSOLE_PREVIEW is on, and even then they
- * carry a "Next" tag and lead to a layout shell with an empty state — never
- * fabricated data.
+ * Mirrors the NAV constant in docs/redesign/ydeck-console.html. Pages with a
+ * `feature` flag are real pages wired to real routes; the flag only holds each
+ * one back until the server deploy serving it is live, so none of them carries
+ * a "Next" tag.
  *
  * URLs are unchanged from before the redesign: this is a navigation change,
  * not a routing change. The Desktop app, Meta OAuth and emails link to these.
@@ -14,8 +16,12 @@ export type NavItem = {
   href: string;
   label: string;
   icon: string;
-  /** Not built yet — hidden unless the preview flag is on. */
-  planned?: boolean;
+  /**
+   * The flag that holds this page back until the server deploy serving it is
+   * live. A flagged page is a real page, so it carries no "Next" tag — it is
+   * either there or it is not.
+   */
+  feature?: Feature;
   /** Matches child routes too. */
   match?: (pathname: string) => boolean;
 };
@@ -32,15 +38,21 @@ export const NAV: NavGroup[] = [
   {
     label: "Sales Agent",
     items: [
-      { href: "/sales-operator/conversations", label: "Conversations", icon: "i-chat", planned: true },
-      { href: "/sales-operator/leads", label: "Leads", icon: "i-lead", planned: true },
+      {
+        href: "/sales-operator/conversations",
+        label: "Conversations",
+        icon: "i-chat",
+        feature: "conversations",
+        match: (p) => p.startsWith("/sales-operator/conversations"),
+      },
+      { href: "/sales-operator/leads", label: "Leads", icon: "i-lead", feature: "leads" },
       {
         href: "/sales-operator/channels",
         label: "Channels",
         icon: "i-chan",
         match: (p) => p.startsWith("/sales-operator/channels"),
       },
-      { href: "/sales-operator/setup", label: "Agent setup", icon: "i-sliders", planned: true },
+      { href: "/sales-operator/agent", label: "Agent setup", icon: "i-sliders", feature: "agentSetup" },
     ],
   },
   {
@@ -54,7 +66,7 @@ export const NAV: NavGroup[] = [
     label: "Workspace",
     items: [
       { href: "/agents", label: "Agents", icon: "i-agent" },
-      { href: "/workspace/activity", label: "Activity log", icon: "i-activity", planned: true },
+      { href: "/activity", label: "Activity log", icon: "i-activity", feature: "activity" },
       { href: "/settings/access", label: "Members", icon: "i-members" },
       {
         href: "/settings/billing",
@@ -66,13 +78,11 @@ export const NAV: NavGroup[] = [
   },
 ];
 
-export const PREVIEW = process.env.NEXT_PUBLIC_CONSOLE_PREVIEW === "1";
-
-/** Groups with planned items filtered out unless the preview flag is on. */
+/** Groups with flagged-off pages removed. */
 export function visibleNav(): NavGroup[] {
   return NAV.map((group) => ({
     ...group,
-    items: group.items.filter((item) => PREVIEW || !item.planned),
+    items: group.items.filter((item) => !item.feature || FEATURES[item.feature]),
   })).filter((group) => group.items.length > 0);
 }
 
@@ -88,11 +98,11 @@ const ROUTES: Record<string, [title: string, crumb: string]> = {
   "/sales-operator/conversations": ["Conversations", "Sales Agent"],
   "/sales-operator/leads": ["Leads", "Sales Agent"],
   "/sales-operator/channels": ["Channels", "Sales Agent"],
-  "/sales-operator/setup": ["Agent setup", "Sales Agent"],
+  "/sales-operator/agent": ["Agent setup", "Sales Agent"],
   "/desktop-portal": ["Desktop", "Desktop"],
   "/settings/devices": ["Devices", "Desktop"],
   "/agents": ["Agents", "Workspace"],
-  "/workspace/activity": ["Activity log", "Workspace"],
+  "/activity": ["Activity log", "Workspace"],
   "/settings/access": ["Members", "Workspace"],
   "/settings/billing": ["Billing", "Workspace"],
   "/settings/plans": ["Billing", "Workspace"],

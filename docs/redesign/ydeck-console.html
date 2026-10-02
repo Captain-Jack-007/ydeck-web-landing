@@ -873,8 +873,8 @@ function chCard(c) {
 
 // Conversations (Next)
 V.conversations = () => {
-  if (!S.d.convs.length) return nextBanner('Conversations need a Conversation entity in the API.') + `<div class="card">${empty('i-chat', 'No conversations yet', 'When customers message a connected channel, their conversations appear here. You can watch the agent and take over at any time.', btn('Connect a channel', { href: '#channels', v: 'primary' }))}</div>`;
-  return nextBanner('Conversations need a Conversation entity in the API. Data below is an example.') + `<div class="card inbox"><div class="list"><div class="filters"><div class="seg" role="group" aria-label="Filter">${[['all', 'All'], ['human', 'Needs you'], ['agent', 'Agent']].map(([k, t]) => `<button type="button" data-act="cf" data-k="${k}" aria-pressed="${S.cf === k}">${t}</button>`).join('')}</div></div><ul id="convList"></ul></div>
+  if (!S.d.convs.length) return `<div class="card">${empty('i-chat', 'No conversations yet', 'When customers message a connected channel, their conversations appear here. You can watch the agent and take over at any time.', btn('Connect a channel', { href: '#channels', v: 'primary' }))}</div>`;
+  return `<div class="card inbox"><div class="list"><div class="filters"><div class="seg" role="group" aria-label="Filter">${[['all', 'All'], ['human', 'Needs you'], ['agent', 'Agent']].map(([k, t]) => `<button type="button" data-act="cf" data-k="${k}" aria-pressed="${S.cf === k}">${t}</button>`).join('')}</div></div><ul id="convList"></ul></div>
     <div class="thread"><div class="th-h" id="thHead"></div><div class="msgs" id="msgs" aria-live="polite"></div><div class="composer"><input class="input" id="reply" placeholder="Take over to reply as your team" disabled aria-label="Reply"><button class="btn primary" id="send" type="button" data-act="send" disabled>Send</button></div></div>
     <aside class="lead-panel" id="leadPanel"></aside></div>`;
 };
@@ -904,10 +904,10 @@ function renderThread() {
 
 // Leads (Next)
 V.leads = () => {
-  if (!S.d.leads.length) return nextBanner('Leads need a Lead entity in the API.') + `<div class="card">${empty('i-lead', 'No leads yet', 'Sales Agent records interest, city and budget as it talks to customers. Qualified leads appear here for your team.')}</div>`;
+  if (!S.d.leads.length) return `<div class="card">${empty('i-lead', 'No leads yet', 'Sales Agent records interest, city and budget as it talks to customers. Qualified leads appear here for your team.')}</div>`;
   const stages = ['All', 'New', 'Qualified', 'Negotiating', 'Won', 'Lost'], q = S.q.toLowerCase();
   const rows = S.d.leads.filter((l) => (S.stage === 'All' || l.st === S.stage) && (!q || pname(l).toLowerCase().includes(q)));
-  return nextBanner('Leads need a Lead entity in the API. Data below is an example.') + `<div class="page-h"><div><h2>Leads</h2><p>Customers Sales Agent identified, with stage, fit and owner.</p></div><div class="end">${btn('Export CSV', { act: 'toast', data: 'data-msg="Export: CSV of the filtered leads"' })}</div></div>
+  return `<div class="page-h"><div><h2>Leads</h2><p>Customers Sales Agent identified, with stage, fit and owner.</p></div><div class="end">${btn('Export CSV', { act: 'toast', data: 'data-msg="Export: CSV of the filtered leads"' })}</div></div>
     <div class="chips">${stages.map((s) => `<button class="chip" type="button" data-act="stage" data-s="${s}" aria-pressed="${s === S.stage}">${s}<b>${s === 'All' ? S.d.leads.length : S.d.leads.filter((l) => l.st === s).length}</b></button>`).join('')}</div>
     <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Customer</th><th>Interest</th><th>City</th><th>Stage</th><th>Fit</th><th>Owner</th><th class="num">Value, UZS</th></tr></thead><tbody>${rows.map((l) => `<tr><td><div class="cell-p"><span class="av">${initials(pname(l))}</span>${pname(l)}</div></td><td>${l.i}</td><td>${pcity(l)}</td><td>${pill(stagePill[l.st], l.st)}</td><td>${fitDots(l.fit)}</td><td>${l.own}</td><td class="num">${fmt(l.v)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">No leads in this stage.</td></tr>'}</tbody></table></div></div>`;
 };
@@ -917,7 +917,7 @@ V.setup = () => {
   const answers = [['Delivery times', 'Tashkent next day; other regions 2–3 days.', 'Updated 29 Sep'], ['Installments', '6 or 12 months, no deposit, via partner bank.', 'Updated 29 Sep'], ['Showroom hours', 'Mon–Sun 10:00–19:00; Namangan Sunday 10:00–18:00.', 'Updated 12 Sep'], ['Returns', '14 days, item unused, receipt required.', 'Updated 2 Sep']];
   const rules = [['Discount requests above 5%', 'Hand to a manager', true], ['Complaints', 'Hand to support immediately', true], ['Customer asks for a person', 'Stop and alert the team', true], ['Product not in catalog', 'Say a person will follow up', true], ['Messages outside business hours', 'Reply, then flag for the morning', false]];
   const dis = !can() ? 'disabled' : '';
-  return nextBanner('Agent configuration needs an API for answers and rules. Values below are an example.') + `<div class="page-h"><div><h2>Agent setup</h2><p>What Sales Agent may say, how it sounds and when it must hand over to a person.</p></div><div class="end">${btn('Save changes', { v: 'primary', act: 'toast', data: 'data-msg="Agent setup saved"', dis: !can() })}</div></div>
+  return `<div class="page-h"><div><h2>Agent setup</h2><p>What Sales Agent may say, how it sounds and when it must hand over to a person.</p></div><div class="end">${btn('Save changes', { v: 'primary', act: 'toast', data: 'data-msg="Agent setup saved"', dis: !can() })}</div></div>
   <div class="grid-main"><div class="stack">
     <div class="card">${cardH('Approved answers', { sub: `${S.d.convs.length ? 46 : 0} answers`, end: btn('Add answer', { v: 'sm', icon: 'i-plus', act: 'toast', data: 'data-msg="Add answer: question, answer, languages"', dis: !can() }) })}
       ${S.d.convs.length ? `<div class="tbl-wrap"><table><thead><tr><th>Topic</th><th>Answer</th><th>Updated</th></tr></thead><tbody>${answers.map(([t, a, u]) => `<tr><td><b>${t}</b></td><td class="muted">${a}</td><td class="muted" style="white-space:nowrap">${u}</td></tr>`).join('')}</tbody></table></div>` : empty('i-chat', 'No approved answers yet', 'The agent only answers from this list. Start with delivery, prices and opening hours.')}</div>
@@ -988,7 +988,7 @@ V.activity = () => {
   const f = S.af;
   const groups = S.d.activity.map(([d, evs]) => [d, evs.filter((e) => f === 'all' || e[1] === f)]).filter(([, e]) => e.length);
   const icon = (k, txt) => (k === 'agent' ? `<span class="who agent"><svg><use href="#yw"/></svg></span>` : k === 'person' ? `<span class="who person">${initials(txt.split(' ').slice(0, 2).join(' '))}</span>` : `<span class="who system">${ico('i-gear', 'width:15px;height:15px')}</span>`);
-  return nextBanner('The activity log needs an events API. Entries below are an example.') + `<div class="page-h"><div><h2>Activity log</h2><p>Everything Sales Agent, your team and the system did in this workspace.</p></div><div class="end"><div class="seg" role="group" aria-label="Filter">${[['all', 'All'], ['agent', 'Agent'], ['person', 'People'], ['system', 'System']].map(([k, t]) => `<button type="button" data-act="af" data-k="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div></div></div>
+  return `<div class="page-h"><div><h2>Activity log</h2><p>Everything Sales Agent, your team and the system did in this workspace.</p></div><div class="end"><div class="seg" role="group" aria-label="Filter">${[['all', 'All'], ['agent', 'Agent'], ['person', 'People'], ['system', 'System']].map(([k, t]) => `<button type="button" data-act="af" data-k="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div></div></div>
   <div class="card">${groups.length ? `<ul class="tl">${groups.map(([d, evs]) => `<li class="day">${d}</li>${evs.map(([t, k, a, b]) => `<li class="ev"><time>${t}</time>${icon(k, a)}<div class="tx">${a}<small>${b}</small></div></li>`).join('')}`).join('')}</ul>` : empty('i-activity', 'No activity yet', 'Agent replies, escalations, handoffs and settings changes will be recorded here.')}</div>`;
 };
 

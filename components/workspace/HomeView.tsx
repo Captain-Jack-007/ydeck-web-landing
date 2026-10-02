@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
-import { PREVIEW } from "@/components/console/nav";
+import { FEATURES } from "@/src/lib/features";
 import { listWorkspaceMembers } from "@/src/api/workspace";
 import { groupDevices, resolveAgentStatus } from "@/src/lib/agent-status";
 import { getDesktopConnectionSummary } from "@/src/lib/desktop-portal";
@@ -125,7 +125,7 @@ export function HomeView() {
   // Server-reported items first: a failed reply or a customer waiting is more
   // urgent than anything derived locally.
   const attention = [
-    ...overviewAttentionItems(overview, { conversationsAvailable: PREVIEW }),
+    ...overviewAttentionItems(overview, { conversationsAvailable: FEATURES.conversations }),
     ...resolveAttentionItems({
       channels: connections, channelsStatus, channelsError, desktop, devices, instagramEnabled, now: Date.now(),
     }),
@@ -173,7 +173,7 @@ export function HomeView() {
             <Link className={connectedChannels ? "btn sm" : "btn primary sm"} href="/sales-operator/channels">
               {connectedChannels ? "Channels" : "Connect a channel"}
             </Link>
-            {PREVIEW && waiting !== null && waiting > 0 ? (
+            {FEATURES.conversations && waiting !== null && waiting > 0 ? (
               <Link className="btn sm" href="/sales-operator/conversations">Conversations</Link>
             ) : null}
           </div>
@@ -361,7 +361,7 @@ export function HomeView() {
           {/* The mock marks both of these "Next". They need conversation data no
               endpoint provides, so the layout is here and the figures are not —
               and the whole block is behind the preview flag. */}
-          {PREVIEW ? (
+          {FEATURES.conversations ? (
             <>
               <div data-mask="kpis">
                 <div className="sec-h">

@@ -128,6 +128,107 @@ export const sample = {
     page: 1, limit: 10, total: 3, hasNextPage: false,
   },
 
+  /**
+   * GET .../sales-operator/conversations, in the shape the route returns today.
+   * Mirrors the mock's CONVS: three needing a person, one the agent is
+   * handling with a draft awaiting review.
+   */
+  conversations: [
+    {
+      id: "tm", provider: "instagram", connectionId: "ig1", status: "waiting_for_manager",
+      unreadCount: 1, detectedIntent: "pricing", priority: "high",
+      assignedManagerId: null, manualTakeoverActive: false,
+      summary: "Asks for a 15% discount, above policy",
+      lastMessageAt: at(-9 * 60 * 1000), lastCustomerMessageAt: at(-9 * 60 * 1000),
+      closedAt: null, revision: 2, createdAt: at(-60 * 60 * 1000), updatedAt: at(-9 * 60 * 1000),
+      customer: { displayName: "Timur M.", username: "timur.m" },
+      channel: { provider: "instagram", accountName: "Oslo Furniture", username: "oslo.furniture.uz" },
+      lead: { status: "qualifying", score: 72 },
+      mode: "ai_active" as const,
+      latestMessage: { text: "Ok, please quickly, I need to decide today", kind: "text" as const, direction: "inbound" as const, at: at(-9 * 60 * 1000) },
+      needsAttention: true,
+    },
+    {
+      id: "sa", provider: "instagram", connectionId: "ig1", status: "waiting_for_manager",
+      unreadCount: 1, detectedIntent: "complaint", priority: "high",
+      assignedManagerId: null, manualTakeoverActive: false,
+      summary: "Complaint: delivery is 3 days late",
+      lastMessageAt: at(-22 * 60 * 1000), lastCustomerMessageAt: at(-22 * 60 * 1000),
+      closedAt: null, revision: 1, createdAt: at(-120 * 60 * 1000), updatedAt: at(-22 * 60 * 1000),
+      customer: { displayName: "Sevara A.", username: "sevara.a" },
+      channel: { provider: "instagram", accountName: "Oslo Furniture", username: "oslo.furniture.uz" },
+      lead: null,
+      mode: "ai_active" as const,
+      latestMessage: { text: "My order #4471 was supposed to arrive Monday.", kind: "text" as const, direction: "inbound" as const, at: at(-22 * 60 * 1000) },
+      needsAttention: true,
+    },
+    {
+      id: "jb", provider: "instagram", connectionId: "ig1", status: "waiting_for_manager",
+      unreadCount: 1, detectedIntent: "handoff", priority: "normal",
+      assignedManagerId: null, manualTakeoverActive: false,
+      summary: "Asked to talk to a person",
+      lastMessageAt: at(-38 * 60 * 1000), lastCustomerMessageAt: at(-38 * 60 * 1000),
+      closedAt: null, revision: 1, createdAt: at(-45 * 60 * 1000), updatedAt: at(-38 * 60 * 1000),
+      customer: { displayName: "Jasur B.", username: "jasur.b" },
+      channel: { provider: "instagram", accountName: "Oslo Furniture", username: "oslo.furniture.uz" },
+      lead: null,
+      mode: "ai_active" as const,
+      latestMessage: { text: "Can I speak to a real person please?", kind: "text" as const, direction: "inbound" as const, at: at(-38 * 60 * 1000) },
+      needsAttention: true,
+    },
+    {
+      id: "dk", provider: "instagram", connectionId: "ig1", status: "active",
+      unreadCount: 0, detectedIntent: "financing", priority: "normal",
+      assignedManagerId: null, manualTakeoverActive: false,
+      summary: "Qualified · Oslo sofa",
+      lastMessageAt: at(-27 * 60 * 1000), lastCustomerMessageAt: at(-30 * 60 * 1000),
+      closedAt: null, revision: 1, createdAt: at(-90 * 60 * 1000), updatedAt: at(-27 * 60 * 1000),
+      customer: { displayName: "Dilnoza K.", username: "dilnoza.k" },
+      channel: { provider: "instagram", accountName: "Oslo Furniture", username: "oslo.furniture.uz" },
+      lead: { status: "qualified", score: 88 },
+      mode: "ai_active" as const,
+      latestMessage: { text: "Can I pay in instalments?", kind: "text" as const, direction: "inbound" as const, at: at(-30 * 60 * 1000) },
+      needsAttention: false,
+    },
+    {
+      id: "ml", provider: "instagram", connectionId: "ig1", status: "active",
+      unreadCount: 0, detectedIntent: "hours", priority: "low",
+      assignedManagerId: null, manualTakeoverActive: false,
+      summary: "Asked about opening hours",
+      lastMessageAt: at(-50 * 60 * 1000), lastCustomerMessageAt: at(-50 * 60 * 1000),
+      closedAt: null, revision: 1, createdAt: at(-55 * 60 * 1000), updatedAt: at(-50 * 60 * 1000),
+      customer: { displayName: "Malika L.", username: "malika.l" },
+      channel: { provider: "instagram", accountName: "Oslo Furniture", username: "oslo.furniture.uz" },
+      lead: null,
+      mode: "ai_active" as const,
+      latestMessage: { text: "What time do you open?", kind: "text" as const, direction: "inbound" as const, at: at(-50 * 60 * 1000) },
+      needsAttention: false,
+    },
+    {
+      id: "rn", provider: "instagram", connectionId: "ig1", status: "qualified",
+      unreadCount: 0, detectedIntent: "product", priority: "normal",
+      assignedManagerId: null, manualTakeoverActive: false,
+      summary: "Qualified · Nordic bed 160",
+      lastMessageAt: at(-75 * 60 * 1000), lastCustomerMessageAt: at(-75 * 60 * 1000),
+      closedAt: null, revision: 1, createdAt: at(-80 * 60 * 1000), updatedAt: at(-75 * 60 * 1000),
+      customer: { displayName: "Rustam N.", username: "rustam.n" },
+      channel: { provider: "instagram", accountName: "Oslo Furniture", username: "oslo.furniture.uz" },
+      lead: { status: "qualified", score: 81 },
+      mode: "ai_active" as const,
+      latestMessage: { text: "Do you have the Nordic bed in 160?", kind: "text" as const, direction: "inbound" as const, at: at(-75 * 60 * 1000) },
+      needsAttention: false,
+    },
+  ],
+
+  /** Leads, keyed by the conversation they belong to. */
+  leads: {
+    tm: {
+      id: "lead_tm", conversationId: "tm", status: "negotiation", priority: "high", score: 84,
+      nextAction: "Confirm volume pricing", fields: { interest: "Bergen dining set ×6", value: "52,800,000 UZS", owner: "Aziza R." },
+      assignedManagerId: "m2", revision: 1, createdAt: at(-60 * 60 * 1000), updatedAt: at(-9 * 60 * 1000),
+    },
+  } as Record<string, unknown>,
+
   /** GET .../sales-operator/overview, in the server's documented shape. */
   overview: {
     operational: {
@@ -217,6 +318,9 @@ export const fresh = {
   },
 
   invoices: { items: [], page: 1, limit: 10, total: 0, hasNextPage: false },
+
+  conversations: [] as typeof sample.conversations,
+  leads: {} as Record<string, unknown>,
 
   // No installation yet, which is what the server returns for a fresh workspace.
   overview: null,

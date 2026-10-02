@@ -79,6 +79,12 @@ const SCREENS: Screen[] = [
       { name: "member", workspace: "sample", role: "member" },
     ],
   },
+  {
+    name: "conversations",
+    hash: "#conversations",
+    route: "/sales-operator/conversations",
+    states: [ws("sample"), ws("new")],
+  },
   { name: "devices", hash: "#devices", route: "/settings/devices", states: [ws("new"), ws("sample")] },
   { name: "security", hash: "#security", route: "/settings/security", states: [ws("new"), ws("sample")] },
   { name: "agents", hash: "#agents", route: "/agents", states: [ws("sample")] },
@@ -220,7 +226,71 @@ function apiResponse(pathname: string, state: ReturnType<typeof stateData>): unk
   if (pathname.includes("/invoices")) return state.invoices;
   if (pathname.endsWith("/sales-operator/channels")) return { connections: state.channels };
   if (pathname.endsWith("/sales-operator/overview")) return state.overview ?? {};
+
+  if (pathname.endsWith("/sales-operator/conversations")) {
+    return { conversations: state.conversations, page: { hasMore: false, nextCursor: null } };
+  }
+  const conversationDetail = pathname.match(/\/sales-operator\/conversations\/([^/]+)$/);
+  if (conversationDetail) {
+    const conversation = state.conversations.find((item) => item.id === conversationDetail[1]);
+    if (!conversation) return {};
+    return {
+      conversation,
+      messages: CONVERSATION_MESSAGES[conversation.id] ?? [],
+      messagesPage: { hasMore: false, nextCursor: null },
+      lead: (state.leads as Record<string, unknown>)[conversation.id] ?? null,
+      handoff: null,
+      pendingSuggestion: PENDING_DRAFTS[conversation.id] ?? null,
+      channelAccount: null,
+    };
+  }
   return {};
+}
+
+/**
+ * Thread messages, mirroring the mock's CONVS. Kept beside the fixtures rather
+ * than inside them because only the harness needs them.
+ */
+const CONVERSATION_MESSAGES: Record<string, unknown[]> = {
+  tm: [
+    msg("m1", "customer", "Hi, I want the Bergen dining set for my restaurant, 6 sets. Can you do 15% off?"),
+    msg("m2", "ai_agent", "Thanks, Timur! The Bergen set is in stock in oak. For 6 sets I can connect you with our manager about volume pricing."),
+    msg("m3", "system", "Escalated · discount above policy (max 5%)", "system_event"),
+    msg("m4", "customer", "Ok, please quickly, I need to decide today"),
+  ],
+  sa: [
+    msg("m5", "customer", "My order #4471 was supposed to arrive Monday. Still nothing. This is the second time I write."),
+    msg("m6", "ai_agent", "I am sorry, Sevara. I can see order #4471. I am bringing in our delivery team now so a person can sort this out."),
+    msg("m7", "system", "Escalated · complaint, customer asked twice", "system_event"),
+  ],
+  jb: [
+    msg("m8", "customer", "Can I speak to a real person please?"),
+    msg("m9", "ai_agent", "Of course. I have let the team know; someone will reply here shortly."),
+    msg("m10", "system", "Handoff requested by customer", "system_event"),
+  ],
+  dk: [msg("m11", "customer", "Can I pay in instalments?")],
+};
+
+const PENDING_DRAFTS: Record<string, unknown> = {
+  dk: msg("d1", "ai_agent", "Yes, you can pay in 6 or 12 monthly instalments.", "text", "pending"),
+};
+
+function msg(
+  id: string,
+  actor: string,
+  text: string,
+  kind = "text",
+  suggestionStatus: string | null = null,
+) {
+  return {
+    id, actor, kind, text,
+    direction: actor === "customer" ? "inbound" : "outbound",
+    attachments: [],
+    sentAt: "2026-10-01T14:20:00.000Z",
+    deliveryStatus: actor === "customer" ? "received" : "sent",
+    suggestionStatus,
+    safeErrorCode: null,
+  };
 }
 
 /** Fonts settled, motion off, caret hidden — anything that moves is noise. */

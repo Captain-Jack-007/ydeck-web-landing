@@ -1,0 +1,233 @@
+import { apiRequest } from "@/src/api/client";
+
+/**
+ * Sales Operator conversations.
+ *
+ * Shapes follow docs/server-contract/frontend-types.ts, restricted to what the
+ * routes return **today**: anything that file marks `NEW` is part of the
+ * server's Phase 2 and is modelled as optional here, never relied on.
+ *
+ * In particular the console cannot yet use:
+ *   - `q` search and the `assignee` filter (Phase 2.2)
+ *   - the derived `state` filter (`needs_person` and friends) — the console
+ *     reads `needsAttention` and `manualTakeoverActive` instead
+ *   - per-user read state and `unreadForCaller` (Phase 2.5)
+ *   - `escalation`, `replyWindow` and the agent trail (Phase 2.1, 2.8)
+ *
+ * `expectedRevision` is accepted today on take-over, hand back and close /
+ * reopen / block (server Phase 1, docs/server-contract/web-impact.md §3), and
+ * is optional, so sending it is safe either way.
+ */
+
+export type ConversationStatus =
+  | "active" | "waiting_for_customer" | "waiting_for_manager" | "qualified"
+  | "converted" | "closed" | "spam" | "blocked";
+
+export type MessageActor = "customer" | "ai_agent" | "human_manager" | "system";
+export type MessageKind = "text" | "internal_note" | "system_event" | "attachment";
+export type MessageDirection = "inbound" | "outbound" | "internal";
+export type DeliveryStatus =
+  | "received" | "queued" | "sending" | "sent" | "delivered" | "read" | "failed" | "restricted";
+export type SuggestionStatus = "pending" | "accepted" | "dismissed";
+
+export type CursorPageInfo = { hasMore: boolean; nextCursor: string | null };
+
+export type SalesMessage = {
+  id: string;
+  direction: MessageDirection;
+  actor: MessageActor;
+  kind: MessageKind;
+  text: string | null;
+  attachments: Record<string, unknown>[];
+  sentAt: string;
+  deliveryStatus: DeliveryStatus;
+  suggestionStatus: SuggestionStatus | null;
+  safeErrorCode: string | null;
+  /** Phase 2: who sent it, when the actor is a person. */
+  author?: { type: MessageActor; user: { id: string; displayName: string | null } | null };
+};
+
+export type SalesConversation = {
+  id: string;
+  provider: string;
+  connectionId: string;
+  status: ConversationStatus;
+  unreadCount: number;
+  detectedIntent: string | null;
+  priority: string;
+  assignedManagerId: string | null;
+  manualTakeoverActive: boolean;
+  summary: string | null;
+  lastMessageAt: string | null;
+  lastCustomerMessageAt: string | null;
+  closedAt: string | null;
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ConversationListItem = SalesConversation & {
+  customer: { displayName: string | null; username: string | null };
+  channel: { provider: string; accountName: string | null; username: string | null };
+  lead: { status: string; score: number } | null;
+  mode: "human_takeover" | "ai_active";
+  latestMessage: { text: string | null; kind: MessageKind; direction: MessageDirection | null; at: string } | null;
+  /** The server's own judgement. Never derived in the client from message text. */
+  needsAttention: boolean;
+};
+
+export type ConversationDetail = {
+  conversation: SalesConversation;
+  messages: SalesMessage[];
+  messagesPage: CursorPageInfo;
+  lead: SalesLead | null;
+  handoff: Record<string, unknown> | null;
+  pendingSuggestion: SalesMessage | null;
+  channelAccount: {
+    id: string;
+    provider: string;
+    accountName: string;
+    username: string | null;
+    status: string;
+  } | null;
+  /** Phase 2.1. Absent today. */
+  escalation?: { reasonCode: string; reasonText: string; detectedAt: string } | null;
+};
+
+export type SalesLead = {
+  id: string;
+  conversationId: string;
+  status: string;
+  priority: string;
+  score: number;
+  nextAction: string | null;
+  fields: Record<string, string | number | boolean | null>;
+  assignedManagerId: string | null;
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+  /** Phase 2 list rows. */
+  customer?: { displayName: string | null; username: string | null };
+};
+
+/** Only the filters the route accepts today. */
+export type ConversationListQuery = {
+  status?: ConversationStatus;
+  needsAttention?: boolean;
+  humanTakeover?: boolean;
+  pendingSuggestion?: boolean;
+  unread?: boolean;
+  connectionId?: string;
+  cursor?: string;
+  limit?: number;
+};
+
+const basePath = (workspaceId: string) =>
+  `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/sales-operator`;
+
+function queryString(query: Record<string, unknown>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === null || value === "") continue;
+    params.set(key, String(value));
+  }
+  const encoded = params.toString();
+  return encoded ? `?${encoded}` : "";
+}
+
+export function listConversations(workspaceId: string, query: ConversationListQuery = {}, signal?: AbortSignal) {
+  return apiRequest<{ conversations: ConversationListItem[]; page: CursorPageInfo }>(
+    `${basePath(workspaceId)}/conversations${queryString(query)}`,
+    { signal },
+  );
+}
+
+export function getConversation(workspaceId: string, conversationId: string, signal?: AbortSignal) {
+  return apiRequest<ConversationDetail>(
+    `${basePath(workspaceId)}/conversations/${encodeURIComponent(conversationId)}`,
+    { signal },
+  );
+}
+
+export function listConversationMessages(
+  workspaceId: string,
+  conversationId: string,
+  query: { cursor?: string; limit?: number } = {},
+  signal?: AbortSignal,
+) {
+  return apiRequest<{ items: SalesMessage[]; page: CursorPageInfo }>(
+    `${basePath(workspaceId)}/conversations/${encodeURIComponent(conversationId)}/messages${queryString(query)}`,
+    { signal },
+  );
+}
+
+/**
+ * Send as the person who took the conversation over.
+ *
+ * `idempotencyKey` travels in the body here, not as a header — this API has no
+ * generic idempotency middleware (docs/server-contract/routes.md, Idempotency).
+ * One key per user action, reused on retry, so a double-click cannot send twice.
+ */
+export function sendManagerMessage(
+  workspaceId: string,
+  conversationId: string,
+  input: { text: string; idempotencyKey: string },
+) {
+  return apiRequest<SalesMessage>(
+    `${basePath(workspaceId)}/conversations/${encodeURIComponent(conversationId)}/messages`,
+    { method: "POST", body: input },
+  );
+}
+
+export function takeOverConversation(workspaceId: string, conversationId: string, expectedRevision?: number) {
+  return apiRequest<Record<string, unknown>>(
+    `${basePath(workspaceId)}/conversations/${encodeURIComponent(conversationId)}/takeover`,
+    { method: "POST", body: expectedRevision === undefined ? {} : { expectedRevision } },
+  );
+}
+
+export function returnConversationToAgent(workspaceId: string, conversationId: string, expectedRevision?: number) {
+  return apiRequest<Record<string, unknown>>(
+    `${basePath(workspaceId)}/conversations/${encodeURIComponent(conversationId)}/return-to-agent`,
+    { method: "POST", body: expectedRevision === undefined ? {} : { expectedRevision } },
+  );
+}
+
+export function setConversationState(
+  workspaceId: string,
+  conversationId: string,
+  action: "close" | "reopen" | "block",
+  expectedRevision?: number,
+) {
+  return apiRequest<{ conversation: SalesConversation }>(
+    `${basePath(workspaceId)}/conversations/${encodeURIComponent(conversationId)}/${action}`,
+    { method: "POST", body: expectedRevision === undefined ? {} : { expectedRevision } },
+  );
+}
+
+/* --- Agent drafts ----------------------------------------------------------- */
+
+export function approveSuggestion(workspaceId: string, suggestionId: string) {
+  return apiRequest<SalesMessage>(
+    `${basePath(workspaceId)}/suggestions/${encodeURIComponent(suggestionId)}/approve`,
+    { method: "POST", body: {} },
+  );
+}
+
+export function rejectSuggestion(workspaceId: string, suggestionId: string) {
+  return apiRequest<SalesMessage>(
+    `${basePath(workspaceId)}/suggestions/${encodeURIComponent(suggestionId)}/reject`,
+    { method: "POST", body: {} },
+  );
+}
+
+export function editAndSendSuggestion(
+  workspaceId: string,
+  suggestionId: string,
+  input: { text: string; idempotencyKey: string },
+) {
+  return apiRequest<SalesMessage>(
+    `${basePath(workspaceId)}/suggestions/${encodeURIComponent(suggestionId)}/edit-and-send`,
+    { method: "POST", body: input },
+  );
+}
