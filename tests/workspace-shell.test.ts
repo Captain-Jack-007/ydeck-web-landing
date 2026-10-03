@@ -634,3 +634,27 @@ test("the Sales pages are gated by the server-only flags, not by the page alone"
     assert.doesNotMatch(source, /NEXT_PUBLIC_FEATURE/, `${file} must not read a flag in the browser`);
   }
 });
+
+test("the sidebar never links to a page that does not exist", async () => {
+  // The rollout flag governs when a page appears, not whether it was built. In
+  // development every flag is on, so an unbuilt page showed in the sidebar and
+  // led to a 404.
+  const { readdir } = await import("node:fs/promises");
+  const nav = await readFile(new URL("../components/console/nav.ts", import.meta.url), "utf8");
+
+  for (const [, href] of nav.matchAll(/href: "(\/[^"]+)"/g)) {
+    if (href.startsWith("/settings") || href === "/workspace") continue;
+    const marked = new RegExp(`href: "${href}"[^}]*built: false`).test(nav);
+    const segments = href.replace(/^\//, "").split("/");
+    const exists = await readdir(new URL(`../app/${segments.join("/")}`, import.meta.url))
+      .then((entries) => entries.includes("page.tsx"))
+      .catch(() => false);
+
+    assert.equal(
+      exists, !marked,
+      exists
+        ? `${href} exists but is marked built: false`
+        : `${href} has no page.tsx and must be marked built: false`,
+    );
+  }
+});

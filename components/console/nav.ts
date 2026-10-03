@@ -22,6 +22,15 @@ export type NavItem = {
    * either there or it is not.
    */
   feature?: Feature;
+  /**
+   * False until the page exists.
+   *
+   * The flag governs rollout, not existence, so with the flag on in
+   * development an unbuilt page still appeared in the sidebar and led to a
+   * 404. A link that cannot work must not be shown; set this true in the same
+   * change that adds the route.
+   */
+  built?: boolean;
   /** Matches child routes too. */
   match?: (pathname: string) => boolean;
 };
@@ -43,16 +52,17 @@ export const NAV: NavGroup[] = [
         label: "Conversations",
         icon: "i-chat",
         feature: "conversations",
+        built: true,
         match: (p) => p.startsWith("/sales-operator/conversations"),
       },
-      { href: "/sales-operator/leads", label: "Leads", icon: "i-lead", feature: "leads" },
+      { href: "/sales-operator/leads", label: "Leads", icon: "i-lead", feature: "leads", built: false },
       {
         href: "/sales-operator/channels",
         label: "Channels",
         icon: "i-chan",
         match: (p) => p.startsWith("/sales-operator/channels"),
       },
-      { href: "/sales-operator/agent", label: "Agent setup", icon: "i-sliders", feature: "agentSetup" },
+      { href: "/sales-operator/agent", label: "Agent setup", icon: "i-sliders", feature: "agentSetup", built: false },
     ],
   },
   {
@@ -66,7 +76,7 @@ export const NAV: NavGroup[] = [
     label: "Workspace",
     items: [
       { href: "/agents", label: "Agents", icon: "i-agent" },
-      { href: "/activity", label: "Activity log", icon: "i-activity", feature: "activity" },
+      { href: "/activity", label: "Activity log", icon: "i-activity", feature: "activity", built: false },
       { href: "/settings/access", label: "Members", icon: "i-members" },
       {
         href: "/settings/billing",
@@ -88,7 +98,10 @@ export const NAV: NavGroup[] = [
 export function visibleNav(features: FeatureFlags = FEATURES_OFF): NavGroup[] {
   return NAV.map((group) => ({
     ...group,
-    items: group.items.filter((item) => !item.feature || features[item.feature]),
+    items: group.items.filter((item) => (
+      // Both must hold: the page has to exist, and its rollout flag has to be on.
+      item.built !== false && (!item.feature || features[item.feature])
+    )),
   })).filter((group) => group.items.length > 0);
 }
 
