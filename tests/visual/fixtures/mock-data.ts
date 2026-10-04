@@ -244,6 +244,34 @@ export const sample = {
       latestMessage: { text: "Do you have the Nordic bed in 160?", kind: "text" as const, direction: "inbound" as const, at: at(-75 * 60 * 1000) },
       needsAttention: false,
     },
+    {
+      id: "k1", provider: "instagram", connectionId: "ig1", status: "active",
+      unreadCount: 0, detectedIntent: "product", priority: "normal",
+      assignedManagerId: null, manualTakeoverActive: false,
+      summary: "Kids bunk bed",
+      lastMessageAt: at(-95 * 60 * 1000), lastCustomerMessageAt: at(-95 * 60 * 1000),
+      closedAt: null, revision: 1, createdAt: at(-100 * 60 * 1000), updatedAt: at(-95 * 60 * 1000),
+      customer: { displayName: "Kamola S.", username: "kamola.s" },
+      channel: { provider: "instagram", accountName: "Oslo Furniture", username: "oslo.furniture.uz" },
+      lead: { status: "qualified", score: 70 },
+      mode: "ai_active" as const,
+      latestMessage: { text: "Do you have bunk beds?", kind: "text", direction: "inbound", at: at(-95 * 60 * 1000) },
+      needsAttention: false,
+    },
+    {
+      id: "k2", provider: "instagram", connectionId: "ig1", status: "closed",
+      unreadCount: 0, detectedIntent: "product", priority: "low",
+      assignedManagerId: null, manualTakeoverActive: false,
+      summary: "Corner sofa, beige",
+      lastMessageAt: at(-5 * DAY), lastCustomerMessageAt: at(-5 * DAY),
+      closedAt: at(-4 * DAY), revision: 1, createdAt: at(-6 * DAY), updatedAt: at(-4 * DAY),
+      customer: { displayName: "Otabek Y.", username: "otabek.y" },
+      channel: { provider: "instagram", accountName: "Oslo Furniture", username: "oslo.furniture.uz" },
+      lead: { status: "lost", score: 25 },
+      mode: "ai_active" as const,
+      latestMessage: { text: "Thanks, I bought elsewhere.", kind: "text", direction: "inbound", at: at(-5 * DAY) },
+      needsAttention: false,
+    },
   ] as FixtureConversation[]),
 
   /** Leads, keyed by the conversation they belong to. */
@@ -254,6 +282,45 @@ export const sample = {
       assignedManagerId: "m2", revision: 1, createdAt: at(-60 * 60 * 1000), updatedAt: at(-9 * 60 * 1000),
     },
   } as Record<string, unknown>,
+
+
+  /**
+   * GET .../sales-operator/leads, in the shape the route returns today:
+   * no customer, interest, city or value on a list row. Mirrors the mock's
+   * LEADS, with its five display stages expressed as the server statuses the
+   * draft Q4 mapping puts under them.
+   */
+  leadRows: [
+    { conv: "dk", status: "qualified",   score: 78, manager: null },
+    { conv: "tm", status: "negotiation", score: 92, manager: "m2" },
+    { conv: "rn", status: "qualified",   score: 55, manager: null },
+    { conv: "sa", status: "converted",   score: 70, manager: "m3" },
+    { conv: "ml", status: "new",         score: 30, manager: null },
+    { conv: "jb", status: "engaged",     score: 50, manager: null },
+    { conv: "k1", status: "qualified",   score: 70, manager: null },
+    { conv: "k2", status: "lost",        score: 25, manager: "m3" },
+  ].map((row, index) => ({
+    id: `lead_${index + 1}`,
+    conversationId: row.conv,
+    customerIdentityId: `ci_${index + 1}`,
+    customerProfileId: `cp_${index + 1}`,
+    provider: "instagram",
+    connectionId: "ig1",
+    status: row.status,
+    priority: "normal",
+    nextAction: null,
+    score: row.score,
+    scoreExplanations: [],
+    assignedManagerId: row.manager,
+    qualifiedAt: null,
+    convertedAt: null,
+    lostAt: null,
+    statusSetByUserId: row.manager,
+    statusSetAt: row.manager ? at(-2 * 60 * 60 * 1000) : null,
+    revision: 1,
+    createdAt: at(-3 * DAY),
+    updatedAt: at(-60 * 60 * 1000),
+  })),
 
   /** GET .../sales-operator/overview, in the server's documented shape. */
   overview: {
@@ -346,6 +413,7 @@ export const fresh = {
   invoices: { items: [], page: 1, limit: 10, total: 0, hasNextPage: false },
 
   conversations: [] as FixtureConversation[],
+  leadRows: [] as typeof sample.leadRows,
   leads: {} as Record<string, unknown>,
 
   // No installation yet, which is what the server returns for a fresh workspace.

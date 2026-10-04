@@ -1080,3 +1080,32 @@
   display: block;
   font-weight: var(--yd-weight-semibold);
 }
+
+/* --- Editable pill -----------------------------------------------------------
+   A stage the user can change, without replacing the pill with a select on
+   every row: the colour is what makes that column readable at a glance.
+
+   Lives here, not in app/console.css — that file is generated from the mock by
+   scripts/port-console-css.mjs and anything hand-added to it is discarded on
+   the next run. */
+.console .pill-btn {
+  background: none;
+  border: 0;
+  border-radius: var(--yd-radius-full);
+  cursor: pointer;
+  padding: 0;
+}
+
+.console .pill-btn:hover .pill {
+  box-shadow: 0 0 0 2px var(--yd-line-strong);
+}
+
+.console .pill-btn:focus-visible {
+  outline: 2px solid var(--yd-focus);
+  outline-offset: 2px;
+}
+
+.console .pill-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}

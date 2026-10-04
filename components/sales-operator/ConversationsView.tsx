@@ -13,6 +13,7 @@ import { CONVERSATION_POLL_MS, useConversationUpdates } from "@/src/hooks/useCon
 import { useAuth } from "@/src/providers/auth-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
+import { initials } from "@/src/lib/initials";
 
 /**
  * Conversations, ported from V.conversations() in
@@ -35,11 +36,6 @@ type Filter = "all" | "human" | "agent";
 const FILTERS: [Filter, string][] = [["all", "All"], ["human", "Needs you"], ["agent", "Agent"]];
 
 const CONFLICT_MESSAGE = "Someone else just changed this. Reload to see the latest.";
-
-function initials(name: string | null | undefined) {
-  if (!name) return "?";
-  return name.split(/\s+/).map((word) => word[0]).join("").replace(/\W/g, "").slice(0, 2).toUpperCase();
-}
 
 function relativeTime(iso: string | null) {
   if (!iso) return "";

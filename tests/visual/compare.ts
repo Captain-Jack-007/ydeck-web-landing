@@ -99,6 +99,7 @@ const SCREENS: Screen[] = [
       { name: "viewer", workspace: "sample", role: "member" },
     ],
   },
+  { name: "leads", hash: "#leads", route: "/sales-operator/leads", states: [ws("sample"), ws("new")] },
   { name: "devices", hash: "#devices", route: "/settings/devices", states: [ws("new"), ws("sample")] },
   { name: "security", hash: "#security", route: "/settings/security", states: [ws("new"), ws("sample")] },
   { name: "agents", hash: "#agents", route: "/agents", states: [ws("sample")] },
@@ -242,6 +243,9 @@ function apiResponse(pathname: string, state: ReturnType<typeof stateData>): unk
   if (pathname.endsWith("/sales-operator/channels")) return { connections: state.channels };
   if (pathname.endsWith("/sales-operator/overview")) return state.overview ?? {};
 
+  if (pathname.endsWith("/sales-operator/leads")) {
+    return { leads: state.leadRows, page: { hasMore: false, nextCursor: null } };
+  }
   if (pathname.endsWith("/sales-operator/conversations")) {
     return { conversations: state.conversations, page: { hasMore: false, nextCursor: null } };
   }

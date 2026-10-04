@@ -34,7 +34,12 @@ export async function updateWorkspace(workspaceId: string, input: { name?: strin
 }
 
 export async function listWorkspaceMembers(workspaceId: string) {
-  return apiRequest<{ members?: WorkspaceMember[]; data?: WorkspaceMember[] }>(
+  // The route returns a bare array. The old unwrapping looked for `members` or
+  // `data` and fell through to `[]`, so every workspace reported zero members:
+  // "Invite a teammate" could never complete and the team-members meter read 0.
+  return apiRequest<WorkspaceMember[] | { members?: WorkspaceMember[]; data?: WorkspaceMember[] }>(
     `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/members`,
-  ).then((response) => response.members ?? response.data ?? []);
+  ).then((response) => (
+    Array.isArray(response) ? response : response.members ?? response.data ?? []
+  ));
 }

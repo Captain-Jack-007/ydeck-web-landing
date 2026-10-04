@@ -55,14 +55,14 @@ export const NAV: NavGroup[] = [
         built: true,
         match: (p) => p.startsWith("/sales-operator/conversations"),
       },
-      { href: "/sales-operator/leads", label: "Leads", icon: "i-lead", feature: "leads", built: false },
+      { href: "/sales-operator/leads", label: "Leads", icon: "i-lead", feature: "leads", built: true },
       {
         href: "/sales-operator/channels",
         label: "Channels",
         icon: "i-chan",
         match: (p) => p.startsWith("/sales-operator/channels"),
       },
-      { href: "/sales-operator/agent", label: "Agent setup", icon: "i-sliders", feature: "agentSetup", built: false },
+      { href: "/sales-operator/agent", label: "Agent setup", icon: "i-sliders", feature: "agentSetup", built: true },
     ],
   },
   {
