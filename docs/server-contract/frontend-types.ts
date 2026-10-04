@@ -2,8 +2,11 @@
  * YDeck web console API types — PROPOSAL.
  *
  * Hand-written mirror of docs/api-audit/proposal/openapi.yaml (OpenAPI 3.1, version 0.1.0-proposal).
- * Nothing here is generated or implemented yet. Fields marked NEW are proposed additions to existing
- * routes; types for `x-status: new` operations describe routes that do not exist.
+ * Hand-written, not generated. Two markers, checked against the server on branch `api/web-console`:
+ * - LIVE: built and returned by the server today (covered by tests/web-conversations-api.test.ts or
+ *   tests/web-console-requests.test.ts). Use it.
+ * - NEW: proposed, not built. Do not rely on it. Markers that were not re-checked on 2026-10-04 still say NEW;
+ *   when the server and this file disagree, the server is right.
  *
  * Conventions:
  * - Timestamps are ISO-8601 strings (`IsoDateTime`); day buckets are `YYYY-MM-DD` (`IsoDate`).
@@ -54,6 +57,7 @@ export type ApiErrorCode =
   | 'CONVERSATION_ALREADY_TAKEN_OVER'
   | 'CONVERSATION_NOT_TAKEN_OVER_BY_CALLER'
   | 'ASSIGNEE_NOT_ELIGIBLE'
+  | 'CONVERSATION_ASSIGNEE_REQUIRED'
   | 'LEAD_REVISION_CONFLICT'
   | 'CONFIGURATION_REVISION_CONFLICT'
   | 'METRICS_RANGE_INVALID'
@@ -154,6 +158,10 @@ export type EscalationReasonCode =
   | HandoffRuleId
   | 'low_confidence' | 'high_value_lead' | 'knowledge_missing' | 'policy_blocked' | 'manager_takeover' | 'other';
 export type EscalationSource = 'agent' | 'rule' | 'member';
+/** Stage 1. Why the agent flagged a conversation for the team. It keeps replying while a flag is open. */
+export type AttentionReason = 'no_approved_answer' | 'complaint' | 'asked_for_person' | 'other';
+/** no_approved_answer → normal, complaint → high, asked_for_person → urgent. Email goes out for high and urgent only. */
+export type AttentionPriority = 'normal' | 'high' | 'urgent';
 export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 export type ActorType = 'agent' | 'member' | 'system';
 export type AgentDecisionType = 'replied' | 'drafted' | 'escalated' | 'skipped';
@@ -180,8 +188,10 @@ export type WorkspacePermission =
   | 'report_intelligence.document.publish' | 'report_intelligence.document.export'
   | 'report_intelligence.document.artifact.read' | 'report_intelligence.document.presentation'
   | 'report_intelligence.template.manage'
-  // NEW (proposal)
+  | 'sales_operator.operator.use'
+  /** Owners and admins. Members may assign or unassign only themselves. */
   | 'sales_operator.conversation.assign'
+  // NEW (proposal, not built)
   | 'workspace.activity.read';
 
 /** OpenAPI `PermissionString`. */
@@ -532,14 +542,23 @@ export interface SalesOperatorConfiguration {
     languages: ConfigLanguage[];
     website?: string;
     serviceArea?: string;
+    /** Persona. IANA time zone for `workingHours` (e.g. "Asia/Tashkent"); without it the owner's account time zone is used. 400 if unknown. */
+    timezone?: string;
   };
   qualificationFields: LeadFieldDefinition[];
   behavior: {
     tone: string;
+    /**
+     * Persona: sent inside the greeting at the start of a conversation, after 24 h without messages and after a hand-back,
+     * and as the answer to "Are you a bot?". `{business}` = business name. Must still say the customer is talking to an
+     * assistant/bot, and must not mention a person or a hand-over: otherwise 422 PERSONA_SETTING_INVALID.
+     */
     disclosure: LocalizedText;
+    /** Persona: "Hi! How can I help?". The disclosure is inserted after its first sentence. Same hand-over rule. */
     greeting: LocalizedText;
     maximumQuestionsBeforeHandoff: number;
     responseDelaySeconds: number;
+    /** Persona: added when the agent leaves something for the team outside working hours. `{hours}` = business profile working hours. */
     outOfHoursResponse: LocalizedText;
     restrictedTopics: string[];
     prohibitedPromises: string[];
@@ -586,12 +605,12 @@ export interface Conversation {
   customerIdentityId: Id;
   externalThreadId: string;
   status: ConversationStatus;
-  /** NEW. */
-  state?: ConsoleConversationState;
-  /** Shared counter (reset by any reader today). */
+  /** Derived inbox state. taken_over > closed (closed, blocked, spam) > needs_person (attention flag open) > agent_handling. */
+  state: ConsoleConversationState;
+  /** Shared counter used by Desktop; cleared by anyone's POST /read. */
   unreadCount: number;
-  /** NEW. Per-user unread count. */
-  unreadForCaller?: number;
+  /** Inbound messages after the caller's read position (POST /read), capped at 99; before their first read, = min(unreadCount, 99). */
+  unreadForCaller: number;
   detectedLanguage: CustomerLanguage;
   detectedIntent: string | null;
   priority: Priority;
@@ -602,31 +621,76 @@ export interface Conversation {
   lastCustomerMessageAt: IsoDateTime | null;
   lastAgentMessageAt: IsoDateTime | null;
   closedAt: IsoDateTime | null;
-  /** NEW. */
-  waitingSince?: IsoDateTime | null;
+  /** When the open attention flag was raised; set only while state is needs_person. */
+  waitingSince: IsoDateTime | null;
+  /** Stage 1. The latest attention flag (open or resolved), or null if there never was one. Open = resolvedAt null. */
+  attention: Attention | null;
+  assignedAt?: IsoDateTime | null;
+  assignedByUserId?: Id | null;
   revision: number;
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;
 }
 
-export interface ConversationListItem extends Conversation {
-  customer: { displayName: string | null; username: string | null; /** NEW. */ avatarUrl?: string | null };
-  channel: { provider: ChannelProvider; accountName: string | null; username: string | null; status: ChannelConnectionStatus | null };
-  lead: { status: LeadStatus; score: number } | null;
-  mode: 'human_takeover' | 'ai_active';
-  latestMessage: { text: string | null; kind: MessageKind; direction: MessageDirection | null; at: IsoDateTime } | null;
-  needsAttention: boolean;
-  /** NEW. */
-  assignee?: UserRef | null;
+/** 422 PERSONA_SETTING_INVALID on PUT /configuration: `error.details.issues`. */
+export interface PersonaSettingIssue {
+  field: 'disclosure' | 'greeting' | 'outOfHoursResponse';
+  language: 'uz' | 'ru' | 'en';
+  reason: 'disclosure_missing' | 'mentions_handover' | 'claims_to_be_human' | 'mentions_ai';
 }
 
+/** Stage 1. */
+export interface Attention {
+  reason: AttentionReason;
+  priority: AttentionPriority;
+  /** The customer message that raised (or last escalated) the flag. */
+  triggeringMessageId: Id | null;
+  /** no_approved_answer only: the customer's question with phone numbers and emails removed (≤ 1000 chars). */
+  openQuestion: string | null;
+  createdAt: IsoDateTime;
+  resolvedAt: IsoDateTime | null;
+  /** take_over: a member took the conversation over; resolved: a member marked it done; follow_up: the agent answered it after knowledge was approved. */
+  resolvedBy: { type: 'member'; userId: Id; method: 'resolved' | 'take_over' } | { type: 'agent'; userId: null; method: 'follow_up' } | null;
+  /** Internal: the highest priority already emailed. Ignore. */
+  notifiedPriority?: AttentionPriority | null;
+}
+
+/** Stage 1. GET /conversations/attention/count — for the nav badge. Open flags in conversations nobody has taken over. */
+export interface AttentionCountResponse {
+  open: number;
+  byPriority: Record<AttentionPriority, number>;
+}
+
+/** Stage 1. POST /conversations/{id}/attention/resolve — members and above. 409 ATTENTION_NOT_OPEN, 409 CONVERSATION_REVISION_CONFLICT. */
+export interface AttentionResolveRequest {
+  expectedRevision: number;
+}
+/** The conversation, with the resolved flag. */
+export type AttentionResolveResponse = Conversation;
+
+export interface ConversationListItem extends Conversation {
+  customer: { displayName: string | null; username: string | null; /** Always null for now. */ avatarUrl: null };
+  channel: { provider: ChannelProvider; accountName: string | null; username: string | null; status: ChannelConnectionStatus | null };
+  lead: { status: LeadStatus; score: number } | null;
+  /** Kept for older clients: 'handoff_requested' now means "an attention flag is open"; the agent keeps replying. Prefer `state`. */
+  mode: 'human_takeover' | 'handoff_requested' | 'ai_active';
+  latestMessage: { text: string | null; kind: MessageKind; direction: MessageDirection | null; at: IsoDateTime } | null;
+  needsAttention: boolean;
+  assignee: UserRef | null;
+}
+
+/** POST /conversations/{id}/assign response. */
+export type AssignResponse = Conversation & { assignee: UserRef | null };
+
 export interface ConversationListQuery {
-  /** NEW. Prefix on customer name / handle (min 2 chars). */
+  /** Prefix of a word of the customer's name or of their username (2–120 characters, case-insensitive; no Latin/Cyrillic transliteration). */
   q?: string;
-  /** NEW. `me`, a userId, or `none`. */
+  /** `me`, a member's user id, or `none`. */
   assignee?: 'me' | 'none' | (string & {});
-  /** NEW. Comma-separated on the wire. */
+  /** Comma-separated on the wire, e.g. state=needs_person,taken_over. */
   state?: ConsoleConversationState[];
+  /** Stage 1. `open`: only open attention flags in conversations nobody has taken over (same set as the count). */
+  attention?: 'open';
   provider?: ChannelProvider;
   connectionId?: Id;
   status?: ConversationStatus;
@@ -651,7 +715,7 @@ export interface ConversationListResponse {
   page: CursorPageInfo;
 }
 
-/** NEW. */
+/** LIVE. */
 export interface ReplyWindow {
   /** null for Telegram (no window) or no inbound message yet. */
   closesAt: IsoDateTime | null;
@@ -660,9 +724,10 @@ export interface ReplyWindow {
   humanAgentClosesAt: IsoDateTime | null;
 }
 
-/** NEW. */
+/** LIVE. Filled whenever an attention flag is open; null otherwise. */
+/** Stage 1: the open attention flag in this older shape (reasonCode = AttentionReason, source 'agent'); null when none is open. Prefer `conversation.attention`. */
 export interface Escalation {
-  reasonCode: EscalationReasonCode;
+  reasonCode: EscalationReasonCode | AttentionReason;
   reasonText: string;
   detectedAt: IsoDateTime;
   source: EscalationSource;
@@ -670,7 +735,7 @@ export interface Escalation {
   decisionId?: Id | null;
 }
 
-/** NEW. */
+/** LIVE. */
 export interface ConversationCustomer {
   customerId?: Id | null;
   displayName: string | null;
@@ -698,7 +763,7 @@ export interface HandoffRecord {
 }
 
 export interface TakeoverResult extends HandoffRecord {
-  /** NEW. */
+  /** LIVE. */
   conversationRevision: number;
 }
 
@@ -721,18 +786,16 @@ export interface MessageAuthor {
 
 export interface Message {
   id: Id;
-  /** NEW. */
-  conversationId?: Id;
+  conversationId: Id;
   direction: MessageDirection;
   actor: MessageActor;
-  /** NEW. */
-  author?: MessageAuthor;
+  /** `user` is set for messages and notes written by a member, and for system events a member caused. */
+  author: MessageAuthor;
   kind: MessageKind;
   text: string | null;
   attachments: Array<Record<string, unknown>>;
   sentAt: IsoDateTime;
-  /** NEW. */
-  createdAt?: IsoDateTime;
+  createdAt: IsoDateTime;
   deliveryStatus: DeliveryStatus;
   suggestionStatus: SuggestionStatus | null;
   safeErrorCode: string | null;
@@ -759,13 +822,13 @@ export interface ConversationDetail {
     capabilities: ChannelCapability[];
     status: ChannelConnectionStatus;
   } | null;
-  /** NEW. */
+  /** LIVE. */
   replyWindow: ReplyWindow;
-  /** NEW. */
+  /** LIVE. */
   escalation: Escalation | null;
-  /** NEW. */
+  /** LIVE. */
   customer: ConversationCustomer;
-  /** NEW. */
+  /** LIVE. */
   revision: number;
 }
 
@@ -791,8 +854,8 @@ export interface ReadState {
 
 export interface SendMessageRequest {
   text: string;
-  /** Required for the web: one UUID per user action, reused on retry. */
-  idempotencyKey: string;
+  /** Optional, but send it: one UUID per user action, reused on retry, so a retry never sends twice. */
+  idempotencyKey?: string;
   expectedRevision?: number;
 }
 
@@ -825,13 +888,19 @@ export interface SuggestionRecord {
   [key: string]: unknown;
 }
 
+/** The body itself is optional. */
 export interface ApproveSuggestionRequest {
-  idempotencyKey: string;
+  idempotencyKey?: string;
 }
 
 export interface EditAndSendRequest {
   text: string;
-  idempotencyKey: string;
+  idempotencyKey?: string;
+}
+
+/** GET /conversations/{id}: `markRead=false` keeps the shared unreadCount (use POST /read instead). */
+export interface ConversationDetailQuery {
+  markRead?: 'false';
 }
 
 export interface EditAndSendResult {
@@ -841,46 +910,68 @@ export interface EditAndSendResult {
 
 // ------------------------------------------------------------------ agent trail + preview
 
+/** LIVE: `GET /conversations/{id}/trail` and `POST /agent/preview`. */
 export interface AgentDecisionSource {
+  /** Only `knowledge_source` is returned today. */
   type: 'knowledge_source' | 'knowledge_chunk' | 'company_fact' | 'configuration';
   id: Id;
   title: string;
 }
 
+/**
+ * LIVE. One item per reply or draft the agent produced, newest first. Read from what the runtime already
+ * stores, so: a customer message the agent produced nothing for has no item (`skipped` is never returned),
+ * and `intent`, `language`, `knowledgeState` and `responseClass` are null on drafts and on older replies.
+ */
 export interface AgentDecision {
   id: Id;
+  /** The customer message the agent evaluated. */
   messageId: Id;
-  replyMessageId?: Id | null;
+  /** The reply or draft it produced. */
+  replyMessageId: Id;
   at: IsoDateTime;
   intent: string | null;
-  language: CustomerLanguage;
+  language: CustomerLanguage | null;
+  /** `escalated` = the agent flagged the conversation for a person; it still replied (see `replyMessageId`). */
   decision: AgentDecisionType;
-  /** EscalationReasonCode for escalated; automation-policy code for drafted/skipped; null for replied. */
-  reasonCode: string | null;
+  /** The attention reason for `escalated`; null otherwise. */
+  reasonCode: AttentionReason | null;
+  /** Server English; localise by `reasonCode`. */
   reasonText: string | null;
+  knowledgeState: 'not_required' | 'used' | 'missing' | null;
+  responseClass: 'grounded_answer' | 'missing_knowledge' | 'clarification' | 'conversational' | 'other' | null;
+  /** For `drafted`; null otherwise. */
+  draftStatus: SuggestionStatus | null;
   sources: AgentDecisionSource[];
   confidence: number | null;
   policyFlags: string[];
-  model: string | null;
+  /** Not recorded per decision: always null. */
+  model: null;
 }
 
+/** LIVE. `GET /conversations/{id}/trail?limit=1..100&cursor=`; default limit 30. */
 export type AgentTrailResponse = CursorPage<AgentDecision>;
 
+/** LIVE. `POST /agent/preview`, owners and admins (`sales_operator.configuration.manage`). No other field is accepted. */
 export interface AgentPreviewRequest {
   message: string;
-  language?: CustomerLanguage;
-  channelProvider?: ChannelProvider;
 }
 
+/**
+ * LIVE. The answer comes from approved knowledge only. Nothing is sent, queued or stored, and no conversation,
+ * lead or customer is read or changed. A real conversation's greeting and disclosure are not applied.
+ */
 export interface AgentPreviewResponse {
   reply: string | null;
-  decision: AgentDecisionType;
+  decision: 'replied' | 'escalated';
+  /** The agent would flag the conversation for a person (it still replies). */
   escalate: boolean;
-  reasonCode: string | null;
-  reasonText?: string | null;
-  language?: CustomerLanguage;
-  intent?: string | null;
-  confidence?: number | null;
+  reasonCode: AttentionReason | 'customer_opted_out' | null;
+  reasonText: string | null;
+  language: CustomerLanguage;
+  intent: string;
+  /** Not computed in a preview: always null. */
+  confidence: null;
   sources: AgentDecisionSource[];
   /** Always false: preview never sends. */
   wouldSend: false;
@@ -929,20 +1020,21 @@ export interface CustomerDetail extends Customer {
 
 export interface KnowledgeSource {
   id: Id;
+  /** 'text' | 'qa' | 'file' for sources added through the API (see web-knowledge-guide.md §10). */
   sourceType: string;
   sourceFormat: string | null;
-  state: string;
+  state: KnowledgeSourceState;
   sourceVersion: number;
   contentHash: string | null;
-  extractionStatus: string;
-  approvalStatus: string;
-  activeState: string;
+  extractionStatus: KnowledgeExtractionStatus;
+  approvalStatus: KnowledgeApprovalStatus;
+  activeState: KnowledgeActiveState;
   title: string;
   file: { filename: string; mimeType: string | null; sizeBytes: number | null } | null;
   pageCount: number;
   chunkCount: number;
   embedding: { model: string | null; dimensions: number };
-  companyExtraction: Record<string, unknown>;
+  companyExtraction: KnowledgeCompanyExtraction;
   processingError: { code: string; message: string } | null;
   approvedAt: IsoDateTime | null;
   processedAt: IsoDateTime | null;
@@ -952,13 +1044,21 @@ export interface KnowledgeSource {
   updatedAt: IsoDateTime | null;
   /** NEW. */
   updatedBy?: UserRef | null;
-  /** GET by id only. */
-  content?: unknown;
+  /** GET by id only: `{ text }` for text, `{ entries }` for Q&A, null for files. */
+  content?: { text: string } | { entries: KnowledgeQaEntry[] } | null;
+  /** GET by id only. `origin`: 'pasted_text' | 'manual_qa' | 'upload' | 'website' | 'instagram' | … */
+  provenance?: { origin?: string; [key: string]: unknown };
 }
 
 export interface KnowledgeSourceList {
   sources: KnowledgeSource[];
 }
+
+export type KnowledgeExtractionStatus = 'pending' | 'processing' | 'ready' | 'failed';
+export type KnowledgeActiveState = 'active' | 'archived';
+
+/** Recommended display status; rules in web-knowledge-guide.md §4. */
+export type KnowledgeDisplayStatus = 'processing' | 'failed' | 'disabled' | 'rejected' | 'needs_review' | 'live';
 
 export interface QaEntry {
   question: string;
@@ -966,6 +1066,8 @@ export interface QaEntry {
   language?: 'uz' | 'uz-Latn' | 'uz-Cyrl' | 'ru' | 'en' | 'zh';
   section?: string;
 }
+
+export type KnowledgeQaEntry = QaEntry;
 
 export interface KnowledgeSourceCreateRequest {
   sourceType:
@@ -991,9 +1093,421 @@ export interface KnowledgeSearchRequest {
   topK?: number;
 }
 
+export interface KnowledgeSearchResult {
+  chunkId: Id;
+  sourceId: Id;
+  sourceTitle: string;
+  text: string;
+  /** 0–1. */
+  score: number;
+  method: 'semantic' | 'keyword';
+  metadata: {
+    pageNumber: number | null;
+    section: string | null;
+    question: string | null;
+    sourceFormat: string;
+    sourceType: 'file' | 'manual_text' | 'manual_qa' | 'website' | 'instagram';
+  };
+}
+
 export interface KnowledgeSearchResponse {
   query: string;
-  results: Array<Record<string, unknown>>;
+  results: KnowledgeSearchResult[];
+}
+
+// ---- company knowledge (existing routes; see docs/api-audit/knowledge.md)
+
+export type KnowledgeSourceState = 'processing' | 'ready' | 'needs_review' | 'disabled' | 'failed';
+/** The API sets only 'pending_review' and 'approved'; 'draft' and 'rejected' can appear only on old data. */
+export type KnowledgeApprovalStatus = 'draft' | 'pending_review' | 'approved' | 'rejected';
+
+/** `KnowledgeSource.companyExtraction`: fact extraction from this source (needs the LLM). */
+export interface KnowledgeCompanyExtraction {
+  status: 'not_started' | 'processing' | 'ready' | 'failed';
+  version: number;
+  provider: string | null;
+  model: string | null;
+  factCount: number;
+  completedAt: IsoDateTime | null;
+  errorCode: CompanyKnowledgeExtractionErrorCode | null;
+}
+/** Why fact extraction failed; the language model being unreachable shows as COMPANY_KNOWLEDGE_EXTRACTION_FAILED. */
+export type CompanyKnowledgeExtractionErrorCode =
+  | 'COMPANY_KNOWLEDGE_EXTRACTION_FAILED' | 'COMPANY_KNOWLEDGE_MODEL_OUTPUT_INVALID' | (string & {});
+
+/** POST /knowledge/upload — multipart/form-data. */
+export interface KnowledgeUploadForm {
+  /** PDF, DOCX or TXT, at most 10 MB. */
+  file: Blob;
+  title?: string;
+}
+
+export const COMPANY_KNOWLEDGE_CATEGORIES = [
+  'company_name', 'industry', 'description', 'product', 'service', 'target_customer',
+  'value_proposition', 'market', 'language', 'website', 'social_profile', 'contact',
+  'integration', 'key_fact', 'faq_topic', 'non_offer', 'brand_voice', 'sales_instruction',
+  'pricing', 'promotion',
+] as const;
+export type CompanyKnowledgeCategory = (typeof COMPANY_KNOWLEDGE_CATEGORIES)[number];
+export type CompanyKnowledgeFactStatus = 'proposed' | 'approved' | 'rejected' | 'disabled';
+export type CompanyKnowledgeSourceType =
+  | 'business_profile' | 'manual_text' | 'manual_qa' | 'file' | 'website' | 'instagram' | 'conversation';
+
+export interface CompanyKnowledgeFact {
+  id: Id;
+  sourceId: Id | null;
+  sourceType: CompanyKnowledgeSourceType;
+  category: CompanyKnowledgeCategory;
+  key: string;
+  value: string;
+  evidence: {
+    excerpt: string;
+    reference: string | null;
+    pageNumber: number | null;
+    section: string | null;
+    sourceUrl: string | null;
+    publishedAt: IsoDateTime | null;
+  };
+  confidence: number;
+  status: CompanyKnowledgeFactStatus;
+  authorityLevel: number;
+  timeSensitive: boolean;
+  validFrom: IsoDateTime | null;
+  validUntil: IsoDateTime | null;
+  manuallyEdited: boolean;
+  /** NEW (interview). null for facts outside the nine topics (company name, industry…). */
+  topic: InterviewTopic | null;
+  /** NEW (interview). Prices, delivery area, returns and guarantees: never bulk-approved. */
+  sensitive: boolean;
+  extractedAt: IsoDateTime;
+  approvedAt: IsoDateTime | null;
+  updatedAt: IsoDateTime | null;
+}
+
+/** GET /company-knowledge/facts?status=&category= */
+export interface CompanyKnowledgeFactsQuery {
+  status?: CompanyKnowledgeFactStatus;
+  category?: CompanyKnowledgeCategory;
+}
+export interface CompanyKnowledgeFactList {
+  facts: CompanyKnowledgeFact[];
+}
+
+/** PATCH /company-knowledge/facts/{factId} — at least one of key, value, timeSensitive, validFrom, validUntil. */
+export interface CompanyKnowledgeFactEditRequest {
+  key?: string;
+  value?: string;
+  timeSensitive?: boolean;
+  validFrom?: IsoDateTime | null;
+  validUntil?: IsoDateTime | null;
+  sourceRecommendationId?: string;
+}
+
+/** POST /company-knowledge/facts/{factId}/approve | /reject | /disable — body optional. */
+export interface CompanyKnowledgeFactActionRequest {
+  sourceRecommendationId?: string;
+}
+
+export type CompanyKnowledgeConflictType = 'value_mismatch' | 'authority_protected' | 'time_sensitive';
+export type CompanyKnowledgeConflictStatus = 'open' | 'resolved' | 'dismissed';
+export type CompanyKnowledgeConflictResolution = 'accepted_incoming' | 'kept_existing' | 'dismissed';
+
+export interface CompanyKnowledgeConflict {
+  id: Id;
+  incomingFactId: Id;
+  conflictingFactId: Id;
+  category: CompanyKnowledgeCategory;
+  key: string;
+  conflictType: CompanyKnowledgeConflictType;
+  status: CompanyKnowledgeConflictStatus;
+  resolution: CompanyKnowledgeConflictResolution | null;
+  createdAt: IsoDateTime | null;
+}
+export interface CompanyKnowledgeConflictList {
+  conflicts: CompanyKnowledgeConflict[];
+}
+
+/** GET /company-knowledge/health, and `health` / `core.completeness` elsewhere. */
+export type CompanyKnowledgeCoverageKey =
+  | 'companyIdentity' | 'description' | 'productsAndServices' | 'targetCustomers'
+  | 'valuePropositions' | 'contactInformation' | 'faqDetailKnowledge';
+
+export interface CompanyKnowledgeHealth {
+  /** 0–100. */
+  score: number;
+  missing: CompanyKnowledgeCoverageKey[];
+  approvedFactCount: number;
+  sourceCount: number;
+}
+
+/** GET /company-knowledge/core — compiled from approved facts only. */
+export interface CompanyCore {
+  companyName: string | null;
+  industry: string | null;
+  shortDescription: string | null;
+  longDescription: string | null;
+  productsAndServices: string[];
+  targetCustomers: string[];
+  valuePropositions: string[];
+  supportedMarkets: string[];
+  supportedLanguages: string[];
+  website: string | null;
+  socialProfiles: string[];
+  contactInformation: string[];
+  integrations: string[];
+  keyFacts: string[];
+  frequentlyAskedTopics: string[];
+  thingsWeDoNotOffer: string[];
+  brandVoice: string | null;
+  salesInstructions: string | null;
+  completeness: CompanyKnowledgeHealth;
+  snapshotVersion: number;
+  updatedAt: IsoDateTime | null;
+}
+
+/** GET /company-knowledge/summary */
+export interface CompanyKnowledgeSummary {
+  core: CompanyCore;
+  health: CompanyKnowledgeHealth;
+  proposedFactCount: number;
+  conflictCount: number;
+  extractionFailures: number;
+}
+
+/** POST /company-knowledge/ingest/manual */
+export interface CompanyKnowledgeManualRequest {
+  title?: string;
+  text: string;
+}
+export interface CompanyKnowledgeSourceResponse {
+  source: KnowledgeSource;
+}
+
+/** POST /company-knowledge/imports/website */
+export interface CompanyWebsiteImportRequest {
+  url: string;
+  /** 1–8. */
+  pageLimit?: number;
+}
+export interface CompanyWebsiteImportResponse {
+  source: KnowledgeSource;
+  pageCount: number;
+}
+
+/** POST /company-knowledge/imports/instagram */
+export interface CompanyInstagramImportRequest {
+  connectionId: Id;
+  /** 1–100. */
+  limit?: number;
+}
+export interface CompanyInstagramImportResponse {
+  source: KnowledgeSource;
+  postCount: number;
+}
+
+/** POST /company-knowledge/rebuild */
+export interface CompanyKnowledgeRebuildRequest {
+  sourceIds?: Id[];
+}
+/**
+ * 200 when at least one source was extracted (or nothing needed extracting); failed sources carry `errorCode`.
+ * When the language model is unavailable for every source that needed extraction: 503
+ * COMPANY_KNOWLEDGE_EXTRACTION_UNAVAILABLE (retryable); the core is still recompiled.
+ */
+export interface CompanyKnowledgeRebuildResponse {
+  core: CompanyCore;
+  sources: Array<{ sourceId: Id; skipped: boolean; candidateFactCount: number; conflictCount: number; errorCode?: CompanyKnowledgeExtractionErrorCode }>;
+}
+
+/** GET /runtime/readiness */
+export type SalesReadinessCode = 'PACKAGE_DISABLED' | 'CONFIGURATION_REQUIRED' | 'CHANNEL_REQUIRED' | 'KNOWLEDGE_REQUIRED';
+export interface SalesReadinessIssue {
+  code: SalesReadinessCode;
+  blocking: true;
+  message: string;
+}
+
+export interface SalesRuntimeReadiness {
+  ready: boolean;
+  issues: SalesReadinessIssue[];
+  blocking: SalesReadinessIssue[];
+  /** Always empty today. */
+  warnings: SalesReadinessIssue[];
+  checks: { packageEnabled: boolean; configuration: boolean; activeChannels: number; approvedKnowledge: number };
+}
+
+/** POST /company-knowledge/test — dry run; never sends, creates leads or touches conversations. */
+export interface CompanyKnowledgeTestRequest {
+  question: string;
+}
+export interface CompanyKnowledgeReference {
+  sourceId: Id | null;
+  sourceName: string;
+  sourceType: CompanyKnowledgeSourceType;
+  page: number | null;
+}
+export interface CompanyKnowledgeTestResponse {
+  answer: string;
+  references: CompanyKnowledgeReference[];
+}
+
+/** Socket.IO at the API origin, path `/realtime`, `auth: { token }`. Event: 'company-knowledge-test:invoke'. */
+export interface CompanyKnowledgeTestInvocation {
+  requestId?: string;
+  workspaceId: Id;
+  question: string;
+  /** At most 12 messages, 12,000 characters in total. */
+  history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+}
+export type CompanyKnowledgeTestAck =
+  | { ok: true; requestId: string }
+  | { ok: false; requestId: string; error: { code: CompanyKnowledgeTestSocketErrorCode; message: string } };
+export type CompanyKnowledgeTestProgress =
+  | { phase: 'retrieving_knowledge' }
+  | { phase: 'generating_answer'; retrievedSourceCount: number; retrievedFactCount: number };
+export type CompanyKnowledgeTestSocketErrorCode =
+  | 'INVALID_REQUEST' | 'DUPLICATE_REQUEST' | 'TOO_MANY_ACTIVE_REQUESTS' | 'RATE_LIMITED'
+  | 'FORBIDDEN' | 'AGENT_LICENSE_REQUIRED' | 'SALES_OPERATOR_NOT_INSTALLED' | 'COMPANY_KNOWLEDGE_TEST_UNAVAILABLE'
+  | (string & {});
+
+/** Emit 'company-knowledge-test:cancel' with this payload. */
+export interface CompanyKnowledgeTestCancelRequest {
+  requestId: string;
+}
+export type CompanyKnowledgeTestCancelAck = { ok: true; requestId: string } | { ok: false; requestId?: string };
+
+/** Error codes the knowledge routes can return (web-knowledge-guide.md §16). */
+export type KnowledgeErrorCode =
+  | 'BAD_REQUEST' | 'AUTH_REQUIRED' | 'FORBIDDEN' | 'AGENT_LICENSE_REQUIRED' | 'SALES_OPERATOR_NOT_INSTALLED'
+  | 'KNOWLEDGE_SOURCE_NOT_FOUND' | 'KNOWLEDGE_CONTENT_INVALID' | 'KNOWLEDGE_FILE_INVALID' | 'KNOWLEDGE_FILE_UNSUPPORTED'
+  | 'KNOWLEDGE_PROCESSING_FAILED' | 'KNOWLEDGE_NOT_APPROVED' | 'KNOWLEDGE_SOURCE_STATE_INVALID'
+  | 'COMPANY_KNOWLEDGE_FACT_NOT_FOUND' | 'COMPANY_KNOWLEDGE_FACT_INVALID' | 'COMPANY_KNOWLEDGE_TEST_UNAVAILABLE'
+  | 'COMPANY_KNOWLEDGE_EXTRACTION_UNAVAILABLE'
+  | 'COMPANY_WEBSITE_IMPORT_INVALID' | 'COMPANY_WEBSITE_IMPORT_FAILED'
+  /** 409 (not retryable): no captions or no media access. 503 (retryable): Instagram could not be reached. */
+  | 'INSTAGRAM_KNOWLEDGE_UNAVAILABLE'
+  | 'INSTAGRAM_NOT_CONNECTED' | 'INSTAGRAM_TOKEN_EXPIRED' | 'INSTAGRAM_TOKEN_INVALID'
+  | 'INSTAGRAM_PERMISSION_MISSING' | 'INTERNAL';
+
+/** Event: 'company-knowledge-test:event'. Cancel with 'company-knowledge-test:cancel' { requestId }. */
+export type CompanyKnowledgeTestSocketEvent =
+  | { requestId: string; type: 'started'; executionMode: 'company_knowledge_test' }
+  | { requestId: string; type: 'status'; progress: CompanyKnowledgeTestProgress }
+  | { requestId: string; type: 'delta'; text: string }
+  | { requestId: string; type: 'completed'; result: CompanyKnowledgeTestResponse }
+  | { requestId: string; type: 'canceled' }
+  | { requestId: string; type: 'error'; error: { code: CompanyKnowledgeTestSocketErrorCode; message: string; retryable: boolean } };
+
+// ------------------------------------------------------------------ knowledge interview (knowledge.md §9; built, not deployed)
+
+/** prices, delivery_area and returns_guarantee are sensitive: never bulk-approved. */
+export type InterviewTopic =
+  | 'products_services' | 'prices' | 'delivery_area' | 'payment' | 'returns_guarantee'
+  | 'hours' | 'contacts' | 'booking' | 'faqs';
+export type InterviewLanguage = 'uz-Latn' | 'uz-Cyrl' | 'ru' | 'en';
+
+export interface InterviewSession {
+  id: Id;
+  status: 'active' | 'finished';
+  businessType: string | null;
+  language: InterviewLanguage;
+  topics: InterviewTopic[];
+  progress: { answered: number; skipped: number; pending: number };
+  startedAt: IsoDateTime;
+  finishedAt: IsoDateTime | null;
+  revision: number;
+}
+
+export type InterviewQuestionKind = 'topic' | 'follow_up' | 'conflict' | 'customer_question';
+
+export interface InterviewQuestion {
+  id: Id;
+  /** null for customer questions queued outside a session. */
+  sessionId: Id | null;
+  kind: InterviewQuestionKind;
+  topic: InterviewTopic;
+  /** In the session language; customer questions have contact details removed. */
+  text: string;
+  status: 'pending' | 'answered' | 'skipped' | 'superseded';
+  parentQuestionId: Id | null;
+  conflictId: Id | null;
+  conflictOptions?: {
+    existing: { factId: Id; value: string; sourceType: string };
+    incoming: { factId: Id; value: string; sourceType: string };
+  } | null;
+  customerMessageId?: Id | null;
+  /** Customer questions: how many customers asked the same thing (near-duplicates are merged). */
+  askedCount: number;
+  answer: {
+    type: 'text' | 'file' | 'url' | 'skip' | 'conflict_choice';
+    text?: string | null;
+    sourceId?: Id | null;
+    url?: string | null;
+    choice?: 'keep_existing' | 'accept_incoming' | null;
+    answeredByUserId: Id;
+    answeredAt: IsoDateTime;
+  } | null;
+  createdAt: IsoDateTime;
+}
+
+/** POST …/knowledge-interview/questions/{id}/answer. Files go to …/answer-file (multipart, field `file`). */
+export type InterviewAnswerRequest =
+  | { text: string; idempotencyKey?: string }
+  | { url: string; idempotencyKey?: string }
+  | { skip: true }
+  /** Conflict questions only; `text` gives a new value when the choice is `neither`. */
+  | { choice: 'keep_existing' | 'accept_incoming' | 'neither'; text?: string };
+
+/** A Company Knowledge fact as the interview shows it. `proposed` is displayed as "draft". */
+export interface InterviewFact {
+  id: Id;
+  topic: InterviewTopic;
+  category?: CompanyKnowledgeCategory;
+  key?: string;
+  text: string;
+  status: CompanyKnowledgeFactStatus;
+  sensitive: boolean;
+  source: {
+    type: 'interview_answer' | 'file' | 'website' | 'manual_text' | 'manual_qa' | 'instagram' | 'business_profile' | 'conversation';
+    /** Interview question id, or knowledge source id. */
+    id: Id | null;
+    url?: string | null;
+  };
+}
+
+export interface InterviewAnswerResult {
+  question: InterviewQuestion;
+  /** Follow-up and conflict questions this answer created; asked next. */
+  followUps: InterviewQuestion[];
+  /** Draft facts extracted from the answer. */
+  facts: InterviewFact[];
+  source: KnowledgeSource | null;
+}
+
+export interface InterviewSummary {
+  topics: Array<{ topic: InterviewTopic; approvedCount: number; draftCount: number; facts: InterviewFact[] }>;
+  /** Topics with no approved or draft facts. */
+  missingTopics: InterviewTopic[];
+  pendingQuestions: Partial<Record<InterviewQuestionKind, number>>;
+}
+
+/** GET …/knowledge-interview */
+export interface KnowledgeInterviewState {
+  session: InterviewSession | null;
+  summary: InterviewSummary;
+}
+
+/** GET …/knowledge-interview/sessions/{id}/next */
+export interface InterviewNextResponse {
+  question: InterviewQuestion | null;
+  session: InterviewSession;
+}
+
+/** POST …/company-knowledge/facts/approve-many */
+export interface ApproveFactsRequest { factIds: Id[] }
+export interface ApproveFactsResult {
+  approved: Id[];
+  skipped: Array<{ factId: Id; reason: 'sensitive' | 'not_found' | 'not_proposed' }>;
 }
 
 // ------------------------------------------------------------------ leads
@@ -1006,24 +1520,29 @@ export interface Lead {
   provider: ChannelProvider;
   connectionId: Id;
   status: LeadStatus;
-  /** NEW. */
-  stage: ConsoleLeadStage;
+  /** NEW. Not built: the stage mapping (open question Q4) is not approved. */
+  stage?: ConsoleLeadStage;
   priority: Priority;
   nextAction: string | null;
   score: number;
   scoreExplanations: unknown[];
-  fields: Record<string, string | number | boolean | null>;
+  /** Absent on leads the agent extracted nothing for; never assume `{}`. */
+  fields?: Record<string, string | number | boolean | null>;
   assignedManagerId: Id | null;
   qualifiedAt: IsoDateTime | null;
   convertedAt: IsoDateTime | null;
   lostAt: IsoDateTime | null;
-  /** NEW. */
+  /** LIVE. Set when a person chose the stage; the agent never changes a stage a person set. */
+  statusSetByUserId: Id | null;
+  /** LIVE. */
+  statusSetAt: IsoDateTime | null;
+  /** LIVE. Entered by a member with PATCH; null until then. The agent never fills it. */
   value: Money | null;
-  /** NEW. */
+  /** LIVE. Entered by a member; null until then. */
   interest: string | null;
-  /** NEW. */
+  /** LIVE. Entered by a member; null until then. */
   city: string | null;
-  /** NEW (list rows). */
+  /** LIVE on list rows (`GET /leads`, every sort). Not on the lead inside `LeadDetail` (use `LeadDetail.customer`). */
   customer?: { displayName: string | null; username: string | null };
   revision: number;
   createdAt: IsoDateTime;
@@ -1050,6 +1569,27 @@ export interface LeadListQuery {
   direction?: 'asc' | 'desc';
   cursor?: string;
   limit?: number;
+}
+
+/**
+ * LIVE. `GET /leads/export.csv` (owners and admins, `sales_operator.analytics.export`): the `GET /leads` filters
+ * without sort, cursor or limit. UTF-8 with a byte-order mark, newest first, at most 50 000 rows. Columns: id,
+ * createdAt, updatedAt, status, customerName, customerHandle, provider, score, priority, valueAmount,
+ * valueCurrency, interest, city, assigneeEmail, nextAction, conversationId.
+ */
+export type LeadExportQuery = Pick<LeadListQuery, 'status' | 'provider' | 'managerId' | 'intent' | 'customerId' | 'needsAttention' | 'hasFollowUp' | 'from' | 'to'>;
+
+/**
+ * LIVE. `GET /analytics`: a named `period` (default `today`) in `timezone` (IANA, default `UTC`), or an exact
+ * `from` and `to` together.
+ */
+export interface SalesAnalyticsQuery {
+  period?: OverviewPeriodKey;
+  timezone?: string;
+  from?: IsoDateTime;
+  to?: IsoDateTime;
+  provider?: ChannelProvider;
+  connectionId?: Id;
 }
 
 export interface LeadListResponse {
@@ -1085,13 +1625,13 @@ export interface LeadUpdateRequest {
   priority?: Priority;
   nextAction?: string | null;
   fields?: Record<string, string | number | boolean | null>;
-  /** NEW. */
+  /** LIVE. null clears it. `currency` is an ISO 4217 code in capitals. */
   value?: Money | null;
-  /** NEW. */
+  /** LIVE. 1–240 characters, or null to clear. */
   interest?: string | null;
-  /** NEW. */
+  /** LIVE. 1–120 characters, or null to clear. */
   city?: string | null;
-  /** NEW. */
+  /** LIVE. */
   expectedRevision?: number;
 }
 
@@ -1210,7 +1750,14 @@ export interface InvitationAcceptResponse {
   member: WorkspaceMember;
 }
 
-// ------------------------------------------------------------------ realtime (SSE)
+// ------------------------------------------------------------------ realtime (Socket.IO /realtime)
+//
+// Live updates use the existing Socket.IO connection at the API origin, path `/realtime`, auth { token }.
+//   emit workspace:subscribe   WorkspaceSubscribeRequest  -> ack WorkspaceSubscribeAck
+//   emit workspace:unsubscribe { workspaceId }            -> ack { ok: true }
+//   on   workspace:event       WorkspaceEvent
+//   on   workspace:control     WorkspaceControl
+// Events carry ids and state only (never message text or customer details): refetch over REST.
 
 export type RealtimeEventType =
   | 'conversation.created'
@@ -1218,136 +1765,126 @@ export type RealtimeEventType =
   | 'message.created'
   | 'message.updated'
   | 'draft.created'
+  /** No longer emitted (Stage 1): watch `attention` on conversation events. Kept so old handlers type-check. */
   | 'handoff.requested'
   | 'channel.updated'
-  | 'lead.updated'
-  | 'activity.created'
-  // control events (no SSE `id:` line; never move the cursor)
-  | 'ready'
-  | 'reset'
-  | 'reauth'
-  | 'forbidden'
-  | 'overflow';
+  | 'lead.updated';
+
+export interface WorkspaceSubscribeRequest {
+  workspaceId: Id;
+  /** The highest `seq` processed (from events or the last `ready`/`reset`). Omit on first subscribe after loading lists. */
+  cursor?: number;
+}
+
+export type WorkspaceSubscribeAck =
+  | { ok: true; workspaceId: Id; seq: number; outcome: 'ready' | 'reset' }
+  | { ok: false; error: { code: 'AUTH_REQUIRED' | 'INVALID_REQUEST' | 'FORBIDDEN' | 'TOO_MANY_SUBSCRIPTIONS' | 'SUBSCRIBE_FAILED' } };
 
 /**
- * Opaque SSE cursor (event `id`, `Last-Event-ID`, `?cursor=`). The server currently uses a per-workspace
- * monotonic `seq`, but clients must treat it as an opaque string: never parse, compare or increment it.
+ * ready: replay is complete (or there was no cursor); events follow live.
+ * reset: the cursor is ahead, older than the 7-day retention, or more than 500 events behind: refetch lists.
+ * reauth: the session ended (checked every 5 minutes); the socket is then disconnected. Refresh the token and reconnect.
+ * forbidden: the user is no longer a member; the subscription ended. Leave the workspace.
  */
-export type RealtimeCursor = string;
+export type WorkspaceControl =
+  | { type: 'ready' | 'reset'; workspaceId: Id; seq: number }
+  | { type: 'reauth' | 'forbidden'; workspaceId: Id };
 
 interface RealtimeEventBase<TType extends RealtimeEventType, TData> {
-  /** Opaque cursor; send back as Last-Event-ID or ?cursor=. */
-  id: RealtimeCursor;
+  /** Stable event id: de-duplicate by it. */
+  id: Id;
+  /** Per-workspace, increasing. Events reach a subscriber in seq order; gaps are normal (events for others). */
+  seq: number;
   type: TType;
   workspaceId: Id;
   at: IsoDateTime;
-  /** Ids and changed fields only; refetch details. */
   data: TData;
 }
 
-export type ConversationCreatedEvent = RealtimeEventBase<'conversation.created', {
-  conversationId: Id;
-  connectionId: Id;
-  provider: ChannelProvider;
-  state: ConsoleConversationState;
-}>;
-
-export type ConversationUpdatedEvent = RealtimeEventBase<'conversation.updated', {
+interface ConversationEventData {
   conversationId: Id;
   revision: number;
-  changed: string[];
-  state?: ConsoleConversationState;
-  assignedManagerId?: Id | null;
-}>;
+  status: ConversationStatus;
+  state: ConsoleConversationState;
+  waitingSince: IsoDateTime | null;
+  manualTakeoverActive: boolean;
+  assignedManagerId: Id | null;
+  provider: ChannelProvider;
+  connectionId: Id;
+  lastMessageAt: IsoDateTime | null;
+  unreadCount: number;
+  /** Stage 1. The latest flag without the question text; null if there never was one. */
+  attention: { open: boolean; reason: AttentionReason; priority: AttentionPriority; createdAt: IsoDateTime; resolvedAt: IsoDateTime | null; resolvedBy: Attention['resolvedBy'] } | null;
+  detectedIntent?: string | null;
+  detectedLanguage?: CustomerLanguage;
+}
 
-export type MessageCreatedEvent = RealtimeEventBase<'message.created', {
+export type ConversationCreatedEvent = RealtimeEventBase<'conversation.created', ConversationEventData>;
+
+/** Either a state change (everyone with conversation access) or the caller's own read position (only their sockets). */
+export type ConversationUpdatedEvent =
+  | RealtimeEventBase<'conversation.updated', ConversationEventData>
+  | RealtimeEventBase<'conversation.updated', { conversationId: Id; readUpTo: { messageId: Id | null; at: IsoDateTime }; unreadForCaller: number }>;
+
+interface MessageEventData {
   conversationId: Id;
   messageId: Id;
-  direction: MessageDirection;
+  direction: MessageDirection | null;
   actor: MessageActor;
   kind: MessageKind;
-}>;
+  deliveryStatus: DeliveryStatus;
+  suggestionStatus: SuggestionStatus | null;
+  safeErrorCode: string | null;
+  providerOccurredAt: IsoDateTime | null;
+  sentAt: IsoDateTime | null;
+  hasAttachments: boolean;
+  authorUserId: Id | null;
+}
 
-export type MessageUpdatedEvent = RealtimeEventBase<'message.updated', {
-  conversationId: Id;
-  messageId: Id;
-  changed: string[];
-  deliveryStatus?: DeliveryStatus;
-  safeErrorCode?: string | null;
-}>;
+export type MessageCreatedEvent = RealtimeEventBase<'message.created', MessageEventData>;
+/** Delivery result (sent, failed, restricted, re-queued) or a draft approved/rejected (suggestionStatus). */
+export type MessageUpdatedEvent = RealtimeEventBase<'message.updated', MessageEventData>;
 
 export type DraftCreatedEvent = RealtimeEventBase<'draft.created', {
   conversationId: Id;
-  suggestionId: Id;
+  draftId: Id;
+  respondingToMessageId: Id | null;
 }>;
 
+/** @deprecated Not emitted since Stage 1. */
 export type HandoffRequestedEvent = RealtimeEventBase<'handoff.requested', {
   conversationId: Id;
   handoffId: Id;
-  reasonCode: EscalationReasonCode;
-  source: EscalationSource;
+  reasonCode: 'customer_requested_human' | 'complaint_detected' | 'knowledge_missing';
+  source: 'agent';
+  waitingSince: IsoDateTime | null;
+  holdingMessageQueued: boolean;
 }>;
 
 export type ChannelUpdatedEvent = RealtimeEventBase<'channel.updated', {
   connectionId: Id;
   provider: ChannelProvider;
   status: ChannelConnectionStatus;
-  changed: string[];
+  revision: number | null;
+  safeErrorCode: string | null;
+  automatedRepliesEnabled: boolean | null;
+  inboundIngestionEnabled: boolean | null;
 }>;
 
 export type LeadUpdatedEvent = RealtimeEventBase<'lead.updated', {
   leadId: Id;
   conversationId: Id | null;
+  created: boolean;
   revision: number;
-  changed: string[];
-  stage?: ConsoleLeadStage;
+  status: LeadStatus;
+  score: number;
+  priority: Priority | null;
+  assignedManagerId: Id | null;
+  actorType: 'agent' | 'user';
 }>;
 
-export type ActivityCreatedEvent = RealtimeEventBase<'activity.created', {
-  activityId: Id;
-  actorType: ActorType;
-  action: string;
-}>;
-
-/**
- * Sent just before the server closes the stream at access-token expiry (or session revocation).
- * Wire frame has no `id:` line (does not move the cursor); data is `{ reason }`. The client refreshes
- * the token and reconnects with the last received event id as Last-Event-ID.
- */
-export interface ReauthEvent {
-  type: 'reauth';
-  data: { reason: 'access_token_expired' | 'session_revoked' };
-}
-
-/** Control event: replay finished (or no cursor given); the stream is live. `seq` is an opaque cursor. */
-export interface ReadyEvent {
-  type: 'ready';
-  data: { seq: RealtimeCursor };
-}
-
-/**
- * Control event: the resume cursor cannot be honoured. Clear cached state and refetch lists via REST;
- * the stream continues from the current position. Not an HTTP error.
- */
-export interface ResetEvent {
-  type: 'reset';
-  data: { reason: 'EVENT_CURSOR_EXPIRED' | 'EVENT_CURSOR_UNKNOWN' | 'REPLAY_BACKLOG_TOO_LARGE' };
-}
-
-/** Control event, then stream close: membership removed. Stop reconnecting and leave the workspace. */
-export interface ForbiddenEvent {
-  type: 'forbidden';
-  data: { reason: 'membership_removed' | 'workspace_access_revoked' };
-}
-
-/** Control event, then stream close: per-connection send queue exceeded. Refetch lists and reconnect. */
-export interface OverflowEvent {
-  type: 'overflow';
-  data: { reason: 'send_queue_overflow' };
-}
-
-/** Discriminated by `type`. */
-export type RealtimeEvent =
+/** Discriminated by `type`. Who receives what: conversation/message/draft/handoff need sales_operator.conversation.read, lead needs sales_operator.lead.read, channel needs workspace.read (viewers get channel events only). */
+export type WorkspaceEvent =
   | ConversationCreatedEvent
   | ConversationUpdatedEvent
   | MessageCreatedEvent
@@ -1355,23 +1892,10 @@ export type RealtimeEvent =
   | DraftCreatedEvent
   | HandoffRequestedEvent
   | ChannelUpdatedEvent
-  | LeadUpdatedEvent
-  | ActivityCreatedEvent
-  | ReadyEvent
-  | ResetEvent
-  | ReauthEvent
-  | ForbiddenEvent
-  | OverflowEvent;
+  | LeadUpdatedEvent;
 
-/** Lookup helper: `RealtimeEventOf<'lead.updated'>`. */
-export type RealtimeEventOf<T extends RealtimeEventType> = Extract<RealtimeEvent, { type: T }>;
-
-export interface RealtimeStreamQuery {
-  /** Opaque; same as Last-Event-ID. Replay retention is 7 days (older → in-stream `reset` with reason EVENT_CURSOR_EXPIRED). */
-  cursor?: RealtimeCursor;
-  /** Comma-separated on the wire. */
-  types?: RealtimeEventType[];
-}
+/** Lookup helper: `WorkspaceEventOf<'lead.updated'>`. */
+export type WorkspaceEventOf<T extends RealtimeEventType> = Extract<WorkspaceEvent, { type: T }>;
 
 // ------------------------------------------------------------------ account
 

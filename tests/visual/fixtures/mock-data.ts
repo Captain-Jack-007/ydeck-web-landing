@@ -291,14 +291,14 @@ export const sample = {
    * draft Q4 mapping puts under them.
    */
   leadRows: [
-    { conv: "dk", status: "qualified",   score: 78, manager: null },
-    { conv: "tm", status: "negotiation", score: 92, manager: "m2" },
-    { conv: "rn", status: "qualified",   score: 55, manager: null },
-    { conv: "sa", status: "converted",   score: 70, manager: "m3" },
-    { conv: "ml", status: "new",         score: 30, manager: null },
-    { conv: "jb", status: "engaged",     score: 50, manager: null },
-    { conv: "k1", status: "qualified",   score: 70, manager: null },
-    { conv: "k2", status: "lost",        score: 25, manager: "m3" },
+    { conv: "dk", name: "Dilnoza K.", status: "qualified",   score: 78, manager: null, interest: "Oslo sofa, grey",        city: "Samarkand", value: 8_400_000 },
+    { conv: "tm", name: "Timur M.",   status: "negotiation", score: 92, manager: "m2", interest: "Bergen dining set ×6",   city: "Tashkent",  value: 52_800_000 },
+    { conv: "rn", name: "Rustam N.",  status: "qualified",   score: 55, manager: null, interest: "Nordic bed 160, walnut", city: "Tashkent",  value: 6_100_000 },
+    { conv: "sa", name: "Sevara A.",  status: "converted",   score: 70, manager: "m3", interest: "Order #4471 (existing)", city: "Bukhara",   value: 11_250_000 },
+    { conv: "ml", name: "Malika L.",  status: "new",         score: 30, manager: null, interest: "Showroom visit",         city: "Namangan",  value: 0 },
+    { conv: "jb", name: "Jasur B.",   status: "engaged",     score: 50, manager: null, interest: "Office chairs ×12",      city: "Tashkent",  value: 14_400_000 },
+    { conv: "k1", name: "Kamola S.",  status: "qualified",   score: 70, manager: null, interest: "Kids bunk bed",          city: "Tashkent",  value: 4_900_000 },
+    { conv: "k2", name: "Otabek Y.",  status: "lost",        score: 25, manager: "m3", interest: "Corner sofa, beige",     city: "Andijan",   value: 0 },
   ].map((row, index) => ({
     id: `lead_${index + 1}`,
     conversationId: row.conv,
@@ -320,6 +320,10 @@ export const sample = {
     revision: 1,
     createdAt: at(-3 * DAY),
     updatedAt: at(-60 * 60 * 1000),
+    customer: { displayName: row.name, username: null },
+    interest: row.interest,
+    city: row.city,
+    value: row.value ? { amount: row.value, currency: "UZS" } : null,
   })),
 
   /** GET .../sales-operator/overview, in the server's documented shape. */

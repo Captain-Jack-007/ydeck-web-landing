@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
 import { YDeckApiError } from "@/src/api/client";
-import * as conversationsApi from "@/src/api/sales-operator/conversations";
 import * as leadsApi from "@/src/api/sales-operator/leads";
 import type { SalesLead } from "@/src/api/sales-operator/leads";
 import { useAuth } from "@/src/providers/auth-provider";
@@ -14,18 +13,17 @@ import { initials } from "@/src/lib/initials";
 /**
  * Leads, ported from V.leads() in docs/redesign/ydeck-console.html.
  *
- * Four of the mock's seven columns are not in the API today, and are omitted
- * rather than invented:
- *   - Interest and City: a list row has neither. Detail carries the customer's
- *     interests, but filling a column would mean one request per row.
- *   - Value: no field exists, and the update route has none either.
- *   - Customer: not on a list row. It is joined from the conversations list in
- *     one extra request, which is why it survives here.
+ * All seven of the mock's columns are present: the server added `customer`,
+ * `value`, `interest` and `city` to a list row on request, which also removed
+ * the extra conversations fetch this page used to make just to resolve names.
+ *
+ * Value, interest and city are entered by a person — the agent never fills
+ * them — so they read "—" on a fresh workspace by design.
  *
  * The stage chips show the server's own eleven statuses rather than the
- * console's five stages: that grouping is Q4 in the server's
- * open-questions.md and is still unapproved, so rolling statuses up now would
- * bake in a mapping nobody has signed off.
+ * console's five: that grouping is Q4 in the server's open-questions.md and is
+ * still unapproved, so rolling statuses up now would bake in a mapping nobody
+ * has signed off.
  */
 
 const CONFLICT = "Someone else just changed this lead. Reload to see the latest.";
@@ -37,7 +35,6 @@ export function LeadsView() {
   const workspaceId = workspace?.id ?? null;
 
   const [leads, setLeads] = useState<SalesLead[]>([]);
-  const [names, setNames] = useState<Map<string, string>>(new Map());
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [stage, setStage] = useState<string>("All");
   const [notice, setNotice] = useState<string | null>(null);
@@ -48,18 +45,8 @@ export function LeadsView() {
 
   const load = useCallback(async () => {
     if (!workspaceId) return;
-    const [list, conversations] = await Promise.all([
-      leadsApi.listLeads(workspaceId, { limit: 50 }),
-      // One request to put a name against each lead; a list row has no customer.
-      conversationsApi.listConversations(workspaceId, { limit: 50 }).catch(() => null),
-    ]);
+    const list = await leadsApi.listLeads(workspaceId, { limit: 50 });
     setLeads(list.leads);
-    setNames(new Map(
-      (conversations?.conversations ?? []).map((c) => [
-        c.id,
-        c.customer.displayName || c.customer.username || "Customer",
-      ]),
-    ));
     setStatus("ready");
   }, [workspaceId]);
 
@@ -121,6 +108,19 @@ export function LeadsView() {
           <h2>Leads</h2>
           <p>Customers Sales Agent identified, with stage, fit and owner.</p>
         </div>
+        {/* Members and viewers get a 403 from the export route, so they are not
+            shown a button that would only refuse them. */}
+        {canManage && workspaceId ? (
+          <div className="end">
+            <a
+              className="btn"
+              href={leadsApi.leadsExportUrl(workspaceId, stage === "All" ? {} : { status: stage })}
+              download
+            >
+              Export CSV
+            </a>
+          </div>
+        ) : null}
       </div>
 
       {notice ? (
@@ -149,11 +149,14 @@ export function LeadsView() {
         <div className="tbl-wrap">
           <table>
             <thead>
-              <tr><th>Customer</th><th>Stage</th><th>Fit</th><th>Owner</th></tr>
+              <tr>
+                <th>Customer</th><th>Interest</th><th>City</th>
+                <th>Stage</th><th>Fit</th><th>Owner</th><th className="num">Value</th>
+              </tr>
             </thead>
             <tbody>
               {rows.map((lead) => {
-                const name = names.get(lead.conversationId) ?? "Customer";
+                const name = lead.customer?.displayName || lead.customer?.username || "Customer";
                 const dots = leadsApi.fitDots(lead.score);
                 return (
                   <tr key={lead.id}>
@@ -163,6 +166,8 @@ export function LeadsView() {
                         {name}
                       </div>
                     </td>
+                    <td className="muted">{lead.interest ?? "—"}</td>
+                    <td className="muted">{lead.city ?? "—"}</td>
                     <td>
                       {canManage && editing === lead.id ? (
                         <select
@@ -214,11 +219,12 @@ export function LeadsView() {
                           ? "You"
                           : "A teammate"}
                     </td>
+                    <td className="num tnum">{leadsApi.formatLeadValue(lead.value)}</td>
                   </tr>
                 );
               })}
               {rows.length === 0 ? (
-                <tr><td colSpan={4} className="empty">No leads in this stage.</td></tr>
+                <tr><td colSpan={7} className="empty">No leads in this stage.</td></tr>
               ) : null}
             </tbody>
           </table>

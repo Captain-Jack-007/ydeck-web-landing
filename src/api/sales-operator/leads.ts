@@ -3,15 +3,16 @@ import { apiRequest } from "@/src/api/client";
 /**
  * Sales Operator leads.
  *
- * Verified against the running server, not only against
- * docs/server-contract/frontend-types.ts — which overstates what a list row
- * carries. The real row has no `customer`, `value`, `interest`, `city` or
- * `stage`: those are all marked NEW in the types file and belong to the
- * server's Phase 4. It does carry `statusSetByUserId` / `statusSetAt`, which
- * the types file omits (they arrived in Phase 1).
+ * Verified against the running server. A row now carries `customer`, `value`,
+ * `interest` and `city` — the server built them on request, so the extra
+ * conversations fetch the console used to make for names is gone.
  *
- * `fields` is absent on most rows rather than an empty object, so it is
- * optional here.
+ * `value`, `interest` and `city` are null until a person enters them: the agent
+ * never fills them, so those columns are empty on a fresh workspace by design,
+ * not by failure.
+ *
+ * `stage` and the `stage` filter are still not built — they wait on the Q4
+ * mapping — so the console shows the server's own statuses.
  */
 
 /** The eleven statuses the server actually stores. */
@@ -47,6 +48,12 @@ export type SalesLead = {
   updatedAt: string;
   /** Present only when the agent collected qualification answers. */
   fields?: Record<string, string | number | boolean | null>;
+  /** On every row, for every sort. */
+  customer: { displayName: string | null; username: string | null } | null;
+  /** Entered by a person; the agent never sets these. */
+  value: { amount: number; currency: string } | null;
+  interest: string | null;
+  city: string | null;
 };
 
 export type LeadListQuery = {
@@ -107,6 +114,10 @@ export function updateLead(
     assignedManagerId?: string | null;
     priority?: string;
     nextAction?: string | null;
+    /** ISO 4217 in capitals. Send null to clear. */
+    value?: { amount: number; currency: string } | null;
+    interest?: string | null;
+    city?: string | null;
     expectedRevision: number;
   },
 ) {
@@ -116,7 +127,25 @@ export function updateLead(
   });
 }
 
+/**
+ * The CSV export URL. Owners and admins only — members and viewers get 403, so
+ * the control is hidden for them rather than shown and refused.
+ *
+ * Returned as a URL rather than fetched: the browser downloads it directly, so
+ * the byte-order mark the server writes survives and Excel opens Cyrillic
+ * correctly.
+ */
+export function leadsExportUrl(workspaceId: string, query: Omit<LeadListQuery, "cursor" | "limit"> = {}) {
+  return `${basePath(workspaceId)}/export.csv${queryString(query)}`;
+}
+
 /* --- Presentation ----------------------------------------------------------- */
+
+/** Money as the console shows it: "52 800 000 UZS", or a dash when unset. */
+export function formatLeadValue(value: { amount: number; currency: string } | null): string {
+  if (!value || !Number.isFinite(value.amount)) return "—";
+  return `${value.amount.toLocaleString("en-US").replaceAll(",", " ")} ${value.currency}`;
+}
 
 /**
  * A readable label for a status.
