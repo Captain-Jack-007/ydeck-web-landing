@@ -50,8 +50,13 @@ const BROKEN = [
   "Something went wrong",
   "could not load",
   "couldn't load",
-  "Unavailable",
-  "unavailable",
+  // Not a bare "unavailable": "Location unavailable" is legitimate copy for a
+  // session with no location, and matching it reported two healthy pages as
+  // broken for a day.
+  "summary unavailable",
+  "data is unavailable",
+  "Workspace unavailable",
+  "sessions unavailable",
   "Workspace context unavailable",
   "Application error",
 ];
