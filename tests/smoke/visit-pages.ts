@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { chromium, type Page } from "playwright";
 
-const APP = process.env.YDECK_APP_URL ?? "http://localhost:3005";
+const APP = process.env.YDECK_APP_URL ?? "http://localhost:3007";
 const API = process.env.YDECK_API_URL ?? "http://localhost:2026";
 const EMAIL = process.env.SEED_USER_EMAIL ?? "web-team@example.test";
 const PASSWORD = process.env.SEED_USER_PASSWORD ?? "seed-local-9471";
@@ -29,6 +29,7 @@ for (const base of [APP, API]) {
 
 const PAGES: [name: string, route: string][] = [
   ["leads", "/sales-operator/leads"],
+  ["activity", "/activity"],
   ["agent-setup", "/sales-operator/agent"],
   ["home", "/workspace"],
   ["conversations", "/sales-operator/conversations"],

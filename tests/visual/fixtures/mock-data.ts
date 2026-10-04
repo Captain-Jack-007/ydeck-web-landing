@@ -326,6 +326,38 @@ export const sample = {
     value: row.value ? { amount: row.value, currency: "UZS" } : null,
   })),
 
+
+  /**
+   * GET .../sales-operator/activity, in the shape the route returns today.
+   * Mirrors the mock's three days of events; the mock's display strings are
+   * expressed as the action codes and meta the server really emits.
+   */
+  activityEvents: [
+    { t: "14:21", action: "sales_agent.attention_raised",            actor: null, meta: { reasonCode: "discount_above_policy" } },
+    { t: "14:08", action: "sales_agent.attention_raised",            actor: null, meta: { reasonCode: "complaint_repeated" } },
+    { t: "14:03", action: "sales_agent.lead_created",                actor: null, meta: { title: "Dilnoza K. · Oslo sofa, grey" } },
+    { t: "13:52", action: "sales_agent.suggestion_created",          actor: null, meta: { reasonCode: "asked_for_person" } },
+    { t: "09:30", action: "sales_operator.channel.settings_updated", actor: "m2", meta: { provider: "instagram" } },
+    { t: "18:10", action: "sales_operator.configuration.updated",    actor: "m3", meta: { title: "Desktop pairing revoked" }, day: -1 },
+    { t: "11:00", action: "sales_agent.started",                     actor: null, meta: { status: "running" },               day: -1 },
+    { t: "16:45", action: "sales_operator.knowledge.created",        actor: "m3", meta: { title: "Delivery times" },          day: -5 },
+    { t: "10:02", action: "sales_operator.lead.updated",             actor: "m1", meta: { toStatus: "qualified" },            day: -5 },
+  ].map((row, index) => {
+    const day = row.day ?? 0;
+    const [hh, mm] = row.t.split(":").map(Number);
+    const when = new Date(TODAY + day * DAY);
+    when.setUTCHours(hh, mm, 0, 0);
+    return {
+      id: `act_${index + 1}`,
+      action: row.action,
+      targetType: "sales_conversation",
+      targetId: `t_${index + 1}`,
+      actorUserId: row.actor,
+      at: when.toISOString(),
+      meta: row.meta as Record<string, unknown>,
+    };
+  }),
+
   /** GET .../sales-operator/overview, in the server's documented shape. */
   overview: {
     operational: {
@@ -418,6 +450,7 @@ export const fresh = {
 
   conversations: [] as FixtureConversation[],
   leadRows: [] as typeof sample.leadRows,
+  activityEvents: [] as typeof sample.activityEvents,
   leads: {} as Record<string, unknown>,
 
   // No installation yet, which is what the server returns for a fresh workspace.

@@ -76,7 +76,7 @@ export const NAV: NavGroup[] = [
     label: "Workspace",
     items: [
       { href: "/agents", label: "Agents", icon: "i-agent" },
-      { href: "/activity", label: "Activity log", icon: "i-activity", feature: "activity", built: false },
+      { href: "/activity", label: "Activity log", icon: "i-activity", feature: "activity", built: true },
       { href: "/settings/access", label: "Members", icon: "i-members" },
       {
         href: "/settings/billing",
