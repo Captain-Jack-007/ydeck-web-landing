@@ -57,7 +57,14 @@ export type SalesConversation = {
   priority: string;
   assignedManagerId: string | null;
   manualTakeoverActive: boolean;
+  /** One to three sentences the agent wrote after reading the thread. */
   summary: string | null;
+  /**
+   * When the summary was written. The subdocument does not exist until the
+   * agent has read the conversation once, so this is absent rather than null
+   * on a conversation it has never analysed.
+   */
+  analysis?: { at: string | null };
   lastMessageAt: string | null;
   lastCustomerMessageAt: string | null;
   closedAt: string | null;

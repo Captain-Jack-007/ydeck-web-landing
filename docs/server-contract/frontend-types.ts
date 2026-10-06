@@ -616,7 +616,14 @@ export interface Conversation {
   priority: Priority;
   assignedManagerId: Id | null;
   manualTakeoverActive: boolean;
+  /**
+   * LIVE. Written by the agent once the conversation has had no new message for 30 minutes, and again after
+   * newer messages: what the customer wants, where it got to, what is open. Contact details are removed.
+   * null until the first read, or when there is nothing about a purchase.
+   */
   summary: string | null;
+  /** LIVE. `at` = when `summary` and the lead's agent-filled fields were last brought up to date. Absent until the first read. */
+  analysis?: { at: IsoDateTime | null };
   lastMessageAt: IsoDateTime | null;
   lastCustomerMessageAt: IsoDateTime | null;
   lastAgentMessageAt: IsoDateTime | null;
@@ -1523,7 +1530,19 @@ export interface Lead {
   /** NEW. Not built: the stage mapping (open question Q4) is not approved. */
   stage?: ConsoleLeadStage;
   priority: Priority;
+  /**
+   * One line for the salesperson. Written by a person (PATCH), or by the agent while an attention flag is open.
+   * The agent never replaces a person's line, and removes its own when the flag closes.
+   */
   nextAction: string | null;
+  /** LIVE. Set for the agent's lines so the web can localise them; null for a person's line. */
+  nextActionCode: LeadNextActionCode | null;
+  /** LIVE. Who wrote `nextAction`; null when it is empty, or was typed before this field existed. */
+  nextActionSetBy: 'agent' | 'person' | null;
+  /** LIVE. The member, when `nextActionSetBy` is `person`. */
+  nextActionSetByUserId: Id | null;
+  /** LIVE. */
+  nextActionSetAt: IsoDateTime | null;
   score: number;
   scoreExplanations: unknown[];
   /** Absent on leads the agent extracted nothing for; never assume `{}`. */
@@ -1536,29 +1555,58 @@ export interface Lead {
   statusSetByUserId: Id | null;
   /** LIVE. */
   statusSetAt: IsoDateTime | null;
-  /** LIVE. Entered by a member with PATCH; null until then. The agent never fills it. */
+  /**
+   * LIVE. Entered by a member, or read by the agent from an amount and currency the customer stated
+   * (never estimated, never taken from the business's prices). null until then.
+   */
   value: Money | null;
-  /** LIVE. Entered by a member; null until then. */
+  /** LIVE. Entered by a member, or the customer's own words for the product or service they want. */
   interest: string | null;
-  /** LIVE. Entered by a member; null until then. */
+  /** LIVE. Entered by a member, or the city the customer wrote, as they wrote it. */
   city: string | null;
+  /**
+   * LIVE on list rows and PATCH responses. Who wrote each field: null while it is empty (or for a value entered
+   * before 2026-10-06). The agent never replaces a person's value; PATCH with null hands the field back.
+   */
+  valueSetBy?: 'agent' | 'person' | null;
+  /** LIVE. */
+  interestSetBy?: 'agent' | 'person' | null;
+  /** LIVE. */
+  citySetBy?: 'agent' | 'person' | null;
   /** LIVE on list rows (`GET /leads`, every sort). Not on the lead inside `LeadDetail` (use `LeadDetail.customer`). */
   customer?: { displayName: string | null; username: string | null };
+  /** LIVE on list rows. The member in `assignedManagerId`, with a name for the Owner column. */
+  assignee?: UserRef | null;
+  /** LIVE on list rows. The conversation's last message (`Conversation.lastMessageAt`). */
+  lastActivityAt?: IsoDateTime | null;
+  /**
+   * LIVE on list rows. The same as `Conversation.waitingSince`: set only while the conversation waits for a
+   * person (an open attention flag). Null on most leads; use `lastActivityAt` for "untouched since".
+   */
+  waitingSince?: IsoDateTime | null;
   revision: number;
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;
 }
 
+/**
+ * LIVE. The agent's `nextAction` lines (server English in `nextAction`):
+ * customer_asked_for_person → "Customer asked for a person"; customer_complained → "Customer is unhappy: reply
+ * personally"; answer_customer_question → `Answer the customer's question: "<their question, one line>"`.
+ */
+export type LeadNextActionCode = 'customer_asked_for_person' | 'customer_complained' | 'answer_customer_question';
+
 export type LeadSort = 'priority' | 'recent_activity' | 'created_at' | 'stage' | 'follow_up';
 
 export interface LeadListQuery {
-  /** NEW. */
+  /** LIVE. As on `GET /conversations`: the start of a word in the customer's name or username, 2+ characters. */
   q?: string;
   /** NEW. Mutually exclusive with status. */
   stage?: ConsoleLeadStage;
   status?: LeadStatus;
   provider?: ChannelProvider;
-  managerId?: Id;
+  /** LIVE: `me`, `none` (no owner) or a member id. */
+  managerId?: 'me' | 'none' | Id;
   intent?: string;
   customerId?: Id;
   needsAttention?: boolean;
@@ -1577,7 +1625,7 @@ export interface LeadListQuery {
  * createdAt, updatedAt, status, customerName, customerHandle, provider, score, priority, valueAmount,
  * valueCurrency, interest, city, assigneeEmail, nextAction, conversationId.
  */
-export type LeadExportQuery = Pick<LeadListQuery, 'status' | 'provider' | 'managerId' | 'intent' | 'customerId' | 'needsAttention' | 'hasFollowUp' | 'from' | 'to'>;
+export type LeadExportQuery = Pick<LeadListQuery, 'q' | 'status' | 'provider' | 'managerId' | 'intent' | 'customerId' | 'needsAttention' | 'hasFollowUp' | 'from' | 'to'>;
 
 /**
  * LIVE. `GET /analytics`: a named `period` (default `today`) in `timezone` (IANA, default `UTC`), or an exact

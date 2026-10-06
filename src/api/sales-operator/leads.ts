@@ -23,6 +23,18 @@ export const LEAD_STATUSES = [
 
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
+/** Who last set a field: the agent reading the chat, or a person. */
+export type SetBy = "agent" | "person" | null;
+
+/**
+ * The agent's fixed next-action lines. It writes one of these three and nothing
+ * else — no language model is involved — so the console can translate them.
+ */
+export type LeadNextActionCode =
+  | "customer_asked_for_person"
+  | "customer_complained"
+  | "answer_customer_question";
+
 export type SalesLead = {
   id: string;
   conversationId: string;
@@ -50,16 +62,40 @@ export type SalesLead = {
   fields?: Record<string, string | number | boolean | null>;
   /** On every row, for every sort. */
   customer: { displayName: string | null; username: string | null } | null;
-  /** Entered by a person; the agent never sets these. */
+  /** The owner, with a name — no more resolving ids in the client. */
+  assignee: { id: string; displayName: string | null } | null;
+
+  /**
+   * Filled by a person, or by the agent from what the customer literally wrote.
+   * `…SetBy` says which, and that distinction has to reach the screen: the
+   * agent's value is its reading of a chat, not a confirmed fact.
+   */
   value: { amount: number; currency: string } | null;
   interest: string | null;
   city: string | null;
+  valueSetBy: SetBy;
+  interestSetBy: SetBy;
+  citySetBy: SetBy;
+
+  /** One line for the salesperson. */
+  nextActionCode: LeadNextActionCode | null;
+  nextActionSetBy: SetBy;
+  nextActionSetByUserId: string | null;
+  nextActionSetAt: string | null;
+
+  /** The conversation's last message — "untouched since". */
+  lastActivityAt: string | null;
+  /** Set only while the conversation is waiting for a person. */
+  waitingSince: string | null;
 };
 
 export type LeadListQuery = {
+  /** Start of a word in the customer's name or username; two characters or more. */
+  q?: string;
+  /** "me", "none", or a member id. */
+  managerId?: string;
   status?: string;
   provider?: string;
-  managerId?: string;
   customerId?: string;
   needsAttention?: boolean;
   cursor?: string;
@@ -119,6 +155,7 @@ export function updateLead(
     interest?: string | null;
     city?: string | null;
     expectedRevision: number;
+    /** Sending null hands the field back to the agent. */
   },
 ) {
   return apiRequest<SalesLead>(`${basePath(workspaceId)}/${encodeURIComponent(leadId)}`, {
@@ -141,10 +178,31 @@ export function leadsExportUrl(workspaceId: string, query: Omit<LeadListQuery, "
 
 /* --- Presentation ----------------------------------------------------------- */
 
-/** Money as the console shows it: "52 800 000 UZS", or a dash when unset. */
+/**
+ * Money with its own currency code.
+ *
+ * The code is never assumed: most workspaces are UZS, but the field holds any
+ * ISO 4217 value and a hard-coded suffix would mislabel the rest.
+ */
 export function formatLeadValue(value: { amount: number; currency: string } | null): string {
   if (!value || !Number.isFinite(value.amount)) return "—";
   return `${value.amount.toLocaleString("en-US").replaceAll(",", " ")} ${value.currency}`;
+}
+
+/**
+ * The agent's next-action line, translated.
+ *
+ * `answer_customer_question` keeps the server's text: it quotes the customer's
+ * own question, and replacing it would discard the only part that matters.
+ */
+export function nextActionText(lead: Pick<SalesLead, "nextAction" | "nextActionCode" | "nextActionSetBy">): string | null {
+  if (!lead.nextAction) return null;
+  if (lead.nextActionSetBy !== "agent") return lead.nextAction;
+  switch (lead.nextActionCode) {
+    case "customer_asked_for_person": return "Customer asked for a person";
+    case "customer_complained": return "Customer is unhappy — reply personally";
+    default: return lead.nextAction;
+  }
 }
 
 /**

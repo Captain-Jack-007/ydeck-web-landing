@@ -14,6 +14,7 @@ import { useAuth } from "@/src/providers/auth-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 import { initials } from "@/src/lib/initials";
+import { formatDateTime } from "@/src/lib/format";
 
 /**
  * Conversations, ported from V.conversations() in
@@ -219,7 +220,7 @@ export function ConversationsView() {
                       {displayName(item)}
                       {item.needsAttention ? <span className="flag" title="Needs a person" /> : null}
                     </span>
-                    <span className="p">{item.summary ?? item.latestMessage?.text ?? "No messages yet"}</span>
+                    <span className="p">{item.latestMessage?.text ?? "No messages yet"}</span>
                   </span>
                   <span className="t">{relativeTime(item.lastMessageAt)}</span>
                 </button>
@@ -296,6 +297,22 @@ export function ConversationsView() {
               </>
             ) : null}
           </div>
+
+          {/* What the agent understood, before the thread itself. Hidden until
+              it has read the conversation — there is no placeholder, because an
+              empty summary box would imply the agent had nothing to say. */}
+          {conversation?.summary ? (
+            <div className="conv-summary">
+              <div className="conv-summary__head">
+                <Icon name="i-info" size={14} />
+                <b>What this is about</b>
+                {conversation.analysis?.at ? (
+                  <span className="muted">updated {formatDateTime(conversation.analysis.at)}</span>
+                ) : null}
+              </div>
+              <p>{conversation.summary}</p>
+            </div>
+          ) : null}
 
           <div className="msgs" ref={messagesRef} aria-live="polite">
             {(detail?.messages ?? []).map((message) => (

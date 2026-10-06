@@ -428,19 +428,40 @@ async function shootApp(browser: Browser, screen: Screen, state: State, masks: M
 }
 
 async function settle(page: Page) {
-  await page
-    .waitForFunction(
-      () => {
-        const body = document.body.innerText;
-        if (!body.trim()) return false;
-        if (document.querySelector(".ui-skeleton, .account-skeleton-card, .workspace-loading")) return false;
-        return !/\bChecking\b/.test(body);
-      },
-      { timeout: 30_000 },
-    )
-    .catch(() => {});
+  // Wait for the rendered text to stop changing, rather than for particular
+  // words to disappear.
+  //
+  // The previous version waited only until "Checking" was gone and no skeleton
+  // was on screen. Those clear when the channels request lands, but billing,
+  // members and the overview arrive after it — so on a loaded machine the
+  // screenshot was taken mid-load, and Home rendered the setup checklist
+  // instead of the attention list it would settle into a few seconds later.
+  // That is a harness bug that reads exactly like a regression in the page.
+  const deadline = Date.now() + 45_000;
+  let previous = "";
+  let stableFor = 0;
+
+  while (Date.now() < deadline) {
+    const current = await page
+      .evaluate(() => {
+        if (document.querySelector(".ui-skeleton, .account-skeleton-card, .workspace-loading")) return "__loading__";
+        return document.body.innerText;
+      })
+      .catch(() => "__error__");
+
+    if (current !== "__loading__" && current !== "__error__" && current.trim() && current === previous) {
+      stableFor += 1;
+      // Two matching samples in a row: the DOM has stopped moving.
+      if (stableFor >= 2) break;
+    } else {
+      stableFor = 0;
+    }
+    previous = current;
+    await page.waitForTimeout(400);
+  }
+
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(400);
 }
 
 /** Paint a region flat in both images so it cannot contribute to the diff. */

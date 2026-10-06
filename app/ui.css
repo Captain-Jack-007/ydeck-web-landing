@@ -1109,3 +1109,77 @@
   cursor: not-allowed;
   opacity: 0.6;
 }
+
+/* --- Lead provenance and worklist -------------------------------------------
+   A value the agent read out of a conversation must not look like one a
+   colleague checked and entered. The marker is quiet but always present. */
+.console .from-chat {
+  align-items: baseline;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.console .from-chat em {
+  background: var(--yd-info-bg);
+  border-radius: var(--yd-radius-full);
+  color: var(--yd-info);
+  font-family: var(--yd-font-mono);
+  font-size: 10.5px;
+  font-style: normal;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
+/* The next action sits under the customer, where the eye already is. */
+.console .lead-next {
+  align-items: center;
+  color: var(--yd-ink);
+  display: flex;
+  gap: 5px;
+  font-size: var(--yd-text-sm);
+  margin-top: 2px;
+}
+
+/* The agent's line is a suggestion from reading the chat, not an instruction
+   from a colleague, so it reads in the quieter colour. */
+.console .lead-next--agent {
+  color: var(--yd-muted);
+}
+
+.console .lead-waiting {
+  color: var(--yd-warn);
+  display: block;
+  font-size: var(--yd-text-xs);
+  margin-top: 2px;
+}
+
+/* --- Conversation summary ----------------------------------------------------
+   The agent's reading of the thread, above the thread. Styled as a note rather
+   than a message so it is never mistaken for something sent to the customer. */
+.console .conv-summary {
+  background: var(--yd-surface-subtle);
+  border-bottom: 1px solid var(--yd-line);
+  display: grid;
+  gap: 4px;
+  padding: 12px 18px;
+}
+
+.console .conv-summary__head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--yd-text-sm);
+}
+
+.console .conv-summary__head .muted {
+  font-size: var(--yd-text-xs);
+}
+
+.console .conv-summary p {
+  color: var(--yd-ink);
+  font-size: var(--yd-text-sm);
+  margin: 0;
+  max-width: 80ch;
+}

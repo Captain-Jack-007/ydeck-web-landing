@@ -1,5 +1,42 @@
 # Web console API — changelog
 
+## Conversation analysis (local, not deployed)
+
+The agent fills a lead's Interest, City and Value and writes a short conversation summary. Types: `frontend-types.ts` (`Conversation.summary`, `Conversation.analysis`, `Lead.*SetBy`). Tests: `tests/sales-conversation-analysis.test.ts`.
+
+- **When.** The Sales worker reads a conversation once it has had no new message for 30 minutes, and again only after a newer message. Conversations whose last message is more than 30 days old, and spam or blocked ones, are not read. Nothing is sent to the customer and the reply path is unchanged.
+- **Summary.** `conversation.summary`: one to three sentences in the conversation's language, with contact details removed. `conversation.analysis.at` says when it was written. It is on the conversation list and detail, not on lead rows.
+- **Lead fields.** The language model proposes; the server keeps a value only when the customer's own messages contain it:
+  - `interest` and `city` must be the customer's words;
+  - `value` needs the customer's own sentence stating that amount and that currency (so "2 mln" without a currency is not stored, and the business's prices never count);
+  - a summary containing a number that is not in the conversation is dropped.
+- **A person's value wins.** `valueSetBy`, `interestSetBy` and `citySetBy` are `agent`, `person` or null. The agent writes only an empty field or its own earlier value; a value entered before this change counts as a person's. `PATCH` with `null` hands a field back. Finding nothing leaves a field as it is.
+- **Failures** (model unavailable, unreadable answer) change nothing and are retried after 15 minutes, doubling up to 6 hours.
+- **Audit:** `sales_agent.conversation_analyzed`, with codes only.
+
+**Deploy:** build and restart. No migration. `SALES_OPERATOR_CONVERSATION_ANALYSIS_QUIET_MINUTES` (default 30; 0 turns it off). On the first start the worker reads every conversation active in the last 30 days, one at a time: one model call each.
+
+## Leads worklist (local, not deployed)
+
+From the web team's Leads requirement of 6 October 2026. Types: `frontend-types.ts` (`Lead`, `LeadNextActionCode`, `LeadListQuery`). Tests: `tests/web-console-requests.test.ts`.
+
+- **The agent writes `nextAction`.** While a conversation has an open attention flag, its lead gets one fixed line:
+  - `customer_asked_for_person`: "Customer asked for a person";
+  - `customer_complained`: "Customer is unhappy: reply personally";
+  - `answer_customer_question`: `Answer the customer's question: "…"`, with the customer's own question on one line (contact details removed, at most 200 characters).
+
+  No language model writes it. `nextActionCode` carries the code so the web can localise the line. Otherwise the field stays null.
+- **A person's line wins.** `nextActionSetBy` is `agent`, `person` or null, with `nextActionSetByUserId` and `nextActionSetAt`. The agent writes only an empty field or its own earlier line; a line typed before these fields existed counts as a person's. When the flag closes (take-over, resolve, or the agent's later answer) the agent's line is removed. A person who clears the field (`nextAction: null`) hands it back to the agent.
+- **`GET /leads` rows** gain `lastActivityAt`, `waitingSince` and `assignee {id, displayName}`. `waitingSince` means what it means on a conversation: set only while the conversation waits for a person. For "untouched since", use `lastActivityAt`.
+- **Filters** on `GET /leads` and `GET /leads/export.csv`: `q` (the conversation search: start of a name or username word, two or more characters) and `managerId` = `me`, `none` or a member id.
+- **`npm run seed:dev`**: the two seeded leads whose conversation has an open flag carry the agent's line. Reseed to see them.
+
+Not built, as asked: no AI summary of a lead. Still open: the stage mapping (Q4).
+
+Unchanged: `sort=recent_activity` orders by the lead's `updatedAt`, not by `lastActivityAt`.
+
+**Deploy:** build and restart. No migration: the new fields default to null, and existing next actions are treated as a person's.
+
 ## Web console requests (local, not deployed)
 
 From the web team's list of 4 October 2026. Types: `frontend-types.ts`, where fields now say **LIVE** (built) or **NEW** (proposed, not built). Tests: `tests/web-console-requests.test.ts`.

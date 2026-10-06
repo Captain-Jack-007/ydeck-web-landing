@@ -144,7 +144,18 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     // The overview was only refreshed after a mutation, so on a fresh load the
     // waiting count and attention items were never fetched at all.
     if (currentWorkspaceId) void refreshDependents(currentWorkspaceId);
-    return () => activeController.current?.abort();
+
+    // Deliberately no abort in the cleanup. It aborted whatever controller was
+    // current, not the one this run created, so a re-run — and the workspace
+    // provider bumps cacheVersion on every load — cancelled the newest
+    // in-flight request. When the replacement run then returned early, status
+    // was left on "idle" with no request outstanding and nothing to finish it:
+    // channels stayed empty, the agent pill stayed on "Checking", and Home's
+    // subtitle never left "Checking your workspace…".
+    //
+    // Cancelling the previous request is still handled where it belongs, at the
+    // start of refreshChannels, and a stale response is discarded by the
+    // requestVersion guard.
   }, [cacheVersion, clearInstagramAuthorization, currentWorkspaceId, refreshChannels, refreshDependents]);
 
   useEffect(() => {
