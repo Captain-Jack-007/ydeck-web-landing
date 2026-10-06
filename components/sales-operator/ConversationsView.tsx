@@ -13,6 +13,7 @@ import { CONVERSATION_POLL_MS, useConversationUpdates } from "@/src/hooks/useCon
 import { useAuth } from "@/src/providers/auth-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
+import { notFound } from "next/navigation";
 import { initials } from "@/src/lib/initials";
 import { formatDateTime } from "@/src/lib/format";
 
@@ -71,10 +72,11 @@ function bubbleClass(message: SalesMessage) {
 
 export function ConversationsView() {
   const { user } = useAuth();
-  const { workspace } = useWorkspace();
+  const { workspace, status: workspaceStatus, hasPermission } = useWorkspace();
   const { connections, canManage } = useSalesOperatorChannels();
   const workspaceId = workspace?.id ?? null;
   const you = user?.displayName?.trim() || "you";
+
 
   const [filter, setFilter] = useState<Filter>("all");
   const [items, setItems] = useState<ConversationListItem[]>([]);
@@ -121,6 +123,16 @@ export function ConversationsView() {
     loadDetail().catch(() => setDetail(null));
   }, [loadDetail]);
 
+  // Opening a conversation marks it read for this person. Failures are
+  // swallowed: a lingering unread badge is a smaller problem than an error
+  // banner over the thread someone is trying to read.
+  useEffect(() => {
+    if (!workspaceId || !currentId) return;
+    conversationsApi.markConversationRead(workspaceId, currentId)
+      .then(() => loadList())
+      .catch(() => {});
+  }, [currentId, loadList, workspaceId]);
+
   // Polling, not live events: the server has no Sales events yet.
   useConversationUpdates(loadList, { intervalMs: CONVERSATION_POLL_MS.list, enabled: Boolean(workspaceId) });
   useConversationUpdates(loadDetail, { intervalMs: CONVERSATION_POLL_MS.thread, enabled: Boolean(currentId) });
@@ -140,6 +152,12 @@ export function ConversationsView() {
     } catch (error) {
       if (error instanceof YDeckApiError && error.status === 409) {
         setNotice(CONFLICT_MESSAGE);
+        await Promise.all([loadList(), loadDetail()]);
+      } else if (error instanceof YDeckApiError && error.status === 403) {
+        // Someone else holds the conversation, or this person may not reply at
+        // all. Reload so the header shows who has it rather than leaving a
+        // Send button that will keep failing.
+        setNotice("Someone else has taken this conversation over. Take it over to reply.");
         await Promise.all([loadList(), loadDetail()]);
       } else {
         setNotice(error instanceof YDeckApiError ? error.message : "That didn't work. Try again.");
@@ -161,6 +179,34 @@ export function ConversationsView() {
   const heldBySomeoneElse = Boolean(
     conversation?.manualTakeoverActive && conversation.assignedManagerId && conversation.assignedManagerId !== user?.id,
   );
+
+  /**
+   * Meta closes the window to reply 24 hours after the customer's last
+   * message. Saying so before someone types is far better than letting the
+   * send fail: the text is already written by then, and the reason arrives as
+   * a delivery error rather than an explanation.
+   *
+   * Absent replyWindow means unknown, which is not the same as closed — a
+   * Telegram channel has no window at all — so it never blocks sending.
+   */
+  const replyWindow = detail?.replyWindow;
+  const windowClosed = replyWindow ? replyWindow.isOpen === false : false;
+
+  /**
+   * Viewers have no access to conversations.
+   *
+   * Hiding the nav item is not enough — the URL is still typed, pasted and
+   * bookmarked. This sits below every hook on purpose: notFound() throws, and
+   * throwing above a useState would leave the render with fewer hooks than the
+   * one before it.
+   *
+   * Checked only once the workspace has resolved, because permissions are
+   * empty while it loads and 404ing on that would lock everyone out for the
+   * first second.
+   */
+  if (workspaceStatus === "ready" && !hasPermission("sales_operator.conversation.read")) {
+    notFound();
+  }
 
   if (listStatus === "ready" && items.length === 0) {
     const hasChannel = connections.length > 0;
@@ -374,13 +420,27 @@ export function ConversationsView() {
             ) : null}
           </div>
 
+          {windowClosed ? (
+            <p className="reply-window">
+              <Icon name="i-clock" size={14} />
+              The 24-hour window to reply closed{replyWindow?.closesAt ? ` ${formatDateTime(replyWindow.closesAt)}` : ""}.
+              Sales Agent can still answer; your team cannot message until the customer writes again.
+            </p>
+          ) : null}
+
           <div className="composer">
             <input
               className="input"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              placeholder={heldByMe ? `Reply to ${current ? displayName(current) : "the customer"} as ${you}` : "Take over to reply as your team"}
-              disabled={!heldByMe || busy !== null}
+              placeholder={
+                windowClosed
+                  ? "The 24-hour reply window has closed"
+                  : heldByMe
+                    ? `Reply to ${current ? displayName(current) : "the customer"} as ${you}`
+                    : "Take over to reply as your team"
+              }
+              disabled={!heldByMe || windowClosed || busy !== null}
               aria-label="Reply"
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey && draft.trim()) {
@@ -392,7 +452,8 @@ export function ConversationsView() {
             <button
               className="btn primary"
               type="button"
-              disabled={!heldByMe || busy !== null || !draft.trim()}
+              disabled={!heldByMe || windowClosed || busy !== null || !draft.trim()}
+              title={windowClosed ? "Meta closes the reply window 24 hours after the customer's last message." : undefined}
               onClick={() => void sendDraft()}
             >
               Send

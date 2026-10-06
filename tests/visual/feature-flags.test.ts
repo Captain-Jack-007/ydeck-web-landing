@@ -120,6 +120,18 @@ async function navHrefs(browser: Browser): Promise<string[]> {
 
   await page.goto(`${BASE}/workspace`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nav a", { timeout: 30_000 }).catch(() => {});
+
+  // The nav filters on permissions, and those arrive with /workspaces/current —
+  // the same response that names the workspace. Reading the nav before that
+  // lands shows a permission-gated item as absent when it is merely not
+  // resolved yet.
+  await page
+    .waitForFunction(
+      (name) => document.querySelector(".ws b")?.textContent?.trim() === name,
+      state.workspace.name,
+      { timeout: 30_000 },
+    )
+    .catch(() => {});
   const hrefs = await page.$$eval(".nav a", (nodes) => nodes.map((node) => node.getAttribute("href") ?? ""));
   await context.close();
   return hrefs;

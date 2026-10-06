@@ -31,6 +31,14 @@ export type NavItem = {
    * change that adds the route.
    */
   built?: boolean;
+  /**
+   * A workspace permission the viewer must hold.
+   *
+   * Gated on the permission the server itself enforces rather than a role
+   * name: roles can be renamed or re-scoped, but a page the API will refuse
+   * should not appear in the navigation either way.
+   */
+  permission?: string;
   /** Matches child routes too. */
   match?: (pathname: string) => boolean;
 };
@@ -53,6 +61,7 @@ export const NAV: NavGroup[] = [
         icon: "i-chat",
         feature: "conversations",
         built: true,
+        permission: "sales_operator.conversation.read",
         match: (p) => p.startsWith("/sales-operator/conversations"),
       },
       { href: "/sales-operator/leads", label: "Leads", icon: "i-lead", feature: "leads", built: true },
@@ -95,12 +104,18 @@ export const NAV: NavGroup[] = [
  * delivered through context, and a module-level read in client code would see
  * nothing.
  */
-export function visibleNav(features: FeatureFlags = FEATURES_OFF): NavGroup[] {
+export function visibleNav(
+  features: FeatureFlags = FEATURES_OFF,
+  permissions: readonly string[] = [],
+): NavGroup[] {
   return NAV.map((group) => ({
     ...group,
     items: group.items.filter((item) => (
-      // Both must hold: the page has to exist, and its rollout flag has to be on.
-      item.built !== false && (!item.feature || features[item.feature])
+      // All three must hold: the page exists, its rollout flag is on, and the
+      // person holds the permission the API requires for it.
+      item.built !== false
+      && (!item.feature || features[item.feature])
+      && (!item.permission || permissions.includes(item.permission))
     )),
   })).filter((group) => group.items.length > 0);
 }

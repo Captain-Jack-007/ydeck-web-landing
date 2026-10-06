@@ -35,7 +35,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const meRef = useRef<HTMLDivElement>(null);
 
   const { user, signOut } = useAuth();
-  const { workspace, workspaces, selectWorkspace } = useWorkspace();
+  const { workspace, workspaces, selectWorkspace, permissions } = useWorkspace();
   const { summary } = useBilling();
   const { connections, status: channelsStatus, instagramEnabled, overview } = useSalesOperatorChannels();
   const features = useFeatures();
@@ -130,7 +130,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="nav" aria-label="Main">
-          {visibleNav(features).map((group, index) => (
+          {visibleNav(features, permissions).map((group, index) => (
             <div key={group.label ?? `g${index}`} style={{ display: "contents" }}>
               {group.label ? <h6>{group.label}</h6> : null}
               {group.items.map((item) => {

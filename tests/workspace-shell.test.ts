@@ -658,3 +658,40 @@ test("the sidebar never links to a page that does not exist", async () => {
     );
   }
 });
+
+test("viewers cannot reach Conversations, by nav or by URL", async () => {
+  // The brief said viewers have no access. Hiding the nav item alone is not
+  // enough: the URL is typed, pasted and bookmarked.
+  const nav = await readFile(new URL("../components/console/nav.ts", import.meta.url), "utf8");
+  assert.match(nav, /permission: "sales_operator\.conversation\.read"/);
+  assert.match(nav, /!item\.permission \|\| permissions\.includes\(item\.permission\)/);
+
+  const view = await readFile(new URL("../components/sales-operator/ConversationsView.tsx", import.meta.url), "utf8");
+  assert.match(view, /hasPermission\("sales_operator\.conversation\.read"\)/);
+  assert.match(view, /notFound\(\);/);
+
+  // notFound() throws, so it must sit below every hook: throwing above a
+  // useState leaves the render with fewer hooks than the one before it.
+  const lastHook = Math.max(
+    view.lastIndexOf("useState("),
+    view.lastIndexOf("useEffect("),
+    view.lastIndexOf("useCallback("),
+    view.lastIndexOf("useMemo("),
+  );
+  assert.ok(view.indexOf("notFound();") > lastHook, "the permission guard must come after every hook");
+});
+
+test("the reply window is shown before someone types, not after a send fails", async () => {
+  const view = await readFile(new URL("../components/sales-operator/ConversationsView.tsx", import.meta.url), "utf8");
+  assert.match(view, /const windowClosed = replyWindow \? replyWindow\.isOpen === false : false;/);
+  // Absent is unknown, not closed — Telegram has no window at all.
+  assert.doesNotMatch(view, /!replyWindow\?\.isOpen/);
+  assert.match(view, /disabled=\{!heldByMe \|\| windowClosed/);
+});
+
+test("opening a conversation marks it read for this person", async () => {
+  const view = await readFile(new URL("../components/sales-operator/ConversationsView.tsx", import.meta.url), "utf8");
+  assert.match(view, /markConversationRead\(workspaceId, currentId\)/);
+  const api = await readFile(new URL("../src/api/sales-operator/conversations.ts", import.meta.url), "utf8");
+  assert.match(api, /\/read`/);
+});

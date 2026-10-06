@@ -83,6 +83,14 @@ export type ConversationListItem = SalesConversation & {
   needsAttention: boolean;
 };
 
+/** Whether a reply can be delivered right now. */
+export type ReplyWindow = {
+  /** null for Telegram (no window) or when the customer has not written yet. */
+  closesAt: string | null;
+  isOpen: boolean;
+  humanAgentClosesAt: string | null;
+};
+
 export type ConversationDetail = {
   conversation: SalesConversation;
   messages: SalesMessage[];
@@ -97,8 +105,8 @@ export type ConversationDetail = {
     username: string | null;
     status: string;
   } | null;
-  /** Phase 2.1. Absent today. */
   escalation?: { reasonCode: string; reasonText: string; detectedAt: string } | null;
+  replyWindow?: ReplyWindow;
 };
 
 export type SalesLead = {
@@ -209,6 +217,25 @@ export function setConversationState(
   return apiRequest<{ conversation: SalesConversation }>(
     `${basePath(workspaceId)}/conversations/${encodeURIComponent(conversationId)}/${action}`,
     { method: "POST", body: expectedRevision === undefined ? {} : { expectedRevision } },
+  );
+}
+
+/**
+ * Mark a conversation read for the caller.
+ *
+ * Per-user, so it clears this person's unread count and nobody else's. Sent
+ * when a conversation is opened; a failure is not surfaced, because an unread
+ * badge that lingers is a smaller problem than an error over the thread
+ * someone is trying to read.
+ */
+export function markConversationRead(
+  workspaceId: string,
+  conversationId: string,
+  lastReadMessageId?: string,
+) {
+  return apiRequest<{ conversationId: string; unreadForCaller: number }>(
+    `${basePath(workspaceId)}/conversations/${encodeURIComponent(conversationId)}/read`,
+    { method: "POST", body: lastReadMessageId ? { lastReadMessageId } : {} },
   );
 }
 

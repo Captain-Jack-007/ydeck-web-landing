@@ -385,7 +385,12 @@ export const sample = {
     },
   },
 
-  permissions: ["sales_operator.channel.manage", "sales_operator.install", "sales_operator.manage", "workspace.members.read"],
+  permissions: [
+    "sales_operator.channel.manage", "sales_operator.install", "sales_operator.manage",
+    "sales_operator.conversation.read", "sales_operator.conversation.reply", "sales_operator.conversation.assign",
+    "sales_operator.lead.read", "sales_operator.lead.manage",
+    "workspace.members.read",
+  ],
 };
 
 /* --- DATA.new: "Sardorbek's workspace" ------------------------------------- */
@@ -468,7 +473,12 @@ export const fresh = {
   // No installation yet, which is what the server returns for a fresh workspace.
   overview: null,
 
-  permissions: ["sales_operator.channel.manage", "sales_operator.install", "sales_operator.manage", "workspace.members.read"],
+  permissions: [
+    "sales_operator.channel.manage", "sales_operator.install", "sales_operator.manage",
+    "sales_operator.conversation.read", "sales_operator.conversation.reply", "sales_operator.conversation.assign",
+    "sales_operator.lead.read", "sales_operator.lead.manage",
+    "workspace.members.read",
+  ],
 };
 
 export type MockState = typeof sample;
@@ -530,8 +540,14 @@ export function withRole(state: MockState, role: RoleCase): MockState {
   return {
     ...state,
     workspace: { ...state.workspace, role: "member" },
-    // A member keeps workspace.read and loses channel management.
-    permissions: ["workspace.members.read"],
+    // A member keeps conversations and leads and loses channel management. A
+    // true viewer has no conversation.read at all; that case is covered by a
+    // unit test, because a 404 has nothing to compare against the mock.
+    permissions: [
+      "sales_operator.conversation.read", "sales_operator.conversation.reply",
+      "sales_operator.lead.read",
+      "workspace.members.read",
+    ],
   };
 }
 

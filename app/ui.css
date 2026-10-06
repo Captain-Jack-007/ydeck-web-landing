@@ -1183,3 +1183,18 @@
   margin: 0;
   max-width: 80ch;
 }
+
+/* --- Reply window ------------------------------------------------------------
+   Sits directly above the composer: the point is to be read before anyone
+   types, not after a send fails. */
+.console .reply-window {
+  align-items: center;
+  background: var(--yd-warn-bg);
+  border-top: 1px solid var(--yd-line);
+  color: var(--yd-warn);
+  display: flex;
+  font-size: var(--yd-text-sm);
+  gap: 8px;
+  margin: 0;
+  padding: 10px 18px;
+}
