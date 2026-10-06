@@ -437,7 +437,12 @@ async function settle(page: Page) {
   // screenshot was taken mid-load, and Home rendered the setup checklist
   // instead of the attention list it would settle into a few seconds later.
   // That is a harness bug that reads exactly like a regression in the page.
-  const deadline = Date.now() + 45_000;
+  const started = Date.now();
+  const deadline = started + 45_000;
+  // A page that has not started loading is also perfectly stable, so stability
+  // alone is not enough: Conversations screenshots as an empty inbox within a
+  // second or two. Nothing is accepted before this floor.
+  const floor = 8_000;
   let previous = "";
   let stableFor = 0;
 
@@ -445,11 +450,14 @@ async function settle(page: Page) {
     const current = await page
       .evaluate(() => {
         if (document.querySelector(".ui-skeleton, .account-skeleton-card, .workspace-loading")) return "__loading__";
+        // The agent pill reads "Checking" while the channels request is in
+        // flight — a real loading state, not settled content.
+        if (/\bChecking\b/.test(document.body.innerText)) return "__loading__";
         return document.body.innerText;
       })
       .catch(() => "__error__");
 
-    if (current !== "__loading__" && current !== "__error__" && current.trim() && current === previous) {
+    if (Date.now() - started >= floor && current !== "__loading__" && current !== "__error__" && current.trim() && current === previous) {
       stableFor += 1;
       // Two matching samples in a row: the DOM has stopped moving.
       if (stableFor >= 2) break;
