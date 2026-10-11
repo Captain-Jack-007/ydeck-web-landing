@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarClock, CreditCard, Gauge, ShieldCheck } from "lucide-react";
 import { Alert, Button, ConfirmationDialog, EmptyState, Panel, SettingsHeader, SettingsRow, SkeletonBlock, StatusBadge, WorkspaceRequiredState } from "@/components/account/ui";
+import { CreditsPanel } from "@/components/console/CreditsPanel";
 import { BillingTabs } from "@/components/console/SectionTabs";
 import { getHumanErrorMessage } from "@/src/api/client";
 import { formatCurrencyMinor, formatDateTime } from "@/src/lib/format";
@@ -213,6 +214,8 @@ export default function BillingPage() {
           </EmptyState>
         )}
       </Panel>
+
+      <CreditsPanel />
       <ConfirmationDialog
         open={cancelDialogOpen}
         title="Cancel subscription?"

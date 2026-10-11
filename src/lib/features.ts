@@ -1,5 +1,5 @@
 /**
- * One flag per Sales page.
+ * One flag per Sales page, and one for the credits panel on Billing.
  *
  * Three rules, all of which exist because the previous version broke each one:
  *
@@ -21,7 +21,7 @@
  * environment variable in the browser.
  */
 
-export type Feature = "conversations" | "leads" | "agentSetup" | "activity";
+export type Feature = "conversations" | "leads" | "agentSetup" | "activity" | "credits";
 
 export type FeatureFlags = Record<Feature, boolean>;
 
@@ -30,6 +30,7 @@ const ENV_NAME: Record<Feature, string> = {
   leads: "FEATURE_LEADS",
   agentSetup: "FEATURE_AGENT_SETUP",
   activity: "FEATURE_ACTIVITY",
+  credits: "FEATURE_CREDITS",
 };
 
 export const FEATURES_OFF: FeatureFlags = {
@@ -37,6 +38,7 @@ export const FEATURES_OFF: FeatureFlags = {
   leads: false,
   agentSetup: false,
   activity: false,
+  credits: false,
 };
 
 /** Resolve from an environment. Anything that is not exactly "true" is off. */
@@ -59,6 +61,8 @@ export const FEATURE_ROUTES: Record<Feature, string[]> = {
   leads: ["/sales-operator/leads"],
   agentSetup: ["/sales-operator/agent"],
   activity: ["/activity"],
+  // A panel on the Billing page, not a page of its own: nothing to refuse by URL.
+  credits: [],
 };
 
 /** The feature owning a path, or null when the path is not feature-gated. */

@@ -25,7 +25,7 @@ test("flags are never derived from NODE_ENV", () => {
     const flags = resolveFeatures({ NODE_ENV: nodeEnv as string | undefined });
     assert.deepEqual(
       flags,
-      { conversations: false, leads: false, agentSetup: false, activity: false },
+      { conversations: false, leads: false, agentSetup: false, activity: false, credits: false },
       `NODE_ENV=${nodeEnv} must not enable anything`,
     );
   }
