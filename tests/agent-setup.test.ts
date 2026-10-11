@@ -105,7 +105,9 @@ test("every readiness item the server sends has words and somewhere to go", () =
   for (const key of keys) {
     const text = agentSetupApi.readinessItemText({ key, done: false, weight: 10, action: "x" });
     assert.ok(text.title && text.action, `${key} has no title or action`);
-    assert.ok(text.href.startsWith("#") || text.href.startsWith("/"), `${key} has nowhere to go`);
+    // Either a card and a field on this page, or another page. Never a bare hash.
+    if ("href" in text.target) assert.ok(text.target.href.startsWith("/"), `${key} has nowhere to go`);
+    else assert.ok(text.target.section && text.target.field, `${key} names no field`);
   }
   assert.match(
     agentSetupApi.readinessItemText({ key: "tested", done: false, weight: 10, action: "open_test", detail: { sent: 1, needed: 3 } }).text,
@@ -117,6 +119,52 @@ test("every readiness item the server sends has words and somewhere to go", () =
   );
   // A key added on the server later still renders rather than throwing.
   assert.equal(agentSetupApi.readinessItemText({ key: "something_new", done: false, weight: 5, action: "x" }).title, "something new");
+});
+
+test("the checklist and the page use the same name for the holding message", () => {
+  // The item used to read "Set the we'll-get-back-to-you message" and land on
+  // a card called something else, so the person could not tell they had arrived.
+  const text = agentSetupApi.readinessItemText({ key: "holding_message_set", done: false, weight: 10, action: "edit_behaviour" });
+  assert.equal(text.title, "Message while the agent checks");
+  assert.deepEqual(text.target, { section: "holding", field: "holding-text-field" });
+});
+
+test("business basics says what is missing, in the page's own field names", () => {
+  const basics = {
+    companyName: "Seed Shop", replyLanguages: ["uz", "ru"], timezone: null, workingHours: "", businessHours: null,
+  };
+  assert.deepEqual(agentSetupApi.businessBasicsMissing(basics), ["Time zone", "Business hours"]);
+  assert.equal(agentSetupApi.missingFieldsSentence(["Time zone", "Business hours"]), "Time zone and business hours not set.");
+  assert.equal(
+    agentSetupApi.missingFieldsSentence(["Company name", "Time zone", "Business hours"]),
+    "Company name, time zone and business hours not set.",
+  );
+
+  // The server's placeholder name is not a name.
+  assert.deepEqual(
+    agentSetupApi.businessBasicsMissing({ ...basics, companyName: "Company", timezone: "Asia/Tashkent", workingHours: "9-18" }),
+    ["Company name"],
+  );
+  // Either the old free-text line or weekday hours counts as hours, as on the server.
+  assert.deepEqual(agentSetupApi.businessBasicsMissing({ ...basics, timezone: "Asia/Tashkent", workingHours: "Mon-Fri 9-18" }), []);
+  assert.deepEqual(
+    agentSetupApi.businessBasicsMissing({
+      ...basics, timezone: "Asia/Tashkent",
+      businessHours: { ...agentSetupApi.emptyBusinessHours(), mon: [{ from: "09:00", to: "18:00" }] },
+    }),
+    [],
+  );
+  // Every day closed is not hours.
+  assert.deepEqual(
+    agentSetupApi.businessBasicsMissing({ ...basics, timezone: "Asia/Tashkent", businessHours: agentSetupApi.emptyBusinessHours() }),
+    ["Business hours"],
+  );
+
+  const item = { key: "business_basics", done: false, weight: 15, action: "edit_business_profile" };
+  const text = agentSetupApi.readinessItemText(item, { basicsMissing: ["Time zone", "Business hours"] });
+  assert.equal(text.text, "Time zone and business hours not set.");
+  // The action lands on the first missing field, not on the top of the card.
+  assert.deepEqual(text.target, { section: "business", field: "field-timezone" });
 });
 
 /* --- Knowledge ---------------------------------------------------------------- */

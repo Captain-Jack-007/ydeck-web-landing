@@ -14,6 +14,7 @@ import type {
   AgentBehaviour,
   AgentBehaviourPatch,
   AgentReadiness,
+  ReadinessTarget,
   ReplyLanguage,
 } from "@/src/api/sales-operator/agent-setup";
 import * as configApi from "@/src/api/sales-operator/configuration";
@@ -33,9 +34,10 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
  * nothing on this page promises that a person will reply, and the one text
  * that may mention a manager is the answer to a customer who asks for one.
  *
- * "Approved answers" is Company Knowledge: the card lists real knowledge
+ * "What your agent knows" is Company Knowledge: the card lists real knowledge
  * sources and can add, upload, approve and delete them
- * (docs/server-contract/web-knowledge-guide.md).
+ * (docs/server-contract/web-knowledge-guide.md). It keeps that name until the
+ * Phase 2 facts view replaces the list.
  *
  * Two permissions are in play, because the server checks two. Sources are
  * changed with `sales_operator.configuration.manage`; the behaviour settings
@@ -70,6 +72,12 @@ const SOURCE_KIND: Record<string, string> = {
   website: "Website import",
   instagram: "Instagram import",
 };
+
+/** Offered, never saved by itself, while a workspace has no time zone: most are in Uzbekistan. */
+const SUGGESTED_TIME_ZONE = "Asia/Tashkent";
+
+/** How long a field stays marked after a checklist action lands on it. */
+const HIGHLIGHT_MS = 2_000;
 
 /** Every IANA zone the browser knows, or an empty list on one that cannot say. */
 function timeZones(): string[] {
@@ -216,6 +224,53 @@ export function AgentSetupView() {
   };
 
   const behaviourDisabled = !canEditBehaviour || busy !== null || !behaviour;
+
+  const basicsMissing = useMemo(() => (behaviour && config
+    ? agentSetupApi.businessBasicsMissing({
+      companyName: config.businessProfile.companyName,
+      replyLanguages: behaviour.replyLanguages,
+      timezone: behaviour.timezone,
+      workingHours: config.businessProfile.workingHours,
+      businessHours: behaviour.businessHours,
+    })
+    : []), [behaviour, config]);
+
+  // Whether the server holds a saved copy of the message. It counts the item
+  // done once any holding-message setting has been saved, so until then the
+  // text on screen is its built-in wording and is offered as a suggestion.
+  const holdingItem = readiness?.items.find((item) => item.key === "holding_message_set") ?? null;
+
+  /**
+   * Land a checklist action: bring the card's title to the top of the view,
+   * then mark and focus the one field that was meant.
+   *
+   * Scrolled by hand rather than with scrollIntoView, because the result
+   * notice is pinned over the top of the view and would cover the title.
+   */
+  const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const jumpTo = useCallback((target: Extract<ReadinessTarget, { section: string }>) => {
+    const section = document.getElementById(target.section);
+    const view = section?.closest<HTMLElement>(".view");
+    if (!section || !view) return;
+    const field = document.getElementById(target.field) ?? section;
+    const pinned = view.querySelector<HTMLElement>(".setup-notice")?.offsetHeight ?? 0;
+    const top = section.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop - pinned - 12;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    view.scrollTo({ top: Math.max(0, top), behavior: calm ? "auto" : "smooth" });
+
+    document.querySelectorAll(".setup-highlight").forEach((node) => node.classList.remove("setup-highlight"));
+    field.classList.add("setup-highlight");
+    if (highlightTimer.current) clearTimeout(highlightTimer.current);
+    highlightTimer.current = setTimeout(() => field.classList.remove("setup-highlight"), HIGHLIGHT_MS);
+
+    const focusable = field.matches("input, textarea, select, button")
+      ? field
+      : field.querySelector<HTMLElement>("input:not([disabled]):not([type=hidden]):not([hidden]), textarea:not([disabled]), select:not([disabled]), button:not([disabled])");
+    // The scroll above already decided where the view goes.
+    focusable?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => () => { if (highlightTimer.current) clearTimeout(highlightTimer.current); }, []);
   const toggleLanguage = (language: ReplyLanguage, on: boolean) => {
     if (!behaviour) return;
     const next = on
@@ -271,19 +326,19 @@ export function AgentSetupView() {
         </div>
       ) : null}
 
-      <ReadinessCard readiness={readiness} />
+      <ReadinessCard readiness={readiness} basicsMissing={basicsMissing} onJump={jumpTo} />
 
       <div className="grid-main setup-grid">
         <div className="stack">
           <div className="card" id="knowledge">
             <div className="card-h">
-              <h2>Approved answers</h2>
+              <h2>What your agent knows</h2>
               <span className="sub">
                 {status === "ready"
                   ? `${approved.length} in use of ${sources.length}`
                   : status === "error" ? "Unavailable" : "Loading"}
               </span>
-              <div className="end">
+              <div className="end" id="knowledge-actions">
                 <input
                   ref={fileInput}
                   type="file"
@@ -317,16 +372,16 @@ export function AgentSetupView() {
             </div>
 
             {status === "ready" && sources.length === 0 ? (
-              <div className="empty">
+              <div className="empty" id="knowledge-list">
                 <div className="empty-mark"><Icon name="i-chat" /></div>
-                <b>No approved answers yet</b>
+                <b>Your agent knows nothing yet</b>
                 <p>
                   The agent only answers from this list. Start with delivery, prices and opening hours, or upload
                   a price list as a spreadsheet.
                 </p>
               </div>
             ) : (
-              <div className="tbl-wrap">
+              <div className="tbl-wrap" id="knowledge-list">
                 <table>
                   <thead>
                     <tr><th>Topic</th><th>What it is</th><th>Updated</th><th /></tr>
@@ -421,8 +476,8 @@ export function AgentSetupView() {
 
           {behaviour ? (
             <>
-              <div className="card" id="holding">
-                <div className="card-h"><h2>When the agent has no approved answer</h2></div>
+              <div className="card">
+                <div className="card-h"><h2>Before the agent asks you</h2></div>
                 <div className="set-row">
                   <label htmlFor="clarify">
                     Ask one clarifying question first
@@ -457,34 +512,50 @@ export function AgentSetupView() {
                     <span />
                   </span>
                 </div>
-                <div className="set-row">
-                  <label htmlFor="holding-switch">
-                    Let the customer know we&apos;ll get back to them
-                    <small>Sent instead of a reply while the question waits for you. At most once a day per conversation.</small>
-                  </label>
-                  <span className="sw">
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      id="holding-switch"
-                      checked={behaviour.holdingMessage.enabled}
-                      disabled={behaviourDisabled}
-                      onChange={(event) => void saveBehaviour("holding", { holdingMessage: { enabled: event.target.checked } })}
-                    />
-                    <span />
-                  </span>
+              </div>
+
+              {/* The switch and the text it sends are one setting, so they sit
+                  in one card: the switch in the header, the text under it. */}
+              <div className="card" id="holding">
+                <div className="card-h">
+                  <h2>Message while the agent checks</h2>
+                  <div className="end setup-switch">
+                    <label htmlFor="holding-switch">Let the customer know we&apos;ll get back to them</label>
+                    <span className="sw">
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        id="holding-switch"
+                        checked={behaviour.holdingMessage.enabled}
+                        disabled={behaviourDisabled}
+                        onChange={(event) => void saveBehaviour("holding", { holdingMessage: { enabled: event.target.checked } })}
+                      />
+                      <span />
+                    </span>
+                  </div>
                 </div>
                 <div className="card-b form">
+                  <p className="muted setup-lead">
+                    {behaviour.holdingMessage.enabled
+                      ? "On. Sent instead of a reply while a question waits for you, at most once a day per conversation."
+                      : "Off. Nothing is sent while a question waits for you. Switch it on to send the text below, at most once a day per conversation."}
+                  </p>
                   <LocalizedTextEditor
                     id="holding-text"
-                    label="What the customer is told"
+                    label="Message while the agent checks"
                     hint="Says the agent is checking and will answer. It must not say a person will reply."
                     value={behaviour.holdingMessage.texts}
                     automatic={behaviour.holdingMessage.automatic}
                     maxLength={1000}
                     disabled={behaviourDisabled}
                     saving={busy === "holding-text"}
-                    onSave={(texts) => void saveBehaviour("holding-text", { holdingMessage: { texts } })}
+                    suggested={holdingItem ? !holdingItem.done : false}
+                    saved={holdingItem?.done ?? false}
+                    onSave={(texts) => void saveBehaviour(
+                      "holding-text",
+                      { holdingMessage: { texts } },
+                      Object.keys(texts).length === agentSetupApi.LANGUAGES.length ? "Saved in all 4 languages." : "Message saved.",
+                    )}
                   />
                   <LocalizedTextEditor
                     id="person-text"
@@ -501,11 +572,11 @@ export function AgentSetupView() {
               </div>
 
               <div className="card">
-                <div className="card-h"><h2>Flag a conversation for your team when…</h2></div>
+                <div className="card-h"><h2>Bring in your team when…</h2></div>
                 <div className="set-row">
                   <label htmlFor="complaint">
                     A customer complains
-                    <small>The conversation is marked as needing a person straight away</small>
+                    <small>Your team is notified straight away</small>
                   </label>
                   <span className="sw">
                     <input
@@ -631,9 +702,9 @@ export function AgentSetupView() {
 
         <div className="stack">
           <div className="card" id="business">
-            <div className="card-h"><h2>Your business</h2></div>
+            <div className="card-h"><h2>Business basics</h2></div>
             <div className="card-b form">
-              <div className="field">
+              <div className="field" id="field-company">
                 <label htmlFor="company">Company name</label>
                 <input
                   className="input"
@@ -653,7 +724,7 @@ export function AgentSetupView() {
 
               {behaviour ? (
                 <>
-                  <div className="field">
+                  <div className="field" id="field-languages">
                     <span className="lbl">Reply languages</span>
                     <div className="chips setup-chips" role="group" aria-label="Reply languages">
                       {agentSetupApi.REPLY_LANGUAGES.map(({ key, label }) => {
@@ -676,22 +747,26 @@ export function AgentSetupView() {
                     <small>The agent answers in the customer&apos;s language when it is one of these.</small>
                   </div>
 
-                  <div className="field">
-                    <label htmlFor="timezone">Time zone</label>
+                  <div className="field" id="field-timezone">
+                    <label htmlFor="timezone">
+                      Time zone
+                      {behaviour.timezone ? null : <span className="loc-text__state loc-text__state--suggested">Suggested</span>}
+                    </label>
                     {zones.length > 0 ? (
                       <select
                         className="input"
                         id="timezone"
-                        value={behaviour.timezone ?? ""}
+                        // Nothing is stored yet: the picker starts on the
+                        // suggestion, and choosing any zone saves that zone.
+                        value={behaviour.timezone ?? SUGGESTED_TIME_ZONE}
                         disabled={behaviourDisabled}
                         onChange={(event) => {
-                          if (event.target.value) void saveBehaviour("timezone", { timezone: event.target.value });
+                          if (event.target.value) void saveBehaviour("timezone", { timezone: event.target.value }, "Time zone saved.");
                         }}
                       >
-                        {behaviour.timezone ? null : <option value="">Not set</option>}
-                        {behaviour.timezone && !zones.includes(behaviour.timezone)
-                          ? <option value={behaviour.timezone}>{behaviour.timezone}</option>
-                          : null}
+                        {[behaviour.timezone, SUGGESTED_TIME_ZONE]
+                          .filter((zone): zone is string => Boolean(zone) && !zones.includes(zone as string))
+                          .map((zone) => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}
                         {zones.map((zone) => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}
                       </select>
                     ) : (
@@ -699,16 +774,31 @@ export function AgentSetupView() {
                         className="input"
                         id="timezone"
                         key={behaviour.timezone ?? ""}
-                        defaultValue={behaviour.timezone ?? ""}
-                        placeholder="Asia/Tashkent"
+                        defaultValue={behaviour.timezone ?? SUGGESTED_TIME_ZONE}
                         disabled={behaviourDisabled}
                         onBlur={(event) => {
                           const value = event.target.value.trim();
-                          if (value && value !== behaviour.timezone) void saveBehaviour("timezone", { timezone: value });
+                          if (value && value !== behaviour.timezone && value !== SUGGESTED_TIME_ZONE) {
+                            void saveBehaviour("timezone", { timezone: value }, "Time zone saved.");
+                          }
                         }}
                       />
                     )}
-                    <small>Business hours are read in this time zone.</small>
+                    {behaviour.timezone ? (
+                      <small>Business hours are read in this time zone.</small>
+                    ) : (
+                      <div className="loc-text__acts">
+                        <button
+                          className="btn primary sm"
+                          type="button"
+                          disabled={behaviourDisabled}
+                          onClick={() => void saveBehaviour("timezone", { timezone: SUGGESTED_TIME_ZONE }, "Time zone saved.")}
+                        >
+                          Use {SUGGESTED_TIME_ZONE.replaceAll("_", " ")}
+                        </button>
+                        <small>Not set yet. Confirm the suggestion or pick another; business hours are read in this time zone.</small>
+                      </div>
+                    )}
                   </div>
 
                   <BusinessHoursEditor
@@ -728,7 +818,7 @@ export function AgentSetupView() {
             <div className="card" id="voice">
               <div className="card-h"><h2>Voice</h2></div>
               <div className="card-b form">
-                <div className="field">
+                <div className="field" id="field-tone">
                   <span className="lbl">Tone</span>
                   <div className="chips setup-chips" role="group" aria-label="Tone">
                     {agentSetupApi.TONE_PRESETS.map(({ key, label, hint }) => (

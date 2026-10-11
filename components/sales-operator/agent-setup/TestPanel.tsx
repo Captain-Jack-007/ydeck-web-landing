@@ -142,7 +142,7 @@ export function TestPanel({
         ))}
       </div>
 
-      <div className="composer">
+      <div className="composer" id="field-test">
         <input
           className="input"
           value={message}

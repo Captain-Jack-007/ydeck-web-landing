@@ -191,41 +191,136 @@ export function businessHoursIssue(hours: BusinessHours): string | null {
   return null;
 }
 
-/** What each readiness item means to the owner, and where it is fixed. */
-export function readinessItemText(item: AgentReadiness["items"][number]): { title: string; text: string; href: string; action: string } {
+/**
+ * Where a checklist action lands: a card on this page and the one field in it
+ * to highlight and focus, or another page.
+ */
+export type ReadinessTarget =
+  | { section: string; field: string }
+  | { href: string };
+
+export type ReadinessItemText = { title: string; text: string; action: string; target: ReadinessTarget };
+
+/** The names of the business-basics fields, exactly as the page labels them. */
+export type BusinessBasicsField = "Company name" | "Reply languages" | "Time zone" | "Business hours";
+
+const BASICS_FIELD_ID: Record<BusinessBasicsField, string> = {
+  "Company name": "field-company",
+  "Reply languages": "field-languages",
+  "Time zone": "field-timezone",
+  "Business hours": "field-hours",
+};
+
+/** The server's placeholder names: a workspace still called one of these has not named itself. */
+const PLACEHOLDER_COMPANY_NAMES = new Set(["company", "компания", "kompaniya"]);
+
+/**
+ * Which business basics are not filled in, in page order.
+ *
+ * Company name, reply languages and business hours are what the server's
+ * `business_basics` item checks. The time zone is not part of that item, but
+ * hours mean nothing without one, so it is listed with them while it is unset.
+ */
+export function businessBasicsMissing(input: {
+  companyName: string | null | undefined;
+  replyLanguages: readonly string[];
+  timezone: string | null;
+  /** The free-text hours line of the Sales configuration. */
+  workingHours: string | null | undefined;
+  businessHours: BusinessHours | null;
+}): BusinessBasicsField[] {
+  const missing: BusinessBasicsField[] = [];
+  const name = (input.companyName ?? "").trim();
+  if (!name || PLACEHOLDER_COMPANY_NAMES.has(name.toLocaleLowerCase())) missing.push("Company name");
+  if (input.replyLanguages.length === 0) missing.push("Reply languages");
+  if (!input.timezone) missing.push("Time zone");
+  const hasWeekdayHours = Object.values(input.businessHours ?? {}).some((slots) => slots.length > 0);
+  if (!(input.workingHours ?? "").trim() && !hasWeekdayHours) missing.push("Business hours");
+  return missing;
+}
+
+/** "Time zone and business hours not set": the missing fields as one sentence. */
+export function missingFieldsSentence(missing: readonly string[]): string {
+  if (missing.length === 0) return "";
+  const lower = missing.map((name, index) => (index === 0 ? name : name.charAt(0).toLowerCase() + name.slice(1)));
+  const list = lower.length === 1
+    ? lower[0]!
+    : `${lower.slice(0, -1).join(", ")} and ${lower.at(-1)}`;
+  return `${list} not set.`;
+}
+
+/**
+ * What each readiness item means to the owner, and where it is fixed.
+ *
+ * A title here is the name of the card or field the action lands on, word for
+ * word, so the person arrives somewhere that says what they just pressed.
+ */
+export function readinessItemText(
+  item: AgentReadiness["items"][number],
+  context: { basicsMissing?: readonly BusinessBasicsField[] } = {},
+): ReadinessItemText {
   const detail = item.detail ?? {};
   switch (item.key) {
-    case "business_basics":
-      return { title: "Business basics", text: "Company name, reply languages and business hours.", href: "#business", action: "Fill in" };
+    case "business_basics": {
+      const missing = context.basicsMissing ?? [];
+      return {
+        title: "Business basics",
+        text: !item.done && missing.length > 0
+          ? missingFieldsSentence(missing)
+          : "Company name, reply languages and business hours.",
+        action: "Fill in",
+        target: { section: "business", field: BASICS_FIELD_ID[missing[0] ?? "Company name"] },
+      };
+    }
     case "source_processed":
-      return { title: "Teach the agent", text: "Add at least one answer or file the agent can read.", href: "#knowledge", action: "Add" };
+      return {
+        title: "What your agent knows",
+        text: "Add at least one answer or file the agent can read.",
+        action: "Add",
+        target: { section: "knowledge", field: "knowledge-actions" },
+      };
     case "facts_reviewed": {
       const waiting = detail.waiting ?? 0;
       return {
-        title: "Review what it learned",
+        title: "Review what your agent knows",
         text: waiting ? `${waiting} waiting for your review.` : "Nothing left waiting for more than a week.",
-        href: "#knowledge",
         action: "Review",
+        target: { section: "knowledge", field: "knowledge-list" },
       };
     }
     case "tone_set":
-      return { title: "Choose how it sounds", text: "Pick a tone or write your own instructions.", href: "#voice", action: "Choose" };
+      return {
+        title: "Tone",
+        text: "Pick a tone or write your own instructions.",
+        action: "Choose",
+        target: { section: "voice", field: "field-tone" },
+      };
     case "holding_message_set":
-      return { title: "Set the “we’ll get back to you” message", text: "Save the text customers see while the agent checks.", href: "#holding", action: "Set" };
+      return {
+        title: "Message while the agent checks",
+        text: "Save the text customers see while the agent finds the answer.",
+        action: "Set",
+        target: { section: "holding", field: "holding-text-field" },
+      };
     case "tested": {
       const sent = detail.sent ?? 0;
       const needed = detail.needed ?? 0;
       return {
         title: "Try the agent",
         text: needed ? `${Math.min(sent, needed)} of ${needed} test messages sent.` : "Send it a few test messages.",
-        href: "#test",
         action: "Try",
+        target: { section: "test", field: "field-test" },
       };
     }
     case "channel_connected":
-      return { title: "Connect a channel", text: "The agent answers customers on a connected channel.", href: "/sales-operator/channels", action: "Connect" };
+      return {
+        title: "Connect a channel",
+        text: "The agent answers customers on a connected channel.",
+        action: "Connect",
+        target: { href: "/sales-operator/channels" },
+      };
     default:
-      return { title: item.key.replaceAll("_", " "), text: "", href: "#", action: "Open" };
+      return { title: item.key.replaceAll("_", " "), text: "", action: "Open", target: { href: "#" } };
   }
 }
 

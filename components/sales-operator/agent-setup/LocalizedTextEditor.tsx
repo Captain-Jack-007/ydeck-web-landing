@@ -14,6 +14,11 @@ import type { AgentSetupLanguage, LanguageTexts, UzbekScript } from "@/src/api/s
  * Only the languages that changed are sent. That matters for Uzbek: the server
  * keeps the other script in step only while it is still automatic, so sending
  * an untouched script back would mark it as written by the owner and freeze it.
+ *
+ * `suggested` means the server has never had this text saved: what is shown is
+ * its built-in wording. The person may be perfectly happy with it, so "Use this
+ * text" saves all four languages as they stand, in one click. That is the one
+ * time every language is sent, because accepting them all is the point.
  */
 export function LocalizedTextEditor({
   id,
@@ -24,6 +29,8 @@ export function LocalizedTextEditor({
   maxLength,
   disabled,
   saving,
+  suggested = false,
+  saved = false,
   onSave,
 }: {
   id: string;
@@ -34,6 +41,10 @@ export function LocalizedTextEditor({
   maxLength: number;
   disabled: boolean;
   saving: boolean;
+  /** The text is still the built-in wording and has never been saved. */
+  suggested?: boolean;
+  /** The server holds a saved copy of this text. */
+  saved?: boolean;
   onSave: (changed: Partial<LanguageTexts>) => void;
 }) {
   const [language, setLanguage] = useState<AgentSetupLanguage>("en");
@@ -59,8 +70,17 @@ export function LocalizedTextEditor({
     && !changedKeys.includes(language);
 
   return (
-    <div className="field loc-text">
-      <span className="lbl" id={`${id}-label`}>{label}</span>
+    <div className="field loc-text" id={`${id}-field`}>
+      <span className="lbl" id={`${id}-label`}>
+        {label}
+        {changedKeys.length > 0
+          ? null
+          : suggested
+            ? <span className="loc-text__state loc-text__state--suggested">Suggested</span>
+            : saved
+              ? <span className="loc-text__state loc-text__state--saved">Saved · all 4 languages</span>
+              : null}
+      </span>
       {hint ? <small>{hint}</small> : null}
 
       <div className="seg loc-text__langs" role="group" aria-label={`${label}: language`}>
@@ -105,6 +125,18 @@ export function LocalizedTextEditor({
           <button className="btn sm" type="button" disabled={saving} onClick={() => setDraft(value)}>
             Discard changes
           </button>
+        </div>
+      ) : suggested ? (
+        <div className="loc-text__acts">
+          <button
+            className="btn primary sm"
+            type="button"
+            disabled={disabled || saving}
+            onClick={() => onSave(Object.fromEntries(LANGUAGES.map(({ key }) => [key, (value[key] ?? "").trim()])) as LanguageTexts)}
+          >
+            {saving ? "Saving…" : "Use this text"}
+          </button>
+          <small>Saves the suggested text in all four languages. You can still edit any of them.</small>
         </div>
       ) : null}
     </div>

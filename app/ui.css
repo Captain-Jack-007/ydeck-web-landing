@@ -1219,6 +1219,63 @@
   z-index: 5;
 }
 
+/* Where a checklist action landed. Fades by itself; the class is removed
+   after two seconds. An outline plus a soft fill, so it reads on a card, in a
+   table header and around a single input alike. */
+.console .setup-highlight {
+  animation: setup-highlight 2s ease-out;
+  border-radius: var(--yd-radius-md);
+  outline: 2px solid var(--yd-focus);
+  outline-offset: 6px;
+}
+
+@keyframes setup-highlight {
+  0%, 70% { background-color: var(--yd-info-bg); }
+  100% { background-color: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .console .setup-highlight {
+    animation: none;
+    background-color: var(--yd-info-bg);
+  }
+}
+
+/* A switch that lives in a card header, with its label beside it. */
+.console .setup-switch {
+  font-size: var(--yd-text-sm);
+  font-weight: 600;
+}
+
+.console .setup-lead {
+  font-size: var(--yd-text-sm);
+  margin: 0;
+}
+
+.console .loc-text__state {
+  border-radius: var(--yd-radius-full);
+  font-family: var(--yd-font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  margin-left: 8px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.console .loc-text__state--suggested {
+  background: var(--yd-warn-bg);
+  color: var(--yd-warn);
+}
+
+.console .loc-text__state--saved {
+  background: var(--yd-ok-bg);
+  color: var(--yd-ok);
+}
+
+.console .loc-text__acts small {
+  align-self: center;
+}
+
 .console .readiness__meter {
   min-width: 180px;
 }
@@ -1267,13 +1324,13 @@
   display: grid;
 }
 
-/* The day and its action share a line; the time ranges sit under them. The
+/* The day and its switch share a line; the time ranges sit under them. The
    card is a narrow column, and two time inputs do not fit beside a day name. */
 .console .hours__day {
   align-items: center;
   border-bottom: 1px solid var(--yd-line);
   display: grid;
-  gap: 6px 10px;
+  gap: 8px 10px;
   grid-template-columns: minmax(0, 1fr) auto;
   padding: 8px 12px;
 }
@@ -1282,13 +1339,16 @@
   border-bottom: 0;
 }
 
-.console .hours__name {
+.console .field .hours__name {
   font-size: var(--yd-text-sm);
   font-weight: 600;
 }
 
-.console .hours__name .muted {
-  font-weight: 400;
+.console .hours__state {
+  align-items: center;
+  display: flex;
+  font-size: var(--yd-text-sm);
+  gap: 8px;
 }
 
 .console .hours__slots {
@@ -1296,11 +1356,12 @@
   font-size: var(--yd-text-sm);
   gap: 6px;
   grid-column: 1 / -1;
-  grid-row: 2;
 }
 
-.console .hours__slots:empty {
-  display: none;
+.console .hours__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
 }
 
 .console .hours__slot {
