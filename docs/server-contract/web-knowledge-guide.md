@@ -1875,8 +1875,8 @@ Captured errors:
 | Upload | Response |
 |---|---|
 | Empty file | `400 KNOWLEDGE_FILE_INVALID` — "Knowledge files must be between 1 byte and 10 MB." |
-| PNG image | `415 KNOWLEDGE_FILE_UNSUPPORTED` — "Only PDF, DOCX, and UTF-8 TXT knowledge files are supported." |
-| Text file renamed to .pdf | `415 KNOWLEDGE_FILE_UNSUPPORTED` — "Only PDF, DOCX, and UTF-8 TXT knowledge files are supported." |
+| PNG image | `415 KNOWLEDGE_FILE_UNSUPPORTED` — "Only PDF, DOCX, UTF-8 TXT, CSV and XLSX knowledge files are supported." |
+| Text file renamed to .pdf | `415 KNOWLEDGE_FILE_UNSUPPORTED` — "Only PDF, DOCX, UTF-8 TXT, CSV and XLSX knowledge files are supported." |
 | TXT that is not UTF-8 | `400 KNOWLEDGE_FILE_INVALID` — "TXT knowledge files must use valid UTF-8 text." |
 | Scanned PDF (image only, no text layer) | `400 KNOWLEDGE_FILE_INVALID` — "The PDF contains no selectable text." |
 | File over 10 MB | `400 KNOWLEDGE_FILE_INVALID` — "The knowledge file is malformed or cannot be read safely." |

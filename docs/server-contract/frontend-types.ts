@@ -984,6 +984,255 @@ export interface AgentPreviewResponse {
   wouldSend: false;
 }
 
+// ------------------------------------------------------------------ agent setup
+
+/**
+ * LIVE. Base `/sales-operator/agent-setup`. Details: docs/agent-setup/audit-and-plan.md, section 10.
+ * Reading needs `knowledge.read` (every role); `PATCH /behaviour` and `POST /test` need `knowledge.manage`
+ * (owner, admin).
+ */
+export type AgentSetupLanguage = 'en' | 'ru' | 'uz-Latn' | 'uz-Cyrl';
+export type UzbekScript = 'uz-Latn' | 'uz-Cyrl';
+export type TonePreset = 'friendly' | 'professional' | 'short';
+export type AgentSetupWeekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+/** `HH:MM`, 24-hour. Up to 3 intervals a day, in order, not overlapping. An empty day is closed. */
+export type BusinessHours = Record<AgentSetupWeekday, Array<{ from: string; to: string }>>;
+
+/** `automatic`: the Uzbek scripts filled in by transliteration. Show them as drafts the owner can correct. */
+export type AgentSetupLocalized = Record<AgentSetupLanguage, string> & { automatic: UzbekScript[] };
+
+/** LIVE. `GET /agent-setup/behaviour`. */
+export interface AgentBehaviour {
+  /**
+   * A preset; `custom` when the tone is text with no preset (also when it was changed elsewhere:
+   * `customInstructions` then shows the tone in use); null only while the tone is the built-in default.
+   */
+  tonePreset: TonePreset | 'custom' | null;
+  customInstructions: string;
+  /** For a character counter. */
+  customInstructionsMaxLength: number;
+  replyLanguages: Array<'uz' | 'ru' | 'en'>;
+  timezone: string | null;
+  /** null until hours are entered per weekday; `hoursNote` then holds the old free text. */
+  businessHours: BusinessHours | null;
+  hoursNote: string;
+  /**
+   * The hours text was changed outside this page after weekday hours were saved. `businessHours` is what was
+   * entered here, `hoursNote` is the text the agent uses now. Saving `businessHours` again replaces it.
+   */
+  hoursChangedElsewhere: boolean;
+  handoff: { complaintEscalation: boolean; maximumQuestionsBeforeHandoff: number };
+  /**
+   * "Let the customer know we'll get back to them". Off until the owner switches it on. With `enabled`, a
+   * turn the agent flags sends this text INSTEAD of the agent's reply (the reply is kept as a pending draft):
+   * once per conversation per 24 hours, in the customer's language and script, never in a chat a member has
+   * taken over. Chinese uses the English text.
+   * `texts` say the agent is checking and will answer; they never mention a person.
+   * `personTexts` are sent instead when the customer asked for a person, and may mention a manager.
+   */
+  holdingMessage: { enabled: boolean; texts: Record<AgentSetupLanguage, string>; automatic: UzbekScript[]; personTexts: Record<AgentSetupLanguage, string>; personAutomatic: UzbekScript[] };
+  /**
+   * Before the agent flags a question it has no approved answer to. `askClarifyingQuestion`: one clarifying
+   * question when the question names no product or service. `askForContact`: ask for a name and a phone when
+   * the lead has neither. Both on unless switched off.
+   */
+  beforeFlagging: { askClarifyingQuestion: boolean; askForContact: boolean };
+  /**
+   * One check-in to a customer who said they will buy and then went quiet: about 20 hours after their last
+   * message, only inside the messaging window, never a second one. On unless switched off.
+   */
+  willBuyCheckIn: { enabled: boolean; texts: Record<AgentSetupLanguage, string>; automatic: UzbekScript[] };
+  templates: { greeting: AgentSetupLocalized; disclosure: AgentSetupLocalized; outOfHours: AgentSetupLocalized };
+  revision: number;
+}
+
+/**
+ * LIVE. Added as `followUp` to the answer of every call that approves knowledge
+ * (`POST /knowledge/{id}/approve`, `POST /company-knowledge/facts/{id}/approve`,
+ * `PATCH /company-knowledge/facts/{id}`, `POST /company-knowledge/facts/approve-many`): what happened to the
+ * customers who were waiting for an answer. Conversation ids.
+ */
+export interface WaitingCustomersFollowUp {
+  checked: number;
+  sent: number;
+  /** The agent sent the answer; the flag is closed. */
+  answered: string[];
+  /** Instagram or Messenger, over 24 hours since the customer last wrote: nothing could be sent; the flag stays open. */
+  outsideWindow: string[];
+  /** The approved knowledge does not answer the question, or automated replies are off. */
+  stillWaiting: string[];
+  /** Waiting conversations beyond the 25 checked in this call. The Sales worker checks them. */
+  notChecked: number;
+  /** The background job checking the rest; null when this call covered everyone. */
+  jobId: string | null;
+}
+
+/**
+ * LIVE event `knowledge.follow_up.progress` (needs `knowledge.read`): sent after the first batch when a job
+ * was left, and after every batch the worker runs. Counts so far for the whole job.
+ */
+export interface WaitingCustomersProgress {
+  jobId: string;
+  checked: number;
+  answered: number;
+  outsideWindow: number;
+  stillWaiting: number;
+  remaining: number;
+  done: boolean;
+}
+
+/**
+ * LIVE. `PATCH /agent-setup/behaviour`: any of these. Writing one Uzbek script updates the other only while
+ * the other is automatic or a built-in default. Errors: 400, 409 CONFIGURATION_REVISION_CONFLICT,
+ * 422 PERSONA_SETTING_INVALID.
+ */
+export interface AgentBehaviourPatch {
+  /** `custom` and null both mean no preset. */
+  tonePreset?: TonePreset | 'custom' | null;
+  customInstructions?: string;
+  replyLanguages?: Array<'uz' | 'ru' | 'en'>;
+  timezone?: string;
+  businessHours?: BusinessHours;
+  hoursNote?: string;
+  handoff?: { complaintEscalation?: boolean; maximumQuestionsBeforeHandoff?: number };
+  /**
+   * 422 PERSONA_SETTING_INVALID with `details.issues[]` `{ field, language, reason }`: a `texts` entry that
+   * says a person will reply (`mentions_handover`), or any entry that says the agent is a person
+   * (`claims_to_be_human`).
+   */
+  holdingMessage?: { enabled?: boolean; texts?: Partial<Record<AgentSetupLanguage, string>>; personTexts?: Partial<Record<AgentSetupLanguage, string>> };
+  beforeFlagging?: { askClarifyingQuestion?: boolean; askForContact?: boolean };
+  /** 422 PERSONA_SETTING_INVALID for a text that mentions a person or claims to be one. */
+  willBuyCheckIn?: { enabled?: boolean; texts?: Partial<Record<AgentSetupLanguage, string>> };
+  templates?: Partial<Record<'greeting' | 'disclosure' | 'outOfHours', Partial<Record<AgentSetupLanguage, string>>>>;
+  expectedRevision?: number;
+}
+
+export type AgentReadinessKey = 'business_basics' | 'source_processed' | 'facts_reviewed' | 'tone_set' | 'holding_message_set' | 'tested' | 'channel_connected';
+
+/** LIVE. `GET /agent-setup/readiness`. `score` is the sum of the weights of the done items (0–100). */
+export interface AgentReadiness {
+  score: number;
+  items: Array<{
+    key: AgentReadinessKey;
+    done: boolean;
+    weight: number;
+    /** Where to send the owner: edit_business_profile, add_source, review_facts, edit_behaviour, open_test, connect_channel. */
+    action: string;
+    detail?: Record<string, number | null>;
+  }>;
+}
+
+export type KnowledgeDisplayGroup = 'products' | 'prices' | 'delivery' | 'payment' | 'returns' | 'hours_contacts' | 'policies' | 'other';
+
+/**
+ * LIVE. `POST /agent-setup/test` `{ message }`. Never sends or stores a message. 50 a day per workspace, then
+ * `429 TEST_CHAT_LIMIT_REACHED` with `details { limit, used, resetsAt }`.
+ */
+export interface AgentSetupTestResponse extends AgentPreviewResponse {
+  /** Approved facts the answer was written from. Best effort in Phase 1. */
+  factsUsed: Array<{ id: Id; text: string; category: KnowledgeDisplayGroup; sources: Array<{ id: Id | null; name: string }> }>;
+  sourcesUsed: Array<{ id: Id; name: string }>;
+  testsRemainingToday: number;
+}
+
+// ------------------------------------------------------------------ credits
+
+/** LIVE (read-only). Details: docs/credits/audit-and-plan.md, section 13. */
+export type CreditsMode = 'off' | 'audit' | 'enforce';
+export type CreditWarningType = 'exhausted' | 'low_5' | 'forecast_3_days' | 'low_20';
+
+export interface CreditWarning {
+  type: CreditWarningType;
+  severity: 'info' | 'urgent' | 'critical';
+  /** `credits.warning.<type>`; localise by it. */
+  messageKey: string;
+}
+
+/**
+ * LIVE. `GET /credits`. Viewers receive only the first five fields. `warning` is null unless `mode` is
+ * `enforce`; in `audit` the balance is 0 because nothing has been granted or charged.
+ */
+export interface CreditsOverview {
+  balance: number;
+  /** The current period's plan allowance. */
+  allowance: number;
+  billingPeriodEnd: IsoDateTime | null;
+  warning: CreditWarning | null;
+  mode: CreditsMode;
+  /** Held for model calls in progress. */
+  reserved?: number;
+  /** Spending order; a used-up allowance stays listed with `remaining: 0`. */
+  buckets?: Array<{ kind: 'plan' | 'topup' | 'promo'; granted: number; remaining: number; expiresAt: IsoDateTime }>;
+  /** null when nothing was spent in the last 7 days. */
+  forecastDaysLeft?: number | null;
+  settings?: {
+    autoTopUp: { enabled: boolean; thresholdPercent: number; packCredits: number };
+    dailyCap: number | null;
+    /** Keyed by channel connection id. */
+    channelDailyCaps: Record<Id, number>;
+  };
+}
+
+/** LIVE. `GET /credits/usage`. `from` and `to` together or neither (default: last 30 days); at most 366 days. */
+export interface CreditUsageQuery {
+  from?: IsoDateTime;
+  to?: IsoDateTime;
+  groupBy?: 'day' | 'purpose' | 'channel';
+  /** IANA; where a day starts for `groupBy=day`. Default UTC. */
+  timezone?: string;
+}
+
+export interface CreditUsage {
+  from: IsoDateTime;
+  to: IsoDateTime;
+  groupBy: 'day' | 'purpose' | 'channel';
+  timezone: string;
+  /** `would_be`: audit mode, nothing was charged. `charged`: enforce. Same shape. */
+  basis: 'charged' | 'would_be';
+  /** `key` is a `YYYY-MM-DD` day, a purpose, or a channel connection id (`none` for spend outside a channel). */
+  series: Array<{ key: string; credits: number; count: number }>;
+  /** `count` is actions (replies, questions). */
+  totals: { credits: number; count: number; byPurpose: Record<string, { credits: number; count: number }> };
+}
+
+/** LIVE. `GET /credits/ledger?cursor=&limit=` (limit 1–100, default 50), newest first. Empty in audit mode. */
+export interface CreditLedgerItem {
+  id: Id;
+  type: 'grant_plan' | 'purchase' | 'consume' | 'refund' | 'expire' | 'adjust';
+  /** Positive for credits in, negative for spend. */
+  amount: number;
+  purpose: string | null;
+  product: string | null;
+  referenceType: string | null;
+  referenceId: string | null;
+  priceVersion: number | null;
+  /** `system`, or the id of the person who caused it. */
+  actor: string;
+  reason: string | null;
+  balanceAfter: number;
+  createdAt: IsoDateTime;
+}
+export type CreditLedgerPage = CursorPage<CreditLedgerItem>;
+
+/** LIVE. `GET /credits/prices` → `{ prices: CreditPrice[] }`, the price in force per purpose. */
+export interface CreditPrice {
+  purpose: string;
+  product: string;
+  credits: number;
+  /** Charged instead of `credits` when one reply's model calls sum to `heavyInputTokenThreshold` input tokens. */
+  heavyCredits: number | null;
+  heavyInputTokenThreshold: number | null;
+  version: number;
+  effectiveFrom: IsoDateTime;
+}
+
+/** LIVE event `credits.updated` (needs `credits.read`). `credits.alert` is declared and not emitted yet. */
+export interface CreditsUpdatedEvent {
+  balance: number;
+  reserved: number;
+}
+
 // ------------------------------------------------------------------ customers
 
 export interface Customer {
@@ -1024,6 +1273,33 @@ export interface CustomerDetail extends Customer {
 }
 
 // ------------------------------------------------------------------ knowledge
+
+/** Which column of an uploaded spreadsheet holds what: a 0-based column number, or null when there is none. */
+export interface KnowledgeTableMapping {
+  hasHeader: boolean;
+  name: number | null;
+  code: number | null;
+  price: number | null;
+  currency: number | null;
+  unit: number | null;
+  description: number | null;
+}
+
+/**
+ * LIVE. On `GET /knowledge/{id}` for a `.csv` or `.xlsx` source. Facts are built from the rows in code, one per
+ * row. `PUT /knowledge/{id}/table-mapping` with `{ mapping: KnowledgeTableMapping }` corrects the mapping and
+ * rebuilds that source's facts; it answers with the source. 400 when a column does not exist, is used twice,
+ * or neither `name` nor `code` is chosen.
+ */
+export interface KnowledgeTableView {
+  columns: Array<{ index: number; header: string | null }>;
+  /** The first five data rows. */
+  sampleRows: string[][];
+  rowCount: number;
+  mapping: KnowledgeTableMapping;
+  /** Who chose the mapping last. An owner's choice is never replaced by a proposal. */
+  mappingBy: 'rules' | 'model' | 'owner';
+}
 
 export interface KnowledgeSource {
   id: Id;
@@ -1551,6 +1827,14 @@ export interface Lead {
   qualifiedAt: IsoDateTime | null;
   convertedAt: IsoDateTime | null;
   lostAt: IsoDateTime | null;
+  /**
+   * LIVE. Why the lead was lost when the agent marked it from the customer's own words:
+   * `bought_elsewhere`, `no_longer_needed` or `not_stated`. null for a stage a person chose.
+   */
+  lostReason: string | null;
+  lostReasonSetBy: 'agent' | 'person' | null;
+  /** LIVE. Set by the agent. `ready_to_buy`: the customer said they will order; show a "Ready to buy" badge. */
+  tags: string[];
   /** LIVE. Set when a person chose the stage; the agent never changes a stage a person set. */
   statusSetByUserId: Id | null;
   /** LIVE. */

@@ -1,5 +1,52 @@
 # Web console API — changelog
 
+## Agent setup, phase 1 (local, not deployed)
+
+Details and examples: `docs/agent-setup/audit-and-plan.md`, section 10. Types: `frontend-types.ts`, "agent setup".
+
+- New base `/sales-operator/agent-setup`: `GET /readiness`, `GET /behaviour`, `PATCH /behaviour`, `POST /test`.
+- New permissions: `knowledge.read` (every role), `knowledge.manage` and `knowledge.review` (owner, admin).
+- Behaviour: tone presets beside custom instructions (380 characters), hours per weekday with a note, the holding message per language with its switch, and greeting, disclosure and out-of-hours texts in both Uzbek scripts. A script the owner did not write is filled in by transliteration and listed in `automatic`.
+- Test: the preview's answer plus `factsUsed`, `sourcesUsed` and `testsRemainingToday`. 50 test messages a day per workspace, shared with `POST /agent/preview`; then `429 TEST_CHAT_LIMIT_REACHED`.
+- After review: `GET /behaviour` returns `customInstructionsMaxLength` and `hoursChangedElsewhere`; `tonePreset` can be `custom` (text with no preset, including a tone changed outside this page).
+- The holding message is sent when its switch is on and the agent flags a conversation for a person: once per conversation per 24 hours, in the customer's language and script, never in a taken-over chat. Messages have a new `purpose: "handoff_notice"` for these.
+- The daily test limit now also covers `POST /company-knowledge/test` and the `company-knowledge-test:invoke` socket event.
+- Changed after the second review and the change of direction (plan sections 13 and 14):
+  - `holdingMessage` is shown to the owner as "Let the customer know we'll get back to them". Its built-in texts no longer mention a person ("Thanks! Let me check this and get back to you shortly."). A text the owner saved is kept. New texts that say a person will reply are refused with `422 PERSONA_SETTING_INVALID`.
+  - `holdingMessage.enabled` is off for every workspace, new ones included, until the owner switches it on.
+  - With it on, a flagged turn sends that text instead of the agent's reply, never both. The agent's reply is kept as a pending draft.
+  - New `holdingMessage.personTexts` and `personAutomatic`: the text sent when the customer asks for a person. The only one that may mention a manager.
+  - New `beforeFlagging: { askClarifyingQuestion, askForContact }`, both on by default: one clarifying question for a question that names nothing, and a request for name and phone when the lead has neither.
+  - Every call that approves knowledge returns `followUp` (`WaitingCustomersFollowUp`): which waiting conversations the agent answered and which were outside the messaging window.
+  - Greetings, thanks and goodbyes are no longer flagged as "no approved answer".
+- Changed after the third review (plan section 15):
+  - `followUp` has a new `jobId`. When more than 25 customers are waiting, the rest are answered in the background; progress arrives as the new event `knowledge.follow_up.progress` (`WaitingCustomersProgress`, needs `knowledge.read`).
+  - Leads have `lostReason` and `lostReasonSetBy`. The agent marks a lead lost when the customer says they bought elsewhere or no longer need it, and moves it to `negotiation` with priority `high` when the customer says they will order. A stage a person chose is never changed.
+  - `conversation.detectedIntent` can now be `purchase_statement`, `lost_statement` or `other_statement`. These messages are answered and never flagged.
+  - The request for a phone is sent at most once in a conversation.
+- Changed after the fourth review (plan section 16):
+  - "Will order" no longer moves the lead to `negotiation`. The lead gets `tags: ["ready_to_buy"]` (new field `lead.tags`) and priority `high`; an early stage moves up to `qualified`. Show the tag as a "Ready to buy" badge.
+  - New behaviour setting `willBuyCheckIn: { enabled, texts, automatic }`: one check-in to a customer who said they will buy and went quiet. On by default.
+  - Spam: the agent marks a conversation `status: "spam"` and sends nothing. Its inbox state is `closed`, so it is in none of the open states; `status=spam` lists spam on its own. The unfiltered list is unchanged and still returns it. New `POST /conversations/{id}/not-spam` (body `{ expectedRevision? }`) returns it to the inbox and has the agent answer the last message. `detectedIntent` can be `spam`.
+- Phase 2, step 2.0 (plan section 17):
+  - `POST /knowledge/upload` also accepts `.csv` and `.xlsx`. `sourceFormat` can be `csv` or `xlsx`. Every row becomes one proposed fact, read in code.
+  - `GET /knowledge/{id}` returns `table` (`KnowledgeTableView`) for these sources. New `PUT /knowledge/{id}/table-mapping` lets the owner correct which column is which.
+  - Long price lists in PDF, DOCX and text are read 20 rows per call instead of in one piece.
+- Not used by the agent yet: the agent still reads the single Uzbek text for greeting, disclosure and out-of-hours.
+- Unchanged: `GET` and `PUT /configuration`, and every `/knowledge` and `/company-knowledge` route. Saving the configuration through the old route keeps the new settings.
+
+**Deploy:** `npm run migrate:credits` (it also creates the daily counter's indexes), build, restart. No data migration.
+
+## Credits, read API (local, not deployed)
+
+Details and examples: `docs/credits/audit-and-plan.md`, section 13. Types: `frontend-types.ts`, "credits".
+
+- New, read-only: `GET /credits`, `GET /credits/prices`, `GET /credits/usage`, `GET /credits/ledger`.
+- New permissions: `credits.read` (every role) and `credits.usage.read` (owner, admin, member). A viewer gets the short balance view and `403` on usage and the ledger.
+- New live event `credits.updated` `{ balance, reserved }`.
+- Nothing is charged yet. The server runs with `CREDITS_MODE` `off` or `audit`: the balance is 0, `warning` is null, the ledger is empty, and `GET /credits/usage` returns what would have been charged, marked `basis: "would_be"`.
+- No write routes yet (top-ups, settings).
+
 ## Conversation analysis (local, not deployed)
 
 The agent fills a lead's Interest, City and Value and writes a short conversation summary. Types: `frontend-types.ts` (`Conversation.summary`, `Conversation.analysis`, `Lead.*SetBy`). Tests: `tests/sales-conversation-analysis.test.ts`.
