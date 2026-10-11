@@ -1,35 +1,58 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
 import { ConfirmationDialog } from "@/components/account/ui";
+import { BusinessHoursEditor } from "@/components/sales-operator/agent-setup/BusinessHoursEditor";
+import { LocalizedTextEditor } from "@/components/sales-operator/agent-setup/LocalizedTextEditor";
+import { ReadinessCard } from "@/components/sales-operator/agent-setup/ReadinessCard";
+import { TableMappingDialog } from "@/components/sales-operator/agent-setup/TableMappingDialog";
+import { TestPanel } from "@/components/sales-operator/agent-setup/TestPanel";
 import { YDeckApiError } from "@/src/api/client";
+import * as agentSetupApi from "@/src/api/sales-operator/agent-setup";
+import type {
+  AgentBehaviour,
+  AgentBehaviourPatch,
+  AgentReadiness,
+  ReplyLanguage,
+} from "@/src/api/sales-operator/agent-setup";
 import * as configApi from "@/src/api/sales-operator/configuration";
 import type { SalesConfiguration } from "@/src/api/sales-operator/configuration";
 import * as knowledgeApi from "@/src/api/sales-operator/knowledge";
-import type { KnowledgeSource } from "@/src/api/sales-operator/knowledge";
+import type { KnowledgeSource, KnowledgeTableView } from "@/src/api/sales-operator/knowledge";
+import { useConversationUpdates } from "@/src/hooks/useConversationUpdates";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
 /**
- * Agent setup, ported from V.setup() in docs/redesign/ydeck-console.html.
+ * Agent setup, ported from V.setup() in docs/redesign/ydeck-console.html and
+ * extended with what the server's agent-setup routes added: readiness, the
+ * behaviour settings, and a test reply.
+ *
+ * The owner and the team teach the agent; they do not chat with customers. So
+ * nothing on this page promises that a person will reply, and the one text
+ * that may mention a manager is the answer to a customer who asks for one.
  *
  * "Approved answers" is Company Knowledge: the card lists real knowledge
- * sources and can add, approve, edit and delete them
- * (docs/server-contract/web-knowledge-guide.md). The rest of the screen reads
- * and saves the Sales configuration the console previously discarded.
+ * sources and can add, upload, approve and delete them
+ * (docs/server-contract/web-knowledge-guide.md).
+ *
+ * Two permissions are in play, because the server checks two. Sources are
+ * changed with `sales_operator.configuration.manage`; the behaviour settings
+ * and the test need `knowledge.manage`. Owners and admins hold both today, but
+ * each control is gated on the one the server will actually check for it.
  *
  * Deviations from the mock, each because the data does not exist:
  *   - the mock's "Answer" column shows answer text; the list route returns no
  *     content, so the column shows what the source is and its review state
  *     instead of fetching every source to fill it;
- *   - the mock's five fixed hand-over rules are replaced by the two the
- *     configuration actually has;
- *   - "Try the agent" is absent: there is no dry-run route, and a test that
- *     really messaged a customer would be worse than no test.
+ *   - the mock's five fixed hand-over rules are replaced by the settings the
+ *     server actually has.
  */
 
 const CONFLICT = "Someone else just changed this. Reload to see the latest.";
+
+type Notice = { tone: "ok" | "warn" | "crit"; text: string; lines?: string[] };
 
 function formatDate(iso: string | null) {
   if (!iso) return "—";
@@ -48,61 +71,102 @@ const SOURCE_KIND: Record<string, string> = {
   instagram: "Instagram import",
 };
 
+/** Every IANA zone the browser knows, or an empty list on one that cannot say. */
+function timeZones(): string[] {
+  try {
+    return (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export function AgentSetupView() {
-  const { workspace } = useWorkspace();
+  const { workspace, hasPermission } = useWorkspace();
   const { canManage } = useSalesOperatorChannels();
   const workspaceId = workspace?.id ?? null;
+  const canEditBehaviour = hasPermission("knowledge.manage");
 
   const [sources, setSources] = useState<KnowledgeSource[]>([]);
   const [config, setConfig] = useState<SalesConfiguration | null>(null);
   const [revision, setRevision] = useState<number>(0);
   const [completedSteps, setCompletedSteps] = useState<string[]>([]);
+  const [behaviour, setBehaviour] = useState<AgentBehaviour | null>(null);
+  const [readiness, setReadiness] = useState<AgentReadiness | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [notice, setNotice] = useState<{ tone: "ok" | "warn" | "crit"; text: string } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [deleting, setDeleting] = useState<KnowledgeSource | null>(null);
   const [draft, setDraft] = useState({ title: "", question: "", answer: "" });
+  const [mapping, setMapping] = useState<{ source: KnowledgeSource; table: KnowledgeTableView } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const zones = useMemo(timeZones, []);
+
+  const loadReadiness = useCallback(async () => {
+    if (!workspaceId) return;
+    setReadiness(await agentSetupApi.getAgentReadiness(workspaceId));
+  }, [workspaceId]);
 
   const load = useCallback(async () => {
     if (!workspaceId) return;
-    const [list, configuration] = await Promise.all([
+    // The knowledge list and the configuration are the page; if either fails
+    // there is nothing to show. Behaviour and readiness are loaded beside them
+    // and may fail on their own without taking the answers list down.
+    const [list, configuration, nextBehaviour, nextReadiness] = await Promise.all([
       knowledgeApi.listKnowledgeSources(workspaceId),
       configApi.getSalesConfiguration(workspaceId),
+      agentSetupApi.getAgentBehaviour(workspaceId).catch(() => null),
+      agentSetupApi.getAgentReadiness(workspaceId).catch(() => null),
     ]);
     setSources(list);
     setConfig(configuration.configuration);
     setRevision(configuration.revision);
     setCompletedSteps(configuration.completedSteps ?? []);
+    setBehaviour(nextBehaviour);
+    setReadiness(nextReadiness);
     setStatus("ready");
   }, [workspaceId]);
 
   useEffect(() => { load().catch(() => setStatus("error")); }, [load]);
 
-  /** Run a write, turning a conflict into a reload rather than a lost edit. */
-  const run = useCallback(async (key: string, action: () => Promise<unknown>, done: string) => {
+  // A file is read in the background after upload. While one is being read the
+  // list refreshes by itself, so "Processing" turns into "Needs review" without
+  // a manual reload. Nothing polls once every source has settled.
+  const reading = sources.some((source) => source.state === "processing" || source.extractionStatus === "processing");
+  useConversationUpdates(load, { intervalMs: 5_000, enabled: reading && busy === null });
+
+  /**
+   * Run a write, turning a conflict into a reload rather than a lost edit.
+   * `done` may read the result, for the calls that report what else happened.
+   */
+  const run = useCallback(async <T,>(key: string, action: () => Promise<T>, done: string | ((result: T) => Notice | string)) => {
     setBusy(key);
     setNotice(null);
     try {
-      await action();
+      const result = await action();
       await load();
-      setNotice({ tone: "ok", text: done });
+      const message = typeof done === "function" ? done(result) : done;
+      setNotice(typeof message === "string" ? { tone: "ok", text: message } : message);
+      return true;
     } catch (error) {
+      const personaIssues = agentSetupApi.personaIssueMessages(error);
       if (error instanceof YDeckApiError && error.status === 409) {
         setNotice({ tone: "warn", text: CONFLICT });
         await load();
       } else if (error instanceof YDeckApiError && error.status === 403) {
-        setNotice({ tone: "crit", text: "You don't have permission to change the agent's knowledge." });
+        setNotice({ tone: "crit", text: "You don't have permission to change the agent's setup." });
+      } else if (personaIssues.length > 0) {
+        setNotice({ tone: "crit", text: "This text was not saved.", lines: personaIssues });
       } else {
         setNotice({ tone: "crit", text: error instanceof YDeckApiError ? error.message : "That didn't work. Try again." });
       }
+      return false;
     } finally {
       setBusy(null);
     }
   }, [load]);
 
   const approved = sources.filter((source) => knowledgeApi.isUsableByAgent(source));
-  const handoff = config?.handoff;
 
   const saveConfig = (next: SalesConfiguration) => run(
     "config",
@@ -116,23 +180,88 @@ export function AgentSetupView() {
     "Agent setup saved.",
   );
 
+  const saveBehaviour = (key: string, patch: AgentBehaviourPatch, done = "Agent setup saved.") => {
+    if (!behaviour) return Promise.resolve(false);
+    return run(key, () => agentSetupApi.updateAgentBehaviour(workspaceId!, patch, behaviour.revision), done);
+  };
+
+  const uploadFile = (file: File) => {
+    const issue = knowledgeApi.knowledgeFileIssue(file);
+    if (issue) {
+      setNotice({ tone: "crit", text: issue });
+      return;
+    }
+    void run(
+      "upload",
+      () => knowledgeApi.uploadKnowledgeFile(workspaceId!, { file }),
+      (source) => (knowledgeApi.isTableSource(source)
+        ? `"${source.title}" uploaded. Check its columns, then approve it to let the agent use it.`
+        : `"${source.title}" uploaded. Approve it once it has been read to let the agent use it.`),
+    );
+  };
+
+  const openMapping = async (source: KnowledgeSource) => {
+    if (!workspaceId) return;
+    setBusy(`columns:${source.id}`);
+    setNotice(null);
+    try {
+      const detail = await knowledgeApi.getKnowledgeSource(workspaceId, source.id);
+      if (detail.table) setMapping({ source, table: detail.table });
+      else setNotice({ tone: "warn", text: `"${source.title}" is still being read. Its columns appear when that finishes.` });
+    } catch (error) {
+      setNotice({ tone: "crit", text: error instanceof YDeckApiError ? error.message : "The columns could not be loaded. Try again." });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const behaviourDisabled = !canEditBehaviour || busy !== null || !behaviour;
+  const toggleLanguage = (language: ReplyLanguage, on: boolean) => {
+    if (!behaviour) return;
+    const next = on
+      ? [...behaviour.replyLanguages, language]
+      : behaviour.replyLanguages.filter((entry) => entry !== language);
+    void saveBehaviour("languages", { replyLanguages: next });
+  };
+
   return (
     <>
       <div className="page-h">
         <div>
           <h2>Agent setup</h2>
-          <p>What Sales Agent may say, how it sounds and when it must hand over to a person.</p>
+          <p>What Sales Agent knows, how it sounds and what it does when it has no answer yet.</p>
         </div>
       </div>
 
       {notice ? (
-        <div className={`alert ${notice.tone === "ok" ? "info" : notice.tone}`} role="status">
+        // Pinned to the top of the view: this page is long, and the result of a
+        // switch near the bottom must not land where nobody is looking.
+        <div className={`alert setup-notice ${notice.tone === "ok" ? "info" : notice.tone}`} role="status">
           <Icon name={notice.tone === "ok" ? "i-check" : "i-alert"} />
-          <div><b>{notice.text}</b></div>
+          <div>
+            <b>{notice.text}</b>
+            {notice.lines?.map((line) => <p key={line}>{line}</p>)}
+          </div>
+          <button className="icon-btn end" type="button" aria-label="Dismiss" onClick={() => setNotice(null)}>
+            <Icon name="i-x" size={14} />
+          </button>
         </div>
       ) : null}
 
-      {!canManage ? (
+      {status === "error" ? (
+        <div className="alert crit" role="alert">
+          <Icon name="i-alert" />
+          <div>
+            <b>Agent setup could not be loaded</b>
+            <p>Check your connection and try again.</p>
+          </div>
+          <button className="btn sm end" type="button" onClick={() => { setStatus("loading"); load().catch(() => setStatus("error")); }}>
+            Try again
+          </button>
+        </div>
+      ) : null}
+
+      {!canManage && !canEditBehaviour ? (
         <div className="alert info">
           <Icon name="i-info" />
           <div>
@@ -142,21 +271,44 @@ export function AgentSetupView() {
         </div>
       ) : null}
 
-      <div className="grid-main">
+      <ReadinessCard readiness={readiness} />
+
+      <div className="grid-main setup-grid">
         <div className="stack">
-          <div className="card">
+          <div className="card" id="knowledge">
             <div className="card-h">
               <h2>Approved answers</h2>
               <span className="sub">
                 {status === "ready"
                   ? `${approved.length} in use of ${sources.length}`
-                  : "Loading"}
+                  : status === "error" ? "Unavailable" : "Loading"}
               </span>
               <div className="end">
+                <input
+                  ref={fileInput}
+                  type="file"
+                  hidden
+                  accept={knowledgeApi.KNOWLEDGE_FILE_EXTENSIONS.join(",")}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    // Cleared so choosing the same file again still fires a change.
+                    event.target.value = "";
+                    if (file) uploadFile(file);
+                  }}
+                />
                 <button
                   className="btn sm"
                   type="button"
-                  disabled={!canManage || busy !== null}
+                  disabled={!canManage || busy !== null || status !== "ready"}
+                  title="PDF, DOCX, TXT, CSV or XLSX, up to 10 MB"
+                  onClick={() => fileInput.current?.click()}
+                >
+                  {busy === "upload" ? "Uploading…" : "Upload a file"}
+                </button>
+                <button
+                  className="btn sm"
+                  type="button"
+                  disabled={!canManage || busy !== null || status !== "ready"}
                   onClick={() => setAddOpen(true)}
                 >
                   <Icon name="i-plus" /> Add answer
@@ -168,7 +320,10 @@ export function AgentSetupView() {
               <div className="empty">
                 <div className="empty-mark"><Icon name="i-chat" /></div>
                 <b>No approved answers yet</b>
-                <p>The agent only answers from this list. Start with delivery, prices and opening hours.</p>
+                <p>
+                  The agent only answers from this list. Start with delivery, prices and opening hours, or upload
+                  a price list as a spreadsheet.
+                </p>
               </div>
             ) : (
               <div className="tbl-wrap">
@@ -183,7 +338,9 @@ export function AgentSetupView() {
                         <tr key={source.id}>
                           <td><b>{source.title}</b></td>
                           <td className="muted">
-                            {SOURCE_KIND[source.sourceType] ?? source.sourceType}
+                            {knowledgeApi.isTableSource(source)
+                              ? "Spreadsheet"
+                              : SOURCE_KIND[source.sourceType] ?? source.sourceType}
                             {" · "}
                             <span className={`pill ${state.tone}`}>{state.label}</span>
                           </td>
@@ -191,6 +348,16 @@ export function AgentSetupView() {
                             {formatDate(source.updatedAt)}
                           </td>
                           <td style={{ whiteSpace: "nowrap" }}>
+                            {knowledgeApi.isTableSource(source) ? (
+                              <button
+                                className="btn sm"
+                                type="button"
+                                disabled={busy !== null}
+                                onClick={() => void openMapping(source)}
+                              >
+                                Columns
+                              </button>
+                            ) : null}
                             {canManage ? (
                               <>
                                 {source.approvalStatus === "approved" ? (
@@ -215,7 +382,16 @@ export function AgentSetupView() {
                                     onClick={() => void run(
                                       source.id,
                                       () => knowledgeApi.approveKnowledgeSource(workspaceId!, source.id),
-                                      `"${source.title}" is now used by the agent.`,
+                                      (result) => {
+                                        // Approving has the agent answer whoever was waiting on
+                                        // this; say how that went, in the same breath.
+                                        const followUp = knowledgeApi.followUpSummary(result.followUp);
+                                        return {
+                                          tone: "ok",
+                                          text: `"${source.title}" is now used by the agent.`,
+                                          ...(followUp ? { lines: [followUp] } : {}),
+                                        };
+                                      },
                                     )}
                                   >
                                     Approve
@@ -241,99 +417,372 @@ export function AgentSetupView() {
             )}
           </div>
 
-          <div className="card">
-            <div className="card-h"><h2>Hand over to a person when…</h2></div>
-            {/* Only the rules the configuration actually has. The mock shows
-                five; three of them have no field behind them yet. */}
-            <div className="set-row">
-              <label htmlFor="complaint">
-                A customer complains
-                <small>Hand to your team immediately</small>
-              </label>
-              <span className="sw">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  id="complaint"
-                  checked={handoff?.complaintEscalation ?? false}
-                  disabled={!canManage || busy !== null || !config}
-                  onChange={(event) => config && void saveConfig({
-                    ...config,
-                    handoff: { ...config.handoff, complaintEscalation: event.target.checked },
-                  })}
-                />
-                <span />
-              </span>
+          <TestPanel workspaceId={workspaceId} canTest={canEditBehaviour} onTested={() => void loadReadiness().catch(() => {})} />
+
+          {behaviour ? (
+            <>
+              <div className="card" id="holding">
+                <div className="card-h"><h2>When the agent has no approved answer</h2></div>
+                <div className="set-row">
+                  <label htmlFor="clarify">
+                    Ask one clarifying question first
+                    <small>For a question that names no product, such as &ldquo;How much is it?&rdquo;</small>
+                  </label>
+                  <span className="sw">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      id="clarify"
+                      checked={behaviour.beforeFlagging.askClarifyingQuestion}
+                      disabled={behaviourDisabled}
+                      onChange={(event) => void saveBehaviour("clarify", { beforeFlagging: { askClarifyingQuestion: event.target.checked } })}
+                    />
+                    <span />
+                  </span>
+                </div>
+                <div className="set-row">
+                  <label htmlFor="contact">
+                    Ask for a name and phone number
+                    <small>Only when the customer has not given them. Asked once in a conversation.</small>
+                  </label>
+                  <span className="sw">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      id="contact"
+                      checked={behaviour.beforeFlagging.askForContact}
+                      disabled={behaviourDisabled}
+                      onChange={(event) => void saveBehaviour("contact", { beforeFlagging: { askForContact: event.target.checked } })}
+                    />
+                    <span />
+                  </span>
+                </div>
+                <div className="set-row">
+                  <label htmlFor="holding-switch">
+                    Let the customer know we&apos;ll get back to them
+                    <small>Sent instead of a reply while the question waits for you. At most once a day per conversation.</small>
+                  </label>
+                  <span className="sw">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      id="holding-switch"
+                      checked={behaviour.holdingMessage.enabled}
+                      disabled={behaviourDisabled}
+                      onChange={(event) => void saveBehaviour("holding", { holdingMessage: { enabled: event.target.checked } })}
+                    />
+                    <span />
+                  </span>
+                </div>
+                <div className="card-b form">
+                  <LocalizedTextEditor
+                    id="holding-text"
+                    label="What the customer is told"
+                    hint="Says the agent is checking and will answer. It must not say a person will reply."
+                    value={behaviour.holdingMessage.texts}
+                    automatic={behaviour.holdingMessage.automatic}
+                    maxLength={1000}
+                    disabled={behaviourDisabled}
+                    saving={busy === "holding-text"}
+                    onSave={(texts) => void saveBehaviour("holding-text", { holdingMessage: { texts } })}
+                  />
+                  <LocalizedTextEditor
+                    id="person-text"
+                    label="When the customer asks for a person"
+                    hint="Sent instead of the text above. The only message that may mention a manager."
+                    value={behaviour.holdingMessage.personTexts}
+                    automatic={behaviour.holdingMessage.personAutomatic}
+                    maxLength={1000}
+                    disabled={behaviourDisabled}
+                    saving={busy === "person-text"}
+                    onSave={(personTexts) => void saveBehaviour("person-text", { holdingMessage: { personTexts } })}
+                  />
+                </div>
+              </div>
+
+              <div className="card">
+                <div className="card-h"><h2>Flag a conversation for your team when…</h2></div>
+                <div className="set-row">
+                  <label htmlFor="complaint">
+                    A customer complains
+                    <small>The conversation is marked as needing a person straight away</small>
+                  </label>
+                  <span className="sw">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      id="complaint"
+                      checked={behaviour.handoff.complaintEscalation}
+                      disabled={behaviourDisabled}
+                      onChange={(event) => void saveBehaviour("complaint", { handoff: { complaintEscalation: event.target.checked } })}
+                    />
+                    <span />
+                  </span>
+                </div>
+                <div className="set-row">
+                  <label htmlFor="max-questions">
+                    The agent has asked this many questions
+                    <small>Between 1 and 20. Saved when you click away.</small>
+                  </label>
+                  <input
+                    className="input setup-num"
+                    id="max-questions"
+                    type="number"
+                    min={1}
+                    max={20}
+                    key={behaviour.handoff.maximumQuestionsBeforeHandoff}
+                    defaultValue={behaviour.handoff.maximumQuestionsBeforeHandoff}
+                    disabled={behaviourDisabled}
+                    onBlur={(event) => {
+                      const value = Number(event.target.value);
+                      if (!Number.isInteger(value) || value < 1 || value > 20) {
+                        event.target.value = String(behaviour.handoff.maximumQuestionsBeforeHandoff);
+                        return;
+                      }
+                      if (value === behaviour.handoff.maximumQuestionsBeforeHandoff) return;
+                      void saveBehaviour("max-questions", { handoff: { maximumQuestionsBeforeHandoff: value } });
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="card">
+                <div className="card-h"><h2>Customers who say they will buy</h2></div>
+                <div className="set-row">
+                  <label htmlFor="check-in">
+                    Check in once if they go quiet
+                    <small>About 20 hours after their last message, and never a second time.</small>
+                  </label>
+                  <span className="sw">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      id="check-in"
+                      checked={behaviour.willBuyCheckIn.enabled}
+                      disabled={behaviourDisabled}
+                      onChange={(event) => void saveBehaviour("check-in", { willBuyCheckIn: { enabled: event.target.checked } })}
+                    />
+                    <span />
+                  </span>
+                </div>
+                <div className="card-b form">
+                  <LocalizedTextEditor
+                    id="check-in-text"
+                    label="The check-in message"
+                    hint="It must not say a person will reply."
+                    value={behaviour.willBuyCheckIn.texts}
+                    automatic={behaviour.willBuyCheckIn.automatic}
+                    maxLength={1000}
+                    disabled={behaviourDisabled}
+                    saving={busy === "check-in-text"}
+                    onSave={(texts) => void saveBehaviour("check-in-text", { willBuyCheckIn: { texts } })}
+                  />
+                </div>
+              </div>
+
+              <div className="card">
+                <div className="card-h"><h2>Standard messages</h2></div>
+                <div className="card-b form">
+                  <LocalizedTextEditor
+                    id="greeting"
+                    label="Greeting"
+                    hint="The first message in a new conversation."
+                    value={behaviour.templates.greeting}
+                    automatic={behaviour.templates.greeting.automatic}
+                    maxLength={2000}
+                    disabled={behaviourDisabled}
+                    saving={busy === "greeting"}
+                    onSave={(texts) => void saveBehaviour("greeting", { templates: { greeting: texts } })}
+                  />
+                  <LocalizedTextEditor
+                    id="disclosure"
+                    label="Who the customer is talking to"
+                    hint="The agent's answer to &ldquo;Are you a real person?&rdquo;. It must say it is a virtual assistant."
+                    value={behaviour.templates.disclosure}
+                    automatic={behaviour.templates.disclosure.automatic}
+                    maxLength={2000}
+                    disabled={behaviourDisabled}
+                    saving={busy === "disclosure"}
+                    onSave={(texts) => void saveBehaviour("disclosure", { templates: { disclosure: texts } })}
+                  />
+                  <LocalizedTextEditor
+                    id="out-of-hours"
+                    label="Outside business hours"
+                    value={behaviour.templates.outOfHours}
+                    automatic={behaviour.templates.outOfHours.automatic}
+                    maxLength={2000}
+                    disabled={behaviourDisabled}
+                    saving={busy === "out-of-hours"}
+                    onSave={(texts) => void saveBehaviour("out-of-hours", { templates: { outOfHours: texts } })}
+                  />
+                </div>
+              </div>
+            </>
+          ) : status === "ready" ? (
+            <div className="alert warn">
+              <Icon name="i-alert" />
+              <div>
+                <b>The agent&apos;s behaviour settings could not be loaded</b>
+                <p>The approved answers above still work. Reload the page to try again.</p>
+              </div>
             </div>
-            <div className="set-row">
-              <label htmlFor="holding">
-                Tell the customer someone is coming
-                <small>Sends a short holding message when the agent hands over</small>
-              </label>
-              <span className="sw">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  id="holding"
-                  checked={handoff?.holdingMessage?.enabled ?? false}
-                  disabled={!canManage || busy !== null || !config || !config.handoff.holdingMessage}
-                  onChange={(event) => config?.handoff.holdingMessage && void saveConfig({
-                    ...config,
-                    handoff: {
-                      ...config.handoff,
-                      holdingMessage: { ...config.handoff.holdingMessage, enabled: event.target.checked },
-                    },
-                  })}
-                />
-                <span />
-              </span>
-            </div>
-          </div>
+          ) : null}
         </div>
 
         <div className="stack">
-          <div className="card">
-            <div className="card-h"><h2>Voice and language</h2></div>
+          <div className="card" id="business">
+            <div className="card-h"><h2>Your business</h2></div>
             <div className="card-b form">
               <div className="field">
-                <label htmlFor="tone">Tone</label>
+                <label htmlFor="company">Company name</label>
                 <input
                   className="input"
-                  id="tone"
-                  defaultValue={config?.behavior.tone ?? ""}
-                  disabled={!canManage || !config}
+                  id="company"
+                  key={config?.businessProfile.companyName ?? ""}
+                  defaultValue={config?.businessProfile.companyName ?? ""}
+                  maxLength={160}
+                  disabled={!canManage || busy !== null || !config}
                   onBlur={(event) => {
-                    if (!config || event.target.value === config.behavior.tone) return;
-                    void saveConfig({ ...config, behavior: { ...config.behavior, tone: event.target.value } });
+                    const value = event.target.value.trim();
+                    if (!config || value === (config.businessProfile.companyName ?? "")) return;
+                    void saveConfig({ ...config, businessProfile: { ...config.businessProfile, companyName: value } });
                   }}
                 />
-                <small>How the agent should sound. Saved when you click away.</small>
+                <small>How the agent names your business. Saved when you click away.</small>
               </div>
 
-              <div className="field">
-                <span className="lbl">Reply languages</span>
-                <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                  {config?.businessProfile.languages?.length
-                    ? config.businessProfile.languages.join(", ")
-                    : "Not set"}
-                </p>
-                <small>Set with the business profile.</small>
-              </div>
+              {behaviour ? (
+                <>
+                  <div className="field">
+                    <span className="lbl">Reply languages</span>
+                    <div className="chips setup-chips" role="group" aria-label="Reply languages">
+                      {agentSetupApi.REPLY_LANGUAGES.map(({ key, label }) => {
+                        const on = behaviour.replyLanguages.includes(key);
+                        return (
+                          <button
+                            key={key}
+                            className="chip"
+                            type="button"
+                            aria-pressed={on}
+                            // The agent must be able to answer in something.
+                            disabled={behaviourDisabled || (on && behaviour.replyLanguages.length === 1)}
+                            onClick={() => toggleLanguage(key, !on)}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <small>The agent answers in the customer&apos;s language when it is one of these.</small>
+                  </div>
 
-              <div className="field">
-                <span className="lbl">Business hours</span>
-                <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                  {config?.businessProfile.workingHours?.trim() || "Not set"}
-                </p>
-              </div>
+                  <div className="field">
+                    <label htmlFor="timezone">Time zone</label>
+                    {zones.length > 0 ? (
+                      <select
+                        className="input"
+                        id="timezone"
+                        value={behaviour.timezone ?? ""}
+                        disabled={behaviourDisabled}
+                        onChange={(event) => {
+                          if (event.target.value) void saveBehaviour("timezone", { timezone: event.target.value });
+                        }}
+                      >
+                        {behaviour.timezone ? null : <option value="">Not set</option>}
+                        {behaviour.timezone && !zones.includes(behaviour.timezone)
+                          ? <option value={behaviour.timezone}>{behaviour.timezone}</option>
+                          : null}
+                        {zones.map((zone) => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}
+                      </select>
+                    ) : (
+                      <input
+                        className="input"
+                        id="timezone"
+                        key={behaviour.timezone ?? ""}
+                        defaultValue={behaviour.timezone ?? ""}
+                        placeholder="Asia/Tashkent"
+                        disabled={behaviourDisabled}
+                        onBlur={(event) => {
+                          const value = event.target.value.trim();
+                          if (value && value !== behaviour.timezone) void saveBehaviour("timezone", { timezone: value });
+                        }}
+                      />
+                    )}
+                    <small>Business hours are read in this time zone.</small>
+                  </div>
+
+                  <BusinessHoursEditor
+                    value={behaviour.businessHours}
+                    note={behaviour.hoursNote}
+                    changedElsewhere={behaviour.hoursChangedElsewhere}
+                    disabled={behaviourDisabled}
+                    saving={busy === "hours"}
+                    onSave={(businessHours) => void saveBehaviour("hours", { businessHours }, "Business hours saved.")}
+                  />
+                </>
+              ) : null}
             </div>
           </div>
+
+          {behaviour ? (
+            <div className="card" id="voice">
+              <div className="card-h"><h2>Voice</h2></div>
+              <div className="card-b form">
+                <div className="field">
+                  <span className="lbl">Tone</span>
+                  <div className="chips setup-chips" role="group" aria-label="Tone">
+                    {agentSetupApi.TONE_PRESETS.map(({ key, label, hint }) => (
+                      <button
+                        key={key}
+                        className="chip"
+                        type="button"
+                        title={hint}
+                        aria-pressed={behaviour.tonePreset === key}
+                        disabled={behaviourDisabled}
+                        onClick={() => {
+                          if (behaviour.tonePreset !== key) void saveBehaviour("tone", { tonePreset: key });
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                    <button
+                      className="chip"
+                      type="button"
+                      title="Only your own instructions, with no preset"
+                      aria-pressed={behaviour.tonePreset === "custom"}
+                      disabled={behaviourDisabled}
+                      onClick={() => {
+                        if (behaviour.tonePreset !== "custom") void saveBehaviour("tone", { tonePreset: "custom" });
+                      }}
+                    >
+                      My own
+                    </button>
+                  </div>
+                  <small>
+                    {behaviour.tonePreset === null
+                      ? "The agent uses its built-in tone until you choose one."
+                      : behaviour.tonePreset === "custom"
+                        ? "The agent follows only the instructions below."
+                        : agentSetupApi.TONE_PRESETS.find((preset) => preset.key === behaviour.tonePreset)?.hint}
+                  </small>
+                </div>
+
+                <CustomInstructions
+                  key={behaviour.customInstructions}
+                  value={behaviour.customInstructions}
+                  maxLength={behaviour.customInstructionsMaxLength}
+                  disabled={behaviourDisabled}
+                  onSave={(customInstructions) => void saveBehaviour("instructions", { customInstructions })}
+                />
+              </div>
+            </div>
+          ) : null}
         </div>
       </div>
 
-      {/* Add a question-and-answer source. The guide's other five source types
-          (file, company text, website, Instagram, plain text) exist on the
-          server and are not surfaced yet. */}
+      {/* Add a question-and-answer source. Website and Instagram imports exist
+          on the server and are not surfaced yet. */}
       <ConfirmationDialog
         open={addOpen}
         title="Add an approved answer"
@@ -389,6 +838,62 @@ export function AgentSetupView() {
           }
         }}
       />
+
+      <TableMappingDialog
+        title={mapping?.source.title ?? ""}
+        table={mapping?.table ?? null}
+        busy={busy === "mapping"}
+        canEdit={canManage}
+        onCancel={() => setMapping(null)}
+        onSave={(next) => {
+          const target = mapping;
+          if (!target) return;
+          void run(
+            "mapping",
+            () => knowledgeApi.updateKnowledgeTableMapping(workspaceId!, target.source.id, next),
+            `The columns of "${target.source.title}" were saved and its facts rebuilt.`,
+          ).then((saved) => { if (saved) setMapping(null); });
+        }}
+      />
     </>
+  );
+}
+
+/**
+ * The owner's own instructions for how the agent should sound.
+ *
+ * Kept as its own component so the box holds its text while being typed in and
+ * takes the server's copy again (through `key`) whenever that changes.
+ */
+function CustomInstructions({
+  value,
+  maxLength,
+  disabled,
+  onSave,
+}: {
+  value: string;
+  maxLength: number;
+  disabled: boolean;
+  onSave: (value: string) => void;
+}) {
+  const [text, setText] = useState(value);
+  return (
+    <div className="field">
+      <label htmlFor="instructions">Your own instructions</label>
+      <textarea
+        className="input"
+        id="instructions"
+        rows={3}
+        maxLength={maxLength}
+        value={text}
+        disabled={disabled}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={() => { if (text.trim() !== value.trim()) onSave(text.trim()); }}
+      />
+      <small>
+        Added to the tone above, for example &ldquo;Address customers formally&rdquo;. Saved when you click away.
+        {" "}<span className="tnum">{text.length}/{maxLength}</span>
+      </small>
+    </div>
   );
 }

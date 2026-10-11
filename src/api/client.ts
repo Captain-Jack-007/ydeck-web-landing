@@ -1,6 +1,6 @@
 import type { ApiErrorBody } from "@/src/api/types";
 
-type RequestBody = Record<string, unknown> | unknown[] | string | number | boolean | null;
+type RequestBody = Record<string, unknown> | unknown[] | string | number | boolean | null | FormData;
 
 export class YDeckApiError extends Error {
   code: string;
@@ -228,7 +228,10 @@ export async function apiRequest<T>(
   const token = getApiAccessToken();
   const includedAccessToken = options.auth !== false && Boolean(token);
   const csrf = readCookie("ydeck_csrf");
-  const hasJsonBody = options.body !== undefined;
+  // A file upload goes as multipart: the browser writes the Content-Type itself,
+  // boundary included, so setting one here would make the body unreadable.
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
+  const hasJsonBody = options.body !== undefined && !isFormData;
   const headers = new Headers(options.headers);
 
   if (hasJsonBody && !headers.has("Content-Type")) {
@@ -246,7 +249,7 @@ export async function apiRequest<T>(
     credentials: "include",
     headers,
     signal: options.signal,
-    body: hasJsonBody ? JSON.stringify(options.body) : undefined,
+    body: isFormData ? (options.body as FormData) : hasJsonBody ? JSON.stringify(options.body) : undefined,
   };
 
   try {

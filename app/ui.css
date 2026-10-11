@@ -1198,3 +1198,234 @@
   margin: 0;
   padding: 10px 18px;
 }
+
+/* --- Agent setup --------------------------------------------------------------
+   Additions for the settings the server's agent-setup routes brought: texts in
+   four languages, hours per weekday, the readiness list and the test reply. */
+
+/* Readiness links jump to a card; keep the card clear of the sticky top bar. */
+.console .setup-grid .card {
+  scroll-margin-top: 80px;
+}
+
+.console .setup-grid {
+  margin-top: 16px;
+}
+
+.console .setup-notice {
+  box-shadow: var(--yd-shadow-pop);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.console .readiness__meter {
+  min-width: 180px;
+}
+
+.console .setup-chips {
+  margin-bottom: 0;
+}
+
+.console .setup-num {
+  flex: none;
+  width: 84px;
+}
+
+.console .loc-text__langs {
+  flex-wrap: wrap;
+  justify-self: start;
+}
+
+.console .loc-text__langs button {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+/* Marks a language whose text has been edited and not saved yet. */
+.console .loc-text__dot {
+  background: var(--yd-warn);
+  border-radius: 50%;
+  height: 6px;
+  width: 6px;
+}
+
+.console .loc-text__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.console .field small.loc-text__error {
+  color: var(--yd-crit);
+}
+
+.console .hours {
+  border: 1px solid var(--yd-line);
+  border-radius: var(--yd-radius-lg);
+  display: grid;
+}
+
+/* The day and its action share a line; the time ranges sit under them. The
+   card is a narrow column, and two time inputs do not fit beside a day name. */
+.console .hours__day {
+  align-items: center;
+  border-bottom: 1px solid var(--yd-line);
+  display: grid;
+  gap: 6px 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 8px 12px;
+}
+
+.console .hours__day:last-child {
+  border-bottom: 0;
+}
+
+.console .hours__name {
+  font-size: var(--yd-text-sm);
+  font-weight: 600;
+}
+
+.console .hours__name .muted {
+  font-weight: 400;
+}
+
+.console .hours__slots {
+  display: grid;
+  font-size: var(--yd-text-sm);
+  gap: 6px;
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.console .hours__slots:empty {
+  display: none;
+}
+
+.console .hours__slot {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.console .hours__slot .input {
+  padding: 5px 8px;
+  width: auto;
+}
+
+.console .hours__slot .icon-btn {
+  height: 28px;
+  width: 28px;
+}
+
+.console .field small.hours__warn {
+  color: var(--yd-warn);
+}
+
+/* The test reply is a scratchpad, not a conversation: it borrows the thread's
+   bubbles so an answer looks the way a customer would see it. */
+.console .test-chat {
+  background: var(--yd-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 460px;
+  overflow-y: auto;
+  padding: 18px;
+}
+
+.console .test-chat__empty {
+  font-size: var(--yd-text-sm);
+  margin: 0;
+}
+
+.console .test-chat__turn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.console .test-chat__note {
+  align-items: flex-start;
+  align-self: flex-end;
+  color: var(--yd-muted);
+  display: flex;
+  font-size: var(--yd-text-xs);
+  gap: 6px;
+  margin: 0;
+  max-width: 74%;
+}
+
+.console .test-chat__note--warn {
+  color: var(--yd-warn);
+}
+
+.console .test-chat__used {
+  align-self: flex-end;
+  border-left: 2px solid var(--yd-line-strong);
+  color: var(--yd-muted);
+  font-size: var(--yd-text-xs);
+  max-width: 74%;
+  padding-left: 10px;
+}
+
+.console .test-chat__used b {
+  color: var(--yd-ink);
+}
+
+.console .test-chat__used ul {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.console .table-map__header {
+  align-items: center;
+  display: flex;
+  font-size: var(--yd-text-sm);
+  gap: 8px;
+}
+
+.console .table-map__sample {
+  border: 1px solid var(--yd-line);
+  border-radius: var(--yd-radius-lg);
+  max-height: 220px;
+  overflow: auto;
+}
+
+.console .table-map__sample th small {
+  color: var(--yd-info);
+  display: block;
+  font-weight: 500;
+}
+
+/* --- Lead tags -----------------------------------------------------------------
+   Set by the agent from what the customer wrote. "Ready to buy" is the one the
+   team acts on, so it reads as a positive marker beside the name. */
+.console .lead-tag {
+  background: var(--yd-ok-bg);
+  border-radius: var(--yd-radius-full);
+  color: var(--yd-ok);
+  font-family: var(--yd-font-mono);
+  font-size: 10.5px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
+.console .lead-lost {
+  color: var(--yd-muted);
+  display: block;
+  font-size: var(--yd-text-xs);
+  margin-top: 3px;
+}
+
+@media (max-width: 640px) {
+  .console .test-chat__note,
+  .console .test-chat__used {
+    max-width: 100%;
+  }
+}

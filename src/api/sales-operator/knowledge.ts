@@ -10,8 +10,8 @@ import { apiRequest } from "@/src/api/client";
  * the newer copy in docs/server-contract/.
  *
  * Only the routes the console uses today are here. The guide also covers facts,
- * conflicts, coverage, readiness, the six import types and the knowledge test;
- * those are listed in the report as available but not yet surfaced.
+ * conflicts, coverage and the website and Instagram imports; those are
+ * available on the server and not surfaced yet.
  */
 
 export type SourceType = "text" | "qa" | "file" | "company_text" | "website" | "instagram";
@@ -58,10 +58,58 @@ export type KnowledgeEntry = {
   section?: string;
 };
 
+/** Which column of an uploaded spreadsheet holds what: a 0-based column number, or null for none. */
+export type KnowledgeTableMapping = {
+  hasHeader: boolean;
+  name: number | null;
+  code: number | null;
+  price: number | null;
+  currency: number | null;
+  unit: number | null;
+  description: number | null;
+};
+
+export type TableColumnRole = Exclude<keyof KnowledgeTableMapping, "hasHeader">;
+
+/** On the detail of a `.csv` or `.xlsx` source. One fact is built from each row. */
+export type KnowledgeTableView = {
+  columns: { index: number; header: string | null }[];
+  /** The first five data rows. */
+  sampleRows: string[][];
+  rowCount: number;
+  mapping: KnowledgeTableMapping;
+  /** Who chose the mapping last. An owner's choice is never replaced by a proposal. */
+  mappingBy: "rules" | "model" | "owner";
+};
+
 export type KnowledgeSourceDetail = KnowledgeSource & {
   text?: string | null;
   entries?: KnowledgeEntry[];
+  table?: KnowledgeTableView;
 };
+
+/**
+ * What happened to the customers who were waiting for an answer, returned by
+ * every call that approves knowledge. Arrays hold conversation ids.
+ */
+export type WaitingCustomersFollowUp = {
+  checked: number;
+  sent: number;
+  /** The agent sent the answer; the flag is closed. */
+  answered: string[];
+  /** Instagram or Messenger, over 24 hours since the customer wrote: nothing could be sent. */
+  outsideWindow: string[];
+  /** The approved knowledge does not answer the question, or automated replies are off. */
+  stillWaiting: string[];
+  /** Waiting conversations beyond the 25 checked in this call. */
+  notChecked: number;
+  /** The background job checking the rest; null when this call covered everyone. */
+  jobId: string | null;
+};
+
+/** The file types `POST /knowledge/upload` reads. */
+export const KNOWLEDGE_FILE_EXTENSIONS = [".pdf", ".docx", ".txt", ".csv", ".xlsx"] as const;
+export const KNOWLEDGE_FILE_MAX_BYTES = 10 * 1024 * 1024;
 
 const basePath = (workspaceId: string) =>
   `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/sales-operator/knowledge`;
@@ -130,8 +178,35 @@ export function updateKnowledgeSource(
   );
 }
 
+/**
+ * Upload a file as a source.
+ *
+ * Multipart, field `file`. A `.csv` or `.xlsx` is read in code, one proposed
+ * fact per row; the rest are read as text. The source starts unapproved.
+ */
+export function uploadKnowledgeFile(workspaceId: string, input: { file: File; title?: string }) {
+  const body = new FormData();
+  body.append("file", input.file);
+  if (input.title?.trim()) body.append("title", input.title.trim());
+  return apiRequest<KnowledgeSource>(`${basePath(workspaceId)}/upload`, { method: "POST", body });
+}
+
+/**
+ * Correct which column of a spreadsheet is which. Rebuilds that source's facts.
+ *
+ * 400 when a column does not exist, is used twice, or neither `name` nor
+ * `code` is chosen.
+ */
+export function updateKnowledgeTableMapping(workspaceId: string, sourceId: string, mapping: KnowledgeTableMapping) {
+  return apiRequest<KnowledgeSourceDetail>(
+    `${basePath(workspaceId)}/${encodeURIComponent(sourceId)}/table-mapping`,
+    { method: "PUT", body: { mapping } },
+  );
+}
+
+/** Approving also has the agent answer the customers who were waiting; `followUp` says how that went. */
 export function approveKnowledgeSource(workspaceId: string, sourceId: string) {
-  return apiRequest<KnowledgeSource>(
+  return apiRequest<KnowledgeSource & { followUp?: WaitingCustomersFollowUp }>(
     `${basePath(workspaceId)}/${encodeURIComponent(sourceId)}/approve`,
     { method: "POST", body: {} },
   );
@@ -193,4 +268,54 @@ export function sourceStatus(source: KnowledgeSource): { label: string; tone: "o
   if (source.approvalStatus === "approved") return { label: "In use", tone: "ok" };
   if (source.approvalStatus === "pending_review") return { label: "Needs review", tone: "warn" };
   return { label: "Draft", tone: "idle" };
+}
+
+/** Whether a source is a spreadsheet, and so has a column mapping to check. */
+export function isTableSource(source: Pick<KnowledgeSource, "sourceFormat">): boolean {
+  return source.sourceFormat === "csv" || source.sourceFormat === "xlsx";
+}
+
+/** Why a file cannot be uploaded, or null when it can. Checked before sending 10 MB to be refused. */
+export function knowledgeFileIssue(file: { name: string; size: number }): string | null {
+  const name = file.name.toLowerCase();
+  if (!KNOWLEDGE_FILE_EXTENSIONS.some((extension) => name.endsWith(extension))) {
+    return "Choose a PDF, DOCX, TXT, CSV or XLSX file.";
+  }
+  if (file.size === 0) return "This file is empty.";
+  if (file.size > KNOWLEDGE_FILE_MAX_BYTES) return "This file is larger than 10 MB.";
+  return null;
+}
+
+/** Why a column mapping cannot be saved, or null when it can. The server applies the same rules. */
+export function tableMappingIssue(mapping: KnowledgeTableMapping, columnCount: number): string | null {
+  const roles: TableColumnRole[] = ["name", "code", "price", "currency", "unit", "description"];
+  const used = roles.map((role) => mapping[role]).filter((index): index is number => index !== null);
+  if (mapping.name === null && mapping.code === null) return "Choose the column with the product name or its code.";
+  if (used.some((index) => index < 0 || index >= columnCount)) return "A chosen column does not exist in this table.";
+  if (new Set(used).size !== used.length) return "A column can be used for one thing only.";
+  return null;
+}
+
+/**
+ * One or two sentences for the owner about the customers who were waiting.
+ *
+ * Returns null when nobody was waiting, so approving a source on a quiet
+ * workspace does not announce "0 customers answered".
+ */
+export function followUpSummary(followUp: WaitingCustomersFollowUp | null | undefined): string | null {
+  if (!followUp) return null;
+  const answered = followUp.answered.length;
+  const outside = followUp.outsideWindow.length;
+  const waiting = followUp.stillWaiting.length;
+  if (answered + outside + waiting + followUp.notChecked === 0) return null;
+
+  const people = (count: number) => `${count} waiting customer${count === 1 ? "" : "s"}`;
+  const parts: string[] = [];
+  if (answered) parts.push(`Sales Agent answered ${people(answered)}.`);
+  if (outside) {
+    parts.push(`${outside} could not be messaged because the 24-hour window has closed; they get the answer when they next write.`);
+  }
+  if (waiting) parts.push(`${waiting} ${waiting === 1 ? "is" : "are"} still waiting: this does not answer their question.`);
+  if (followUp.notChecked) parts.push(`${followUp.notChecked} more ${followUp.notChecked === 1 ? "is" : "are"} being checked in the background.`);
+  return parts.join(" ");
 }
