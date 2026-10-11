@@ -229,7 +229,8 @@ export function setConversationState(
   action: "close" | "reopen" | "block" | "not-spam",
   expectedRevision?: number,
 ) {
-  return apiRequest<{ conversation: SalesConversation }>(
+  // The conversation itself, not wrapped: checked against the running server.
+  return apiRequest<SalesConversation>(
     `${basePath(workspaceId)}/conversations/${encodeURIComponent(conversationId)}/${action}`,
     { method: "POST", body: expectedRevision === undefined ? {} : { expectedRevision } },
   );

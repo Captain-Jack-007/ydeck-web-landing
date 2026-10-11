@@ -270,6 +270,12 @@ export function sourceStatus(source: KnowledgeSource): { label: string; tone: "o
   return { label: "Draft", tone: "idle" };
 }
 
+/** A source title from a file name: the name without its extension, within the server's 240 characters. */
+export function titleFromFileName(name: string): string {
+  const base = name.replace(/\.[A-Za-z0-9]{1,5}$/, "").trim();
+  return (base || name.trim() || "Uploaded file").slice(0, 240);
+}
+
 /** Whether a source is a spreadsheet, and so has a column mapping to check. */
 export function isTableSource(source: Pick<KnowledgeSource, "sourceFormat">): boolean {
   return source.sourceFormat === "csv" || source.sourceFormat === "xlsx";

@@ -33,6 +33,12 @@ export type CreditsOverview = {
   buckets?: { kind: "plan" | "topup" | "promo" | string; granted: number; remaining: number; expiresAt: string }[];
   /** null when nothing was spent in the last 7 days. */
   forecastDaysLeft?: number | null;
+  /**
+   * NOT SENT YET. Asked of the server in
+   * docs/server-contract/WEB_REQUIREMENT_AGENT_SETUP.md: true when the signed-in
+   * person is YDeck staff. Absent means not staff.
+   */
+  viewerIsInternal?: boolean;
 };
 
 export type CreditUsageGroupBy = "day" | "purpose" | "channel";
@@ -105,6 +111,28 @@ export function getCreditLedger(workspaceId: string, query: { cursor?: string; l
     `${basePath(workspaceId)}/ledger${encoded ? `?${encoded}` : ""}`,
     { signal },
   );
+}
+
+/* --- Who sees the panel ------------------------------------------------------ */
+
+/**
+ * Whether the credits panel is shown to this person.
+ *
+ *   enforce  customers are being charged, so everyone who can read credits sees it
+ *   audit    credits are measured, not charged: YDeck staff only, never a
+ *            workspace owner, who would read would-be figures as a bill
+ *   off      nobody
+ *
+ * "Staff" is the server's word, never the console's: it comes from
+ * `viewerIsInternal` on the response and from nothing else. A workspace role
+ * says nothing about it, since every customer workspace has an owner. Until the
+ * server sends that field the answer in audit mode is no, for everyone.
+ */
+export function creditsPanelVisible(overview: Pick<CreditsOverview, "mode" | "viewerIsInternal"> | null): boolean {
+  if (!overview) return false;
+  if (overview.mode === "enforce") return true;
+  if (overview.mode === "audit") return overview.viewerIsInternal === true;
+  return false;
 }
 
 /* --- Presentation ----------------------------------------------------------- */

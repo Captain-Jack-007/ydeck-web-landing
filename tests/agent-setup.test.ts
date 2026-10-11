@@ -201,6 +201,15 @@ test("a column mapping follows the server's three rules", () => {
   assert.match(knowledgeApi.tableMappingIssue({ ...mapping, price: 3 }, 3)!, /does not exist/);
 });
 
+test("an uploaded file is titled from its name, sent as a field of its own", async () => {
+  // Found against the real server: it reads multipart file names as Latin-1,
+  // so a Cyrillic file name became the source's title as mojibake.
+  assert.equal(knowledgeApi.titleFromFileName("Прайс мебель.xlsx"), "Прайс мебель");
+  assert.equal(knowledgeApi.titleFromFileName("price.list.v2.csv"), "price.list.v2");
+  assert.equal(knowledgeApi.titleFromFileName(".csv"), ".csv");
+  assert.equal(knowledgeApi.titleFromFileName("x".repeat(300) + ".pdf").length, 240);
+});
+
 test("only spreadsheets have columns to check", () => {
   assert.equal(knowledgeApi.isTableSource({ sourceFormat: "csv" }), true);
   assert.equal(knowledgeApi.isTableSource({ sourceFormat: "xlsx" }), true);
@@ -262,6 +271,18 @@ test("a lost reason is shown only for a lost lead with a stated reason", () => {
 });
 
 /* --- Credits ------------------------------------------------------------------ */
+
+test("credits are shown to customers only when charged, and in audit to staff alone", () => {
+  // Enforcement: the customer is paying, so they see it.
+  assert.equal(creditsApi.creditsPanelVisible({ mode: "enforce" }), true);
+  // Audit: would-be figures read as a bill. Staff only, on the server's word.
+  assert.equal(creditsApi.creditsPanelVisible({ mode: "audit", viewerIsInternal: true }), true);
+  assert.equal(creditsApi.creditsPanelVisible({ mode: "audit", viewerIsInternal: false }), false);
+  // The field is absent today, and absent must mean no: an owner is not staff.
+  assert.equal(creditsApi.creditsPanelVisible({ mode: "audit" }), false);
+  assert.equal(creditsApi.creditsPanelVisible({ mode: "off", viewerIsInternal: true }), false);
+  assert.equal(creditsApi.creditsPanelVisible(null), false);
+});
 
 test("usage is listed by purpose, largest first, without the unused ones", () => {
   const rows = creditsApi.usageByPurpose({

@@ -201,7 +201,10 @@ export function AgentSetupView() {
     }
     void run(
       "upload",
-      () => knowledgeApi.uploadKnowledgeFile(workspaceId!, { file }),
+      // The title is sent, not left to the server to read off the file name: it
+      // decodes multipart file names as Latin-1, so "Прайс.xlsx" arrived as
+      // mojibake. A form field is UTF-8 either way.
+      () => knowledgeApi.uploadKnowledgeFile(workspaceId!, { file, title: knowledgeApi.titleFromFileName(file.name) }),
       (source) => (knowledgeApi.isTableSource(source)
         ? `"${source.title}" uploaded. Check its columns, then approve it to let the agent use it.`
         : `"${source.title}" uploaded. Approve it once it has been read to let the agent use it.`),

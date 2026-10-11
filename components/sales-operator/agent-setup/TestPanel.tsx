@@ -18,7 +18,14 @@ import { formatDateTime } from "@/src/lib/format";
  * leaving the page forgets it, which is what a scratchpad should do.
  */
 
-type Exchange = { id: number; question: string; answer: AgentTestResponse | null; error: string | null };
+type Exchange = {
+  id: number;
+  question: string;
+  answer: AgentTestResponse | null;
+  error: string | null;
+  /** What went wrong, in a few words. The daily limit is not the agent failing to answer. */
+  errorTitle?: string;
+};
 
 export function TestPanel({
   workspaceId,
@@ -54,16 +61,17 @@ export function TestPanel({
     } catch (error) {
       const limit = agentSetupApi.testLimitDetails(error);
       if (limit) {
-        const text = [
-          limit.limit ? `Today's ${limit.limit} test messages are used up.` : "Today's test messages are used up.",
-          limit.resetsAt ? `More are available from ${formatDateTime(limit.resetsAt)}.` : "",
-        ].filter(Boolean).join(" ");
-        setLimitReached(text);
+        const title = limit.limit ? `Today's ${limit.limit} test messages are used up.` : "Today's test messages are used up.";
+        const text = limit.resetsAt ? `More are available from ${formatDateTime(limit.resetsAt)}.` : "More are available tomorrow.";
+        setLimitReached(`${title} ${text}`);
         setRemaining(0);
-        settle({ error: text });
+        settle({ error: text, errorTitle: title });
       } else if (error instanceof YDeckApiError && error.status === 403) {
         settle({ error: "Only owners and admins can test the agent." });
       } else {
+        // The question goes back in the box: the test did not run, so the
+        // person should not have to type it again to retry.
+        setMessage((current) => current || question);
         settle({ error: error instanceof YDeckApiError ? error.message : "The test did not run. Try again." });
       }
     } finally {
@@ -92,7 +100,12 @@ export function TestPanel({
             <div className="m in">{exchange.question}<span className="meta">You, as a customer</span></div>
 
             {exchange.error ? (
-              <div className="m sys">{exchange.error}</div>
+              // A sentence in the page's own type, not the thread's monospace
+              // system line: this is the server explaining itself to a person.
+              <p className="test-chat__note test-chat__note--warn test-chat__note--error" role="alert">
+                <Icon name="i-alert" size={14} />
+                <span><b>{exchange.errorTitle ?? "The agent did not answer."}</b> {exchange.error}</span>
+              </p>
             ) : exchange.answer === null ? (
               <div className="m sys">Sales Agent is writing…</div>
             ) : (

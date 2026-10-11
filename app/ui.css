@@ -1422,6 +1422,15 @@
   color: var(--yd-warn);
 }
 
+.console .test-chat__note--error {
+  align-self: stretch;
+  background: var(--yd-warn-bg);
+  border-radius: var(--yd-radius-md);
+  font-size: var(--yd-text-sm);
+  max-width: none;
+  padding: 10px 12px;
+}
+
 .console .test-chat__used {
   align-self: flex-end;
   border-left: 2px solid var(--yd-line-strong);

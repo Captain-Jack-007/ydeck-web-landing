@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Alert, Panel, SkeletonBlock, StatusBadge } from "@/components/account/ui";
+import { Alert, Panel, StatusBadge } from "@/components/account/ui";
 import * as creditsApi from "@/src/api/credits";
 import type { CreditLedgerItem, CreditPrice, CreditsOverview, CreditUsage } from "@/src/api/credits";
 import { formatDateTime } from "@/src/lib/format";
@@ -12,15 +12,21 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
  * Credits on the Billing page. Read-only: the server has no top-up or settings
  * routes yet, so there is nothing here to press.
  *
- * Three rules shape what is shown:
+ * Who sees it is decided by `creditsPanelVisible`: customers only once they are
+ * actually charged (`enforce`), and in `audit` mode YDeck staff alone. A
+ * workspace owner never sees would-be figures, which read as a bill.
  *
- *  - In `audit` mode nothing is charged. Usage is what the work would have
- *    cost, and every figure says so; the balance and the ledger are left out
- *    because both are empty by design and would read as "you have no credits".
+ * What is shown:
+ *
+ *  - In `audit` mode usage is what the work would have cost, and every figure
+ *    says so; the balance and the ledger are left out because both are empty by
+ *    design and would read as "you have no credits".
  *  - Viewers hold `credits.read` only. They get the balance and no breakdown,
  *    and the usage routes are not even called for them.
- *  - The panel never gets in the way of Billing. If credits cannot be loaded,
- *    or the server has them switched off, it renders nothing.
+ *  - The panel never gets in the way of Billing. If credits cannot be loaded it
+ *    renders nothing, and it renders nothing while it is still finding out
+ *    whether this person may see it: a loading box that then vanishes would
+ *    tell an owner there is something here they are not being shown.
  */
 export function CreditsPanel() {
   const enabled = useFeature("credits");
@@ -41,6 +47,11 @@ export function CreditsPanel() {
     void (async () => {
       try {
         const next = await creditsApi.getCreditsOverview(workspaceId, controller.signal);
+        if (!creditsApi.creditsPanelVisible(next)) {
+          // Nothing else is fetched for someone who will not be shown it.
+          if (!controller.signal.aborted) setStatus("hidden");
+          return;
+        }
         // Each of the rest may fail on its own; the balance is still worth showing.
         const [nextUsage, nextPrices, nextLedger] = await Promise.all([
           canSeeUsage
@@ -56,7 +67,7 @@ export function CreditsPanel() {
         setUsage(nextUsage);
         setPrices(nextPrices);
         setLedger(nextLedger);
-        setStatus(next.mode === "off" ? "hidden" : "ready");
+        setStatus("ready");
       } catch {
         if (!controller.signal.aborted) setStatus("hidden");
       }
@@ -64,15 +75,7 @@ export function CreditsPanel() {
     return () => controller.abort();
   }, [canSeeUsage, enabled, workspaceId]);
 
-  if (!enabled || !workspaceId || status === "hidden") return null;
-
-  if (status === "loading" || !overview) {
-    return (
-      <Panel title="Credits" description="What Sales Agent's work costs in this workspace.">
-        <SkeletonBlock rows={3} />
-      </Panel>
-    );
-  }
+  if (!enabled || !workspaceId || status !== "ready" || !overview) return null;
 
   const audit = overview.mode === "audit";
   const rows = creditsApi.usageByPurpose(usage);
@@ -86,8 +89,9 @@ export function CreditsPanel() {
   return (
     <Panel title="Credits" description="What Sales Agent's work costs in this workspace.">
       {audit ? (
-        <Alert tone="info" title="Nothing is charged yet">
-          Credits are being measured, not charged. The figures below are what the last 30 days would have cost.
+        <Alert tone="info" title="Staff view: nothing is charged yet">
+          Credits are being measured, not charged, and the workspace does not see this panel. The figures below
+          are what the last 30 days would have cost.
         </Alert>
       ) : null}
       {warning ? (
