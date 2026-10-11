@@ -43,6 +43,11 @@ export type SalesMessage = {
   deliveryStatus: DeliveryStatus;
   suggestionStatus: SuggestionStatus | null;
   safeErrorCode: string | null;
+  /**
+   * `handoff_notice`: the "we'll get back to you" template, sent in place of a
+   * reply. It is not something the agent wrote, so it is labelled differently.
+   */
+  purpose?: "handoff_notice" | null;
   /** Phase 2: who sent it, when the actor is a person. */
   author?: { type: MessageActor; user: { id: string; displayName: string | null } | null };
 };
@@ -121,6 +126,11 @@ export type SalesLead = {
   revision: number;
   createdAt: string;
   updatedAt: string;
+  /** Set by the agent. `ready_to_buy`: the customer said they will order. */
+  tags?: string[];
+  /** Why the lead was lost, when the agent marked it from the customer's own words. */
+  lostReason?: string | null;
+  lostReasonSetBy?: "agent" | "person" | null;
   /** Phase 2 list rows. */
   customer?: { displayName: string | null; username: string | null };
 };
@@ -208,10 +218,15 @@ export function returnConversationToAgent(workspaceId: string, conversationId: s
   );
 }
 
+/**
+ * `not-spam` returns a conversation the agent marked as spam to the inbox and
+ * has the agent answer the customer's last message. The agent will not mark
+ * that conversation as spam again.
+ */
 export function setConversationState(
   workspaceId: string,
   conversationId: string,
-  action: "close" | "reopen" | "block",
+  action: "close" | "reopen" | "block" | "not-spam",
   expectedRevision?: number,
 ) {
   return apiRequest<{ conversation: SalesConversation }>(
@@ -264,4 +279,22 @@ export function editAndSendSuggestion(
     `${basePath(workspaceId)}/suggestions/${encodeURIComponent(suggestionId)}/edit-and-send`,
     { method: "POST", body: input },
   );
+}
+
+/* --- Presentation ----------------------------------------------------------- */
+
+/**
+ * What the customer's last message was, in the agent's reading.
+ *
+ * Only the intents the agent acts on are named. The rest are free text the
+ * server may change, so they are not shown rather than shown raw.
+ */
+export function intentLabel(intent: string | null | undefined): string | null {
+  switch (intent) {
+    case "purchase_statement": return "Says they will buy";
+    case "lost_statement": return "Says they no longer need it";
+    case "other_statement": return "A statement, not a question";
+    case "spam": return "Spam";
+    default: return null;
+  }
 }

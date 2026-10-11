@@ -83,6 +83,16 @@ export type SalesLead = {
   nextActionSetByUserId: string | null;
   nextActionSetAt: string | null;
 
+  /**
+   * Why the lead was lost, when the agent marked it from the customer's own
+   * words: `bought_elsewhere`, `no_longer_needed` or `not_stated`. null for a
+   * stage a person chose.
+   */
+  lostReason?: string | null;
+  lostReasonSetBy?: SetBy;
+  /** Set by the agent. `ready_to_buy`: the customer said they will order. */
+  tags?: string[];
+
   /** The conversation's last message — "untouched since". */
   lastActivityAt: string | null;
   /** Set only while the conversation is waiting for a person. */
@@ -224,6 +234,25 @@ export function leadStatusTone(status: string): "ok" | "warn" | "crit" | "info" 
   if (status === "negotiation" || status === "handed_off") return "warn";
   if (status === "lost" || status === "spam" || status === "blocked") return "crit";
   return "idle";
+}
+
+/** The customer said they will order. The agent sets the tag; a person does not. */
+export function isReadyToBuy(lead: { tags?: string[] | null }): boolean {
+  return Boolean(lead.tags?.includes("ready_to_buy"));
+}
+
+/**
+ * Why a lead was lost, in words. null when there is nothing worth showing:
+ * no reason, or the agent could not tell one from what the customer wrote.
+ */
+export function lostReasonLabel(lead: { status?: string; lostReason?: string | null }): string | null {
+  if (lead.status !== "lost" || !lead.lostReason) return null;
+  switch (lead.lostReason) {
+    case "bought_elsewhere": return "Bought elsewhere";
+    case "no_longer_needed": return "No longer needed";
+    case "not_stated": return null;
+    default: return leadStatusLabel(lead.lostReason);
+  }
 }
 
 /** The mock shows fit as five dots; the server scores 0–100. */

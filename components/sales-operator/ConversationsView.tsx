@@ -16,6 +16,7 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
 import { notFound } from "next/navigation";
 import { initials } from "@/src/lib/initials";
 import { formatDateTime } from "@/src/lib/format";
+import { isReadyToBuy, lostReasonLabel } from "@/src/api/sales-operator/leads";
 
 /**
  * Conversations, ported from V.conversations() in
@@ -31,11 +32,15 @@ import { formatDateTime } from "@/src/lib/format";
  *
  * "Needs a person" comes from the server's own `needsAttention`. It is never
  * derived in the client from message text.
+ *
+ * Spam is the agent's call: it marks the conversation and sends nothing. Those
+ * conversations are closed, so they have a filter of their own, and "Not spam"
+ * returns one to the inbox and has the agent answer it.
  */
 
-type Filter = "all" | "human" | "agent";
+type Filter = "all" | "human" | "agent" | "spam";
 
-const FILTERS: [Filter, string][] = [["all", "All"], ["human", "Needs you"], ["agent", "Agent"]];
+const FILTERS: [Filter, string][] = [["all", "All"], ["human", "Needs you"], ["agent", "Agent"], ["spam", "Spam"]];
 
 const CONFLICT_MESSAGE = "Someone else just changed this. Reload to see the latest.";
 
@@ -58,6 +63,9 @@ function displayName(item: ConversationListItem) {
 /** Who sent a message, for the label under the bubble. */
 function authorLabel(message: SalesMessage, you: string) {
   if (message.actor === "customer") return "Customer";
+  // The "we'll get back to you" text is a template sent in place of a reply,
+  // not something the agent wrote for this customer, and is labelled as such.
+  if (message.actor === "ai_agent" && message.purpose === "handoff_notice") return "Sales Agent · automatic message";
   if (message.actor === "ai_agent") return "Sales Agent";
   if (message.actor === "system") return "System";
   return message.author?.user?.displayName ?? you;
@@ -93,7 +101,9 @@ export function ConversationsView() {
     // The server has no derived `state` filter yet, so "needs you" uses the
     // flag it does expose and "agent" is the complement, filtered client-side
     // over the page we already have.
-    filter === "human" ? { needsAttention: true, limit: 30 } : { limit: 30 }
+    filter === "human"
+      ? { needsAttention: true, limit: 30 }
+      : filter === "spam" ? { status: "spam" as const, limit: 30 } : { limit: 30 }
   ), [filter]);
 
   const loadList = useCallback(async () => {
@@ -167,12 +177,17 @@ export function ConversationsView() {
     }
   }, [loadDetail, loadList]);
 
-  const visible = items.filter((item) => (
-    filter === "all" ? true : filter === "human" ? item.needsAttention : !item.needsAttention
-  ));
+  const visible = items.filter((item) => {
+    if (filter === "spam") return item.status === "spam";
+    // The unfiltered list still returns spam; it belongs under its own filter.
+    if (item.status === "spam") return false;
+    return filter === "all" ? true : filter === "human" ? item.needsAttention : !item.needsAttention;
+  });
 
   const conversation = detail?.conversation ?? null;
   const current = items.find((item) => item.id === currentId) ?? null;
+  const isSpam = (conversation?.status ?? current?.status) === "spam";
+  const intent = conversationsApi.intentLabel(conversation?.detectedIntent);
   // Only the person holding the conversation may send. An admin can take it
   // over first; nobody types into someone else's conversation.
   const heldByMe = Boolean(conversation?.manualTakeoverActive && conversation.assignedManagerId === user?.id);
@@ -208,7 +223,7 @@ export function ConversationsView() {
     notFound();
   }
 
-  if (listStatus === "ready" && items.length === 0) {
+  if (listStatus === "ready" && items.length === 0 && filter === "all") {
     const hasChannel = connections.length > 0;
     return (
       <div className="card">
@@ -243,7 +258,14 @@ export function ConversationsView() {
                   key={key}
                   type="button"
                   aria-pressed={filter === key}
-                  onClick={() => setFilter(key)}
+                  onClick={() => {
+                    if (key === filter) return;
+                    // Spam and the inbox are different lists. Clearing the
+                    // selection lets the new list open its own first thread
+                    // instead of leaving the other list's thread beside it.
+                    if (key === "spam" || filter === "spam") setCurrentId(null);
+                    setFilter(key);
+                  }}
                 >
                   {label}
                 </button>
@@ -307,7 +329,9 @@ export function ConversationsView() {
                     {current.channel.accountName ?? current.channel.provider}
                   </div>
                 </div>
-                {current.needsAttention
+                {isSpam
+                  ? <span className="pill idle">Marked as spam</span>
+                  : current.needsAttention
                   ? <span className="pill crit">Needs a person</span>
                   : heldByMe
                     ? <span className="pill warn">You have this chat</span>
@@ -315,7 +339,19 @@ export function ConversationsView() {
                       ? <span className="pill warn">Someone else has this chat</span>
                       : <span className="pill ok">Agent replying</span>}
                 <div className="end">
-                  {heldByMe ? (
+                  {isSpam ? (
+                    <button
+                      className="btn"
+                      type="button"
+                      disabled={busy !== null || !canManage}
+                      title={canManage ? "Return it to the inbox. Sales Agent answers the last message." : "Only owners and admins can do this"}
+                      onClick={() => void run("not-spam", () => conversationsApi.setConversationState(
+                        workspaceId!, current.id, "not-spam", conversation?.revision,
+                      ))}
+                    >
+                      Not spam
+                    </button>
+                  ) : heldByMe ? (
                     <button
                       className="btn"
                       type="button"
@@ -436,11 +472,13 @@ export function ConversationsView() {
               placeholder={
                 windowClosed
                   ? "The 24-hour reply window has closed"
-                  : heldByMe
+                  : isSpam
+                  ? "Marked as spam. Nothing is sent to this customer."
+                : heldByMe
                     ? `Reply to ${current ? displayName(current) : "the customer"} as ${you}`
                     : "Take over to reply as your team"
               }
-              disabled={!heldByMe || windowClosed || busy !== null}
+              disabled={!heldByMe || windowClosed || isSpam || busy !== null}
               aria-label="Reply"
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey && draft.trim()) {
@@ -452,7 +490,7 @@ export function ConversationsView() {
             <button
               className="btn primary"
               type="button"
-              disabled={!heldByMe || windowClosed || busy !== null || !draft.trim()}
+              disabled={!heldByMe || windowClosed || isSpam || busy !== null || !draft.trim()}
               title={windowClosed ? "Meta closes the reply window 24 hours after the customer's last message." : undefined}
               onClick={() => void sendDraft()}
             >
@@ -466,7 +504,16 @@ export function ConversationsView() {
             <h3>Lead</h3>
             {detail?.lead ? (
               <div className="kv">
-                <div><span>Stage</span><b><span className="pill idle">{detail.lead.status.replaceAll("_", " ")}</span></b></div>
+                <div>
+                  <span>Stage</span>
+                  <b>
+                    <span className="pill idle">{detail.lead.status.replaceAll("_", " ")}</span>
+                    {isReadyToBuy(detail.lead) ? <span className="lead-tag">Ready to buy</span> : null}
+                  </b>
+                </div>
+                {lostReasonLabel(detail.lead) ? (
+                  <div><span>Why it was lost</span><b>{lostReasonLabel(detail.lead)}</b></div>
+                ) : null}
                 <div><span>Score</span><b className="tnum">{detail.lead.score}</b></div>
                 {detail.lead.nextAction ? <div><span>Next action</span><b>{detail.lead.nextAction}</b></div> : null}
               </div>
@@ -474,6 +521,15 @@ export function ConversationsView() {
               <p className="muted" style={{ margin: 0 }}>Not a lead yet.</p>
             )}
           </div>
+
+          {/* The agent's reading of the customer's last message, shown only for
+              the readings it acts on. */}
+          {intent ? (
+            <div>
+              <h3>Last message</h3>
+              <p style={{ margin: 0, fontSize: 13.5 }}>{intent}</p>
+            </div>
+          ) : null}
 
           {/* "Why the agent stopped" and the agent trail need an escalation
               record and a decision trail the server does not store yet

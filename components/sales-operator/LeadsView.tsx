@@ -236,6 +236,9 @@ export function LeadsView() {
                         <span className="av">{initials(name)}</span>
                         <span style={{ minWidth: 0 }}>
                           {name}
+                          {leadsApi.isReadyToBuy(lead) ? (
+                            <span className="lead-tag" title="The customer said they will order.">Ready to buy</span>
+                          ) : null}
                           {nextAction ? (
                             <small className={`lead-next${lead.nextActionSetBy === "agent" ? " lead-next--agent" : ""}`}>
                               {lead.nextActionSetBy === "agent" ? <Icon name="i-info" size={12} /> : null}
@@ -287,6 +290,14 @@ export function LeadsView() {
                           {leadsApi.leadStatusLabel(lead.status)}
                         </span>
                       )}
+                      {/* Only the agent records a reason, from what the customer
+                          wrote; a stage a person chose has none to show. */}
+                      {leadsApi.lostReasonLabel(lead) ? (
+                        <small className="lead-lost">
+                          {leadsApi.lostReasonLabel(lead)}
+                          {lead.lostReasonSetBy === "agent" ? " · from the chat" : ""}
+                        </small>
+                      ) : null}
                     </td>
                     <td>
                       <span className="score" aria-label={`Fit ${lead.score} of 100`}>
