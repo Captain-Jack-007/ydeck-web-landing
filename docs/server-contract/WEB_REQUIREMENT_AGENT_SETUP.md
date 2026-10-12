@@ -49,3 +49,39 @@ is the list of things the console could not fix by itself.
 - **Locally credits are `off`,** so `audit` and `enforce` were not seen on a real
   server. In `off` mode `GET /credits/usage` still answers with
   `basis: "would_be"`.
+
+## 4. Found while building the lighter setup and the test chat (12 October 2026)
+
+Sections 1 and 2 are fixed on the server (changelog, "Fixes from the console's
+real-server pass"). These were found afterwards, using the new Agent setup page
+and "Try your agent" against the local server, and are fixed there too
+(changelog, "Lighter setup").
+
+| # | What was wrong | What the server does now |
+|---|---|---|
+| 4.1 | **Facts the agent approved by itself were not used.** A learned source stays "awaiting review" as a whole, and that held back every fact of it, including the ones the low-risk rule had approved. Asked "Where are you?", the test chat flagged the question as having no approved answer while the address sat approved in the knowledge card. | A fact approved on its own (`approvedBy` `auto` or `person`) is used while its source awaits its first review. Un-approving, rejecting, switching off or deleting a source still withdraws all of its facts. |
+| 4.2 | **"Where are you?" and "Are you open on Sunday?" found nothing** even with the address and hours approved: the test picked facts by shared words, and those questions share none with an address or opening hours. | They find the address and the hours, in English, Russian and both Uzbek scripts. |
+| 4.3 | **The chat could not say how many test messages are left before the first one was sent.** The count came back only with an answer. | `GET /agent-setup/readiness` has `testChat: { limit, used, remaining, resetsAt }`. |
+| 4.4 | **Uzbek Cyrillic made from Latin was misspelled:** "yoʻq" came out as "ёъқ" (it is "йўқ"), "informatsiya" as "информатсия". This is the text a customer reads when the owner wrote only the Latin script. | Spelled right, and `npm run migrate:uzbek-placeholders` rewrites stored automatic texts that were written the old way. |
+| 4.5 | **A Russian or Uzbek complaint was answered in English.** "Заказ пришёл сломанным, и никто не отвечает. Это ужасно!" came back with `language: "unknown"` and the English "I'm sorry about this…". The detector knew shop words, not everyday ones. | Detected as Russian, Uzbek Latin or Uzbek Cyrillic, and answered in that language. |
+
+### Still open
+
+- **No AI model is configured locally,** so `POST /agent-setup/test` answers
+  `503 MODEL_NOT_CONFIGURED` for anything that needs one. The screenshots of a
+  conversation were taken with a second copy of the same server pointed at a
+  stand-in model that answers from the prompt's approved evidence. The console,
+  the routes, the grounding and the decisions were the real ones; only the
+  sentence the model writes was not. Worth one pass with a real key before
+  release, mainly for the Uzbek Cyrillic replies.
+- **A question in Uzbek Cyrillic does not find knowledge written in Uzbek Latin.**
+  "Етказиб бериш қанча?" was flagged as having no approved answer while
+  "Yetkazib berish qancha?" is answered from the delivery source. Retrieval
+  compares the scripts as written. Matching on one script (transliterate the
+  question, or index both) would fix it.
+- **Answers written from a source's text name the source, not a fact,** so
+  "Fix this" can only open the source. Per-passage detail would let the owner
+  see which sentence was used.
+- **The explanation under a "Needs attention" item** (`operational.attention.items[].explanation`)
+  comes in English whatever the person's language. A code per item, or the
+  text in the person's `preferredLanguage`, would let it be translated.

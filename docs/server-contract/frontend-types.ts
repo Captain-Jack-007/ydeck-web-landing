@@ -1168,6 +1168,11 @@ export interface AgentReadiness {
    * never a checkbox.
    */
   optional: Array<{ key: AgentReadinessOptionalKey; done: boolean; usingDefault: boolean; action: string }>;
+  /**
+   * Today's test messages (UTC day, shared by every test entry point), so the test chat can show
+   * "37 of 50 left today" before the first message. Absent on a server older than 2026-10-12.
+   */
+  testChat?: { limit: number; used: number; remaining: number; resetsAt: string };
 }
 
 /**
