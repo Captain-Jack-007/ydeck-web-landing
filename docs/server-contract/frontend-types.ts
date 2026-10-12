@@ -805,8 +805,21 @@ export interface Message {
   createdAt: IsoDateTime;
   deliveryStatus: DeliveryStatus;
   suggestionStatus: SuggestionStatus | null;
+  /** LIVE. What the message is for; label it by this, never by reading the text. */
+  purpose: MessagePurpose;
   safeErrorCode: string | null;
 }
+
+/**
+ * LIVE. `holding_message`: the "we'll get back to you" template sent in place of a reply.
+ * `will_buy_check_in`: the one check-in to a customer who said they will buy. `follow_up`: a scheduled
+ * follow-up, or the answer sent to a waiting customer once the knowledge was approved. `agent_draft`: waiting
+ * for a person, or discarded. `human`: written by a member. New values may be added: treat an unknown one as
+ * `agent_reply` for an agent message.
+ */
+export type MessagePurpose =
+  | 'customer' | 'agent_reply' | 'agent_draft' | 'holding_message' | 'will_buy_check_in' | 'follow_up'
+  | 'human' | 'note' | 'system';
 
 /** Oldest-first within a page; `nextCursor` pages to older messages. */
 export type MessagePage = CursorPage<Message>;
@@ -1128,6 +1141,13 @@ export type KnowledgeDisplayGroup = 'products' | 'prices' | 'delivery' | 'paymen
 /**
  * LIVE. `POST /agent-setup/test` `{ message }`. Never sends or stores a message. 50 a day per workspace, then
  * `429 TEST_CHAT_LIMIT_REACHED` with `details { limit, used, resetsAt }`.
+ *
+ * Errors say why, with a message an owner can read (show `error.message`):
+ *   409 NO_KNOWLEDGE_YET       nothing approved to answer from; not counted
+ *   503 MODEL_NOT_CONFIGURED   no AI model is connected on this server; not counted; not retryable
+ *   503 MODEL_UNAVAILABLE      the model did not answer; not counted; retryable
+ *   429 TEST_CHAT_LIMIT_REACHED
+ * A test the server could not run (any 5xx) is given back to the daily allowance.
  */
 export interface AgentSetupTestResponse extends AgentPreviewResponse {
   /** Approved facts the answer was written from. Best effort in Phase 1. */
@@ -1160,6 +1180,11 @@ export interface CreditsOverview {
   billingPeriodEnd: IsoDateTime | null;
   warning: CreditWarning | null;
   mode: CreditsMode;
+  /**
+   * LIVE. The signed-in person is YDeck staff (an active admin). Show audit-mode figures to staff only:
+   * to a workspace owner a would-be charge reads as a bill. Reading it writes no admin audit record.
+   */
+  viewerIsInternal: boolean;
   /** Held for model calls in progress. */
   reserved?: number;
   /** Spending order; a used-up allowance stays listed with `remaining: 0`. */
@@ -1331,6 +1356,11 @@ export interface KnowledgeSource {
   content?: { text: string } | { entries: KnowledgeQaEntry[] } | null;
   /** GET by id only. `origin`: 'pasted_text' | 'manual_qa' | 'upload' | 'website' | 'instagram' | … */
   provenance?: { origin?: string; [key: string]: unknown };
+  /**
+   * LIVE. Only on the answer to an upload or a create whose content is already a source: nothing was created,
+   * this is the existing source. `POST /knowledge/upload` then answers 200, not 201.
+   */
+  duplicate?: true;
 }
 
 export interface KnowledgeSourceList {
@@ -2100,7 +2130,12 @@ export type RealtimeEventType =
   /** No longer emitted (Stage 1): watch `attention` on conversation events. Kept so old handlers type-check. */
   | 'handoff.requested'
   | 'channel.updated'
-  | 'lead.updated';
+  | 'lead.updated'
+  | 'credits.updated'
+  | 'credits.alert'
+  | 'knowledge.follow_up.progress'
+  | 'knowledge.source.updated'
+  | 'knowledge.fact.proposed';
 
 export interface WorkspaceSubscribeRequest {
   workspaceId: Id;
@@ -2224,7 +2259,52 @@ export type WorkspaceEvent =
   | DraftCreatedEvent
   | HandoffRequestedEvent
   | ChannelUpdatedEvent
-  | LeadUpdatedEvent;
+  | LeadUpdatedEvent
+  | CreditsUpdatedRealtimeEvent
+  | CreditsAlertEvent
+  | KnowledgeFollowUpProgressEvent
+  | KnowledgeSourceUpdatedEvent
+  | KnowledgeFactProposedEvent;
+
+/** LIVE. Needs `credits.read`. The spendable balance changed. */
+export type CreditsUpdatedRealtimeEvent = RealtimeEventBase<'credits.updated', CreditsUpdatedEvent>;
+
+/**
+ * LIVE. Needs `credits.read`. Sent once when the balance drops into a more serious level (20% left, 5% left,
+ * none left), and only while credits are charged (`enforce`). Not sent for staying at a level or for a top-up.
+ */
+export type CreditsAlertEvent = RealtimeEventBase<'credits.alert', {
+  type: Exclude<CreditWarningType, 'forecast_3_days'>;
+  severity: CreditWarning['severity'];
+  messageKey: string;
+  balance: number;
+}>;
+
+/** LIVE. Needs `knowledge.read`. Counts so far for one waiting-customers job. */
+export type KnowledgeFollowUpProgressEvent = RealtimeEventBase<'knowledge.follow_up.progress', WaitingCustomersProgress>;
+
+/**
+ * LIVE. Needs `knowledge.read`. A source moved a step on its way to being readable: `indexing` (25),
+ * `extracting` (60), then `ready` or `failed` (100). Ids and counts only: refetch the source.
+ */
+export type KnowledgeSourceUpdatedEvent = RealtimeEventBase<'knowledge.source.updated', {
+  sourceId: Id;
+  stage: 'indexing' | 'extracting' | 'ready' | 'failed';
+  /** 0–100. */
+  progress: number;
+  factCount: number | null;
+  errorCode: string | null;
+}>;
+
+/**
+ * LIVE. Needs `knowledge.read`. Reading a source left facts for the owner. One event per reading, with
+ * counts, not one per fact.
+ */
+export type KnowledgeFactProposedEvent = RealtimeEventBase<'knowledge.fact.proposed', {
+  sourceId: Id | null;
+  proposed: number;
+  autoApproved: number;
+}>;
 
 /** Lookup helper: `WorkspaceEventOf<'lead.updated'>`. */
 export type WorkspaceEventOf<T extends RealtimeEventType> = Extract<WorkspaceEvent, { type: T }>;

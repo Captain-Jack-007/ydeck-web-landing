@@ -1,5 +1,21 @@
 # Web console API — changelog
 
+## Fixes from the console's real-server pass (local, not deployed)
+
+From `docs/server-contract/WEB_REQUIREMENT_AGENT_SETUP.md` in the console repo. Types: `frontend-types.ts`.
+
+- **Uzbek Cyrillic placeholders.** Transliteration leaves anything inside `{…}` as written (`{business}`, `{hours}`). Built-in texts are right as soon as this runs; stored automatic texts are repaired by `npm run migrate:uzbek-placeholders` (`-- --dry-run` to count first).
+- **Upload file names** are read as UTF-8: `Прайс мебель.xlsx` is no longer mojibake in `title` and `file.filename`. The separate `title` field is still accepted and still wins.
+- **`purpose` on every message** (`MessagePurpose`): `customer`, `agent_reply`, `agent_draft`, `holding_message`, `will_buy_check_in`, `follow_up`, `human`, `note`, `system`.
+- **Test allowance.** A test the server could not run (any 5xx) no longer uses up the daily 50, on every test entry point: `POST /agent-setup/test`, `POST /agent/preview`, `POST /company-knowledge/test` and the `company-knowledge-test:invoke` socket event.
+- **Test errors** on `POST /agent-setup/test`: `409 NO_KNOWLEDGE_YET`, `503 MODEL_NOT_CONFIGURED`, `503 MODEL_UNAVAILABLE`, `429 TEST_CHAT_LIMIT_REACHED`, each with a readable `message`. The real cause is logged (`SalesOperator.CompanyKnowledgeTestFailed`, fields `failure` and `cause`). `POST /company-knowledge/test` and the socket event keep `COMPANY_KNOWLEDGE_TEST_UNAVAILABLE`.
+- **Duplicate upload.** `POST /knowledge/upload` with content that is already a source answers `200` with that source and `duplicate: true` (it was `201`). `POST /knowledge` returns `duplicate: true` too and keeps its status.
+- **`GET /credits`** has `viewerIsInternal` (an active admin), for every role. No admin audit record is written.
+- **Events.** New: `knowledge.source.updated` (`stage`, `progress` 0–100), `knowledge.fact.proposed` (counts), both needing `knowledge.read`. `credits.alert` is now emitted: once when the balance drops into a more serious level, in `enforce` mode only. `RealtimeEventType` now lists these and `credits.updated`, `knowledge.follow_up.progress`.
+- **Realtime CORS.** `/realtime` allows the origins in `AUTH_ALLOWED_WEB_ORIGINS`, the same list that lets the console refresh its session. The console's origin must be in it (development: `http://localhost:3005` is by default).
+
+**Deploy:** `npm run migrate:uzbek-placeholders`, build, restart. Desktop: see `docs/desktop-changes.md`.
+
 ## Agent setup, phase 1 (local, not deployed)
 
 Details and examples: `docs/agent-setup/audit-and-plan.md`, section 10. Types: `frontend-types.ts`, "agent setup".
