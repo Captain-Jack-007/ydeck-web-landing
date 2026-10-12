@@ -1051,6 +1051,17 @@ export interface AgentBehaviour {
    */
   beforeFlagging: { askClarifyingQuestion: boolean; askForContact: boolean };
   /**
+   * LIVE. Low-risk facts (name, address, hours, contacts, product and service names and descriptions,
+   * languages) are approved without the owner when they come from the shop's own material with high
+   * confidence and conflict with nothing. Money and policy facts are always proposed. Default on.
+   */
+  autoApproveLowRisk: boolean;
+  /**
+   * LIVE. The agent may learn from what the team wrote to customers (never from customers' messages), with
+   * personal details removed; what it learns is proposed, never approved automatically. Default on.
+   */
+  learnFromTeamReplies: boolean;
+  /**
    * One check-in to a customer who said they will buy and then went quiet: about 20 hours after their last
    * message, only inside the messaging window, never a second one. On unless switched off.
    */
@@ -1115,32 +1126,88 @@ export interface AgentBehaviourPatch {
    */
   holdingMessage?: { enabled?: boolean; texts?: Partial<Record<AgentSetupLanguage, string>>; personTexts?: Partial<Record<AgentSetupLanguage, string>> };
   beforeFlagging?: { askClarifyingQuestion?: boolean; askForContact?: boolean };
+  autoApproveLowRisk?: boolean;
+  learnFromTeamReplies?: boolean;
   /** 422 PERSONA_SETTING_INVALID for a text that mentions a person or claims to be one. */
   willBuyCheckIn?: { enabled?: boolean; texts?: Partial<Record<AgentSetupLanguage, string>> };
   templates?: Partial<Record<'greeting' | 'disclosure' | 'outOfHours', Partial<Record<AgentSetupLanguage, string>>>>;
   expectedRevision?: number;
 }
 
-export type AgentReadinessKey = 'business_basics' | 'source_processed' | 'facts_reviewed' | 'tone_set' | 'holding_message_set' | 'tested' | 'channel_connected';
+/** The four required steps, in the order they happen. */
+export type AgentReadinessKey = 'channel_connected' | 'learning_done' | 'money_facts_confirmed' | 'tested';
+/** Settings the agent works without. */
+export type AgentReadinessOptionalKey = 'tone' | 'business_basics' | 'holding_message';
 
-/** LIVE. `GET /agent-setup/readiness`. `score` is the sum of the weights of the done items (0–100). */
+/**
+ * LIVE. `GET /agent-setup/readiness`. Setup is light: four required steps, everything else optional.
+ * `score` is the sum of the weights of the done required items (0–100); optional items never count.
+ *
+ * `detail` per item:
+ *   channel_connected      { connected }
+ *   learning_done          { sourcesRead, sourcesReading, state, progress }  automatic: show a bar, not a button.
+ *                          state: not_started | learning | done | learning_more (done, and still reading more).
+ *                          progress: 0–100.
+ *   money_facts_confirmed  { toConfirm }  proposed facts with `risk: "money"`. Not done before anything is read.
+ *   tested                 { sent, needed }
+ */
 export interface AgentReadiness {
   score: number;
   items: Array<{
     key: AgentReadinessKey;
     done: boolean;
     weight: number;
-    /** Where to send the owner: edit_business_profile, add_source, review_facts, edit_behaviour, open_test, connect_channel. */
+    /** Where to send the owner: connect_channel, add_source, confirm_money_facts, open_test. */
     action: string;
-    detail?: Record<string, number | null>;
+    required: true;
+    detail: Record<string, number | string | boolean | null>;
   }>;
+  /**
+   * `done`: the owner changed it. `usingDefault`: the built-in tone, no business basics entered, or the
+   * built-in holding message is in use, and the agent works with it. Show "Using default" / "Customised",
+   * never a checkbox.
+   */
+  optional: Array<{ key: AgentReadinessOptionalKey; done: boolean; usingDefault: boolean; action: string }>;
+}
+
+/**
+ * LIVE. `POST /agent-setup/learn` `{}` -> 202. The agent learns by itself when a channel connects (its
+ * Instagram profile and posts, and what the team already wrote to customers); this starts the same run by
+ * hand. It runs in the background; readiness shows how far it got. `started: false`: a run is in progress.
+ */
+export interface AutoLearningStartResponse {
+  started: boolean;
+  state: {
+    startedAt: IsoDateTime | null;
+    finishedAt: IsoDateTime | null;
+    steps: Partial<Record<'instagram' | 'teamReplies', 'pending' | 'running' | 'done' | 'skipped' | 'failed'>>;
+  } | null;
 }
 
 export type KnowledgeDisplayGroup = 'products' | 'prices' | 'delivery' | 'payment' | 'returns' | 'hours_contacts' | 'policies' | 'other';
 
+/** What the agent would do with the message. */
+export type AgentTestDecision = 'replied' | 'clarifying_question' | 'flagged' | 'spam';
+export type TestCustomerLanguage = 'auto' | 'uz-Latn' | 'uz-Cyrl' | 'ru' | 'en';
+
+/** LIVE. `POST /agent-setup/test`. */
+export interface AgentSetupTestRequest {
+  message: string;
+  /** The test conversation to continue. Leave out to start one; an unknown or expired id starts one too. */
+  sessionId?: string;
+  /** The language the customer writes in; the reply is in it. Default `auto`: read from the message. */
+  customerLanguage?: TestCustomerLanguage;
+}
+
 /**
- * LIVE. `POST /agent-setup/test` `{ message }`. Never sends or stores a message. 50 a day per workspace, then
- * `429 TEST_CHAT_LIMIT_REACHED` with `details { limit, used, resetsAt }`.
+ * LIVE. `POST /agent-setup/test`: a test conversation. The owner writes as a customer; the answer is what
+ * the agent would send on a channel, from approved knowledge only. The last 20 turns are kept per session
+ * for 24 hours after the last message, so follow-ups and the agent's one clarifying question work as in a
+ * real chat. `DELETE /agent-setup/test/{sessionId}` forgets the conversation (204, also when it is already gone).
+ *
+ * Never sends, queues or stores a message; no conversation, lead or customer is read or changed.
+ * 50 messages a day per workspace, shared with the other tests, then `429 TEST_CHAT_LIMIT_REACHED` with
+ * `details { limit, used, resetsAt }`.
  *
  * Errors say why, with a message an owner can read (show `error.message`):
  *   409 NO_KNOWLEDGE_YET       nothing approved to answer from; not counted
@@ -1149,10 +1216,27 @@ export type KnowledgeDisplayGroup = 'products' | 'prices' | 'delivery' | 'paymen
  *   429 TEST_CHAT_LIMIT_REACHED
  * A test the server could not run (any 5xx) is given back to the daily allowance.
  */
-export interface AgentSetupTestResponse extends AgentPreviewResponse {
-  /** Approved facts the answer was written from. Best effort in Phase 1. */
+export interface AgentSetupTestResponse extends Omit<AgentPreviewResponse, 'decision'> {
+  /** Send it back with the next message. */
+  sessionId: string;
+  /**
+   * replied: the agent's answer. clarifying_question: the question named no product, and the agent asked
+   * which one (once; the next message is read together with it). flagged: `reply` is what the customer gets
+   * while the question waits (the holding message when it is on, otherwise the agent's own "I'll check").
+   * spam: `reply` is null; the agent says nothing.
+   */
+  decision: AgentTestDecision;
+  /** Why the team would be notified, or null. */
+  wouldFlag: { reasonCode: AttentionReason; reasonText: string } | null;
+  /** Approved facts the answer was written from. */
   factsUsed: Array<{ id: Id; text: string; category: KnowledgeDisplayGroup; sources: Array<{ id: Id | null; name: string }> }>;
+  /** Passages of approved sources the answer drew on, per source. */
+  passagesUsed: Array<{ sourceId: Id; sourceName: string; count: number }>;
   sourcesUsed: Array<{ id: Id; name: string }>;
+  /** What a real reply like this would cost. Information only: a test is never charged. */
+  wouldCharge: { credits: number; purpose: 'agent_reply'; basis: 'charged' | 'would_be' };
+  /** Customer messages in this session so far, this one included. */
+  turn: number;
   testsRemainingToday: number;
 }
 
@@ -1492,6 +1576,20 @@ export interface CompanyKnowledgeFact {
   topic: InterviewTopic | null;
   /** NEW (interview). Prices, delivery area, returns and guarantees: never bulk-approved. */
   sensitive: boolean;
+  /**
+   * LIVE. `money`: prices, discounts, delivery costs and terms, payment methods and transfer details,
+   * returns and warranty, stock promises, and anything with an amount in it. Always confirmed by the owner:
+   * show these first, with Confirm / Edit / Reject. `low`: may be approved automatically. `other`: proposed.
+   */
+  risk: 'money' | 'low' | 'other';
+  /**
+   * LIVE. Who approved it. `auto`: the low-risk rule; show an "Auto" label and Undo
+   * (`POST /company-knowledge/facts/{id}/undo-auto-approval` `{}`: back to proposed, and never approved
+   * automatically again). null while not approved, and on facts approved before this was recorded.
+   */
+  approvedBy: 'auto' | 'person' | null;
+  /** LIVE. With `approvedBy: "auto"`: the rule, as `low_risk:<category>`. */
+  autoApprovalRule: string | null;
   extractedAt: IsoDateTime;
   approvedAt: IsoDateTime | null;
   updatedAt: IsoDateTime | null;

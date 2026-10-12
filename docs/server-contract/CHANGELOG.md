@@ -1,5 +1,19 @@
 # Web console API — changelog
 
+## Lighter setup (local, not deployed)
+
+Setup is light: the agent handles the conversation itself and learns the shop's facts on its own; the owner only confirms what involves money. Types: `frontend-types.ts`, "agent setup".
+
+- **Readiness is four required steps** (`GET /agent-setup/readiness`, a changed shape): `channel_connected` (30), `learning_done` (25), `money_facts_confirmed` (25), `tested` (20). Every item has `required: true` and a `detail`. `business_basics`, `tone` and `holding_message` moved to a new `optional` list with `done` and `usingDefault`; they never count towards the score. The old keys `source_processed`, `facts_reviewed`, `tone_set`, `holding_message_set` are gone.
+- **The agent learns by itself when a channel connects** (Meta and Telegram confirmation): the Instagram profile-and-posts import, then what the team already wrote to customers. In the background; the connection never fails because of it. `learning_done.detail` shows `state` and `progress`. `POST /agent-setup/learn` `{}` (202) starts the same run by hand. Existing imports, with their limits and usage logging.
+- **Learning from team replies** makes a source titled "What your team told customers". Only messages a member wrote and sent; never a customer's message, never the agent's own replies, not spam or blocked conversations. E-mail addresses, links, handles, phone and card numbers, order numbers and the greeted name are removed before a model reads it. Its facts are never approved automatically. New setting `learnFromTeamReplies` (default on).
+- **Auto-approval by risk** (setting `autoApproveLowRisk`, default on). A fact has `risk`: `money`, `low` or `other`. Low risk, from the shop's own source (profile, website, the owner's file or text), confidence 0.8 or more, no conflict, not time-limited: approved at once with `approvedBy: "auto"` and `autoApprovalRule: "low_risk:<category>"`. Money and policy facts, and everything else, are proposed as before. `POST /company-knowledge/facts/{id}/undo-auto-approval` returns one to proposed; it is then never auto-approved again. Rejecting or disabling an auto-approved fact counts as undoing it. A person's approval or edit sets `approvedBy: "person"`.
+- **`knowledge.fact.proposed`** now carries the real counts: `proposed` and `autoApproved`.
+- **The test is a conversation.** `POST /agent-setup/test` accepts `{ sessionId?, message, customerLanguage? }` and answers with `sessionId`, `decision` (`replied`, `clarifying_question`, `flagged`, `spam`), `wouldFlag`, `factsUsed`, `passagesUsed`, `wouldCharge` and `turn`. The last 20 turns are kept per session for 24 hours. `DELETE /agent-setup/test/{sessionId}` forgets it. A flagged reply is what the customer would get (the holding message when on, otherwise "I'll check"), never the unsupported answer. `decision: "escalated"` is no longer returned by this route (`POST /agent/preview` is unchanged).
+- **Built-in defaults are valid settings.** Nothing optional blocks readiness. The built-in tone is still "Professional, concise, helpful, and transparent."; it was not changed to the friendly preset, because Desktop and existing workspaces read the same default.
+
+**Deploy:** build, restart. No data migration: `risk` is worked out from each fact, and facts approved before this have `approvedBy: null`. Desktop: see `docs/desktop-changes.md`.
+
 ## Fixes from the console's real-server pass (local, not deployed)
 
 From `docs/server-contract/WEB_REQUIREMENT_AGENT_SETUP.md` in the console repo. Types: `frontend-types.ts`.
