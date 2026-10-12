@@ -4,8 +4,10 @@ import { Icon } from "@/components/console/IconSprite";
 import { ConfirmationDialog } from "@/components/account/ui";
 import { useState } from "react";
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
+import type { MessageKey } from "@/src/i18n/keys";
 import { formatDateTime } from "@/src/lib/format";
 import { isChannelConnected } from "@/src/lib/sales-operator-channels";
+import { useI18n } from "@/src/providers/i18n-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
@@ -31,12 +33,12 @@ function channelHealth(channel: SalesChannelConnection, now: number): Health {
   return "ok";
 }
 
-const STATUS: Record<Health, [tone: string, label: string]> = {
-  ok: ["ok", "Connected"],
-  paused: ["warn", "Paused"],
-  expiring: ["warn", "Authorization expiring"],
-  error: ["crit", "Not receiving messages"],
-  unknown: ["idle", "Unknown"],
+const STATUS: Record<Health, [tone: string, label: MessageKey]> = {
+  ok: ["ok", "channels.health.ok"],
+  paused: ["warn", "channels.health.paused"],
+  expiring: ["warn", "channels.health.expiring"],
+  error: ["crit", "channels.health.error"],
+  unknown: ["idle", "channels.health.unknown"],
 };
 
 function ChannelCard({ channel }: { channel: SalesChannelConnection }) {
@@ -45,6 +47,8 @@ function ChannelCard({ channel }: { channel: SalesChannelConnection }) {
     testConnection, refreshAuthorization, pauseConnection, resumeConnection,
     setAutomatedReplies, disconnectConnection,
   } = useSalesOperatorChannels();
+  const { t, locale } = useI18n();
+  const when = (value?: string | null) => formatDateTime(value, locale);
   const [disconnectOpen, setDisconnectOpen] = useState(false);
   const [automationOpen, setAutomationOpen] = useState(false);
 
@@ -56,21 +60,21 @@ function ChannelCard({ channel }: { channel: SalesChannelConnection }) {
   // The mock shows one inline alert for the state that needs an action.
   const alert = health === "expiring" ? {
     tone: "warn", icon: "i-clock",
-    title: `Authorization expires ${formatDateTime(channel.authorizationExpiresAt)}`,
-    body: "Refresh it to keep messages flowing. It takes one click and a Meta sign-in.",
-    action: "Refresh authorization",
+    title: t("channels.alert.expiring.title", { date: when(channel.authorizationExpiresAt) }),
+    body: t("channels.alert.expiring.text"),
+    action: t("channels.action.refresh"),
     run: () => void refreshAuthorization(channel.id),
   } : health === "error" ? {
     tone: "crit", icon: "i-alert",
-    title: channel.safeErrorMessage ?? "Messages stopped arriving",
-    body: "Meta returned an error for this account. Test the connection; if it fails, refresh authorization.",
-    action: "Test connection",
+    title: channel.safeErrorMessage ?? t("channels.alert.error.title"),
+    body: t("channels.alert.error.text"),
+    action: t("channels.action.test"),
     run: () => void testConnection(channel.id),
   } : paused ? {
     tone: "warn", icon: "i-clock",
-    title: "Channel paused",
-    body: "New messages are kept for your team. Sales Agent won't reply until you resume.",
-    action: "Resume",
+    title: t("channels.alert.paused.title"),
+    body: t("channels.alert.paused.text"),
+    action: t("channels.action.resume"),
     run: () => void resumeConnection(channel.id),
   } : null;
 
@@ -79,22 +83,22 @@ function ChannelCard({ channel }: { channel: SalesChannelConnection }) {
       <div className="ch-top">
         <span className="ch-av"><Icon name="i-ig" /></span>
         <div>
-          <h3>{channel.accountName || channel.username || "Instagram account"}</h3>
+          <h3>{channel.accountName || channel.username || t("channels.account")}</h3>
           <small>{channel.username ? `@${channel.username}` : "Instagram"} · Instagram</small>
         </div>
-        <div className="end"><span className={`pill ${tone}`}>{label}</span></div>
+        <div className="end"><span className={`pill ${tone}`}>{t(label)}</span></div>
       </div>
 
       <div className="facts">
-        <div><span>Last message in</span><b>{formatDateTime(channel.lastInboundEventAt)}</b></div>
-        <div><span>Connected</span><b>{formatDateTime(channel.connectedAt)}</b></div>
+        <div><span>{t("channels.fact.lastIn")}</span><b>{when(channel.lastInboundEventAt)}</b></div>
+        <div><span>{t("channels.fact.connected")}</span><b>{when(channel.connectedAt)}</b></div>
         <div>
-          <span>Authorization</span>
-          <b>{channel.authorizationExpiresAt ? `Valid until ${formatDateTime(channel.authorizationExpiresAt)}` : "No expiry reported"}</b>
+          <span>{t("channels.fact.authorization")}</span>
+          <b>{channel.authorizationExpiresAt ? t("channels.fact.validUntil", { date: when(channel.authorizationExpiresAt) }) : t("channels.fact.noExpiry")}</b>
         </div>
         {/* Handoff is always on: the agent cannot be configured from the web
             yet, and the server's default is to hand over. */}
-        <div><span>Handoff to people</span><b>On</b></div>
+        <div><span>{t("channels.fact.handoff")}</span><b>{t("home.on")}</b></div>
       </div>
 
       {alert ? (
@@ -127,32 +131,28 @@ function ChannelCard({ channel }: { channel: SalesChannelConnection }) {
             <span />
           </span>
           <span>
-            Automated replies
-            <small>
-              {channel.automatedRepliesEnabled
-                ? "Agent sends approved answers without review"
-                : "Agent drafts; your team sends"}
-            </small>
+            {t("channels.auto.title")}
+            <small>{t(channel.automatedRepliesEnabled ? "channels.auto.on" : "channels.auto.off")}</small>
           </span>
         </label>
-        <button className="btn sm" type="button" disabled={disabled} onClick={() => void testConnection(channel.id)}>Test connection</button>
-        <button className="btn sm" type="button" disabled={disabled} onClick={() => void refreshAuthorization(channel.id)}>Refresh authorization</button>
+        <button className="btn sm" type="button" disabled={disabled} onClick={() => void testConnection(channel.id)}>{t("channels.action.test")}</button>
+        <button className="btn sm" type="button" disabled={disabled} onClick={() => void refreshAuthorization(channel.id)}>{t("channels.action.refresh")}</button>
         <button
           className="btn sm"
           type="button"
           disabled={disabled}
           onClick={() => void (paused ? resumeConnection(channel.id) : pauseConnection(channel.id))}
         >
-          {paused ? "Resume" : "Pause"}
+          {t(paused ? "channels.action.resume" : "channels.action.pause")}
         </button>
-        <button className="btn sm danger" type="button" disabled={disabled} onClick={() => setDisconnectOpen(true)}>Disconnect</button>
+        <button className="btn sm danger" type="button" disabled={disabled} onClick={() => setDisconnectOpen(true)}>{t("channels.action.disconnect")}</button>
       </div>
 
       <ConfirmationDialog
         open={automationOpen}
-        title="Enable automated replies?"
-        description={`Sales Agent may send autonomous replies through ${channel.accountName}. Cloud readiness and approved knowledge requirements still apply.`}
-        confirmLabel="Enable automated replies"
+        title={t("channels.automation.title")}
+        description={t("channels.automation.text", { account: channel.accountName || channel.username || t("channels.account") })}
+        confirmLabel={t("channels.automation.confirm")}
         confirmVariant="primary"
         loading={pendingAction === `${channel.id}:automation`}
         onCancel={() => setAutomationOpen(false)}
@@ -161,9 +161,9 @@ function ChannelCard({ channel }: { channel: SalesChannelConnection }) {
 
       <ConfirmationDialog
         open={disconnectOpen}
-        title="Disconnect this channel?"
-        description="Sales Agent will stop using this account and Cloud will revoke or invalidate provider authorization according to policy. CRM customers, leads, conversations, messages, and audit history are not deleted."
-        confirmLabel="Disconnect"
+        title={t("channels.disconnect.title")}
+        description={t("channels.disconnect.text")}
+        confirmLabel={t("channels.action.disconnect")}
         loading={pendingAction === `${channel.id}:disconnect`}
         onCancel={() => setDisconnectOpen(false)}
         onConfirm={() => { setDisconnectOpen(false); void disconnectConnection(channel.id); }}
@@ -179,6 +179,7 @@ const COMING_SOON: [string, string, string][] = [
 ];
 
 export function ChannelsView() {
+  const { t, tn } = useI18n();
   const { workspace } = useWorkspace();
   const {
     status, connections, error, canManage, instagramEnabled, pendingAction,
@@ -187,20 +188,16 @@ export function ChannelsView() {
 
   const gated = !instagramEnabled;
   const member = !canManage;
-  const reason = gated
-    ? "Instagram is not enabled for this workspace"
-    : member
-      ? "Only owners and admins can connect channels"
-      : "";
+  const reason = gated ? t("channels.reason.gated") : member ? t("channels.reason.member") : "";
 
   const soon = (
     <>
-      <div className="sec-h"><h3>Coming soon</h3></div>
+      <div className="sec-h"><h3>{t("channels.soon.title")}</h3></div>
       <div className="soon-grid">
         {COMING_SOON.map(([name, colour, icon]) => (
           <div className="soon" key={name}>
             <span className="s-ic" style={{ background: colour }}><Icon name={icon} /></span>
-            <div><b>{name}</b>Not available yet</div>
+            <div><b>{name}</b>{t("channels.soon.note")}</div>
           </div>
         ))}
       </div>
@@ -210,15 +207,12 @@ export function ChannelsView() {
   const head = (
     <div className="page-h">
       <div>
-        <h2>Customer channels</h2>
-        <p>
-          Business messaging accounts Sales Agent can use in {workspace?.name ?? "this workspace"}.
-          New channels start with automated replies off.
-        </p>
+        <h2>{t("channels.title")}</h2>
+        <p>{t("channels.subtitle", { workspace: workspace?.name ?? t("channels.thisWorkspace") })}</p>
       </div>
       <div className="end">
         <button className="btn" type="button" disabled={Boolean(pendingAction)} onClick={() => void refreshChannels()}>
-          <Icon name="i-refresh" /> Refresh
+          <Icon name="i-refresh" /> {t("channels.refresh")}
         </button>
         <button
           className="btn primary"
@@ -227,7 +221,7 @@ export function ChannelsView() {
           title={reason || undefined}
           onClick={() => void beginInstagramConnection()}
         >
-          <Icon name="i-ig" /> Connect Instagram
+          <Icon name="i-ig" /> {t("channels.connectInstagram")}
         </button>
       </div>
     </div>
@@ -239,8 +233,8 @@ export function ChannelsView() {
         <div className="alert info">
           <Icon name="i-info" />
           <div>
-            <b>Instagram isn&apos;t enabled for this workspace yet</b>
-            <p>Instagram is in beta. Ask your YDeck account manager to turn it on; nothing else is needed on your side.</p>
+            <b>{t("channels.gated.title")}</b>
+            <p>{t("channels.gated.text")}</p>
           </div>
         </div>
       ) : null}
@@ -248,8 +242,8 @@ export function ChannelsView() {
         <div className="alert info">
           <Icon name="i-info" />
           <div>
-            <b>You can view channels</b>
-            <p>Ask a workspace owner or admin to connect, pause or change a channel.</p>
+            <b>{t("channels.member.title")}</b>
+            <p>{t("channels.member.text")}</p>
           </div>
         </div>
       ) : null}
@@ -264,15 +258,15 @@ export function ChannelsView() {
         <div className="card">
           <div className="empty">
             <div className="empty-mark"><Icon name="i-alert" /></div>
-            <b>We couldn&apos;t load your channels</b>
-            <p>There was a problem reaching YDeck Cloud. Your existing connections haven&apos;t changed.</p>
-            <button className="btn primary" type="button" onClick={() => void refreshChannels()}>Try again</button>
+            <b>{t("channels.error.title")}</b>
+            <p>{t("channels.error.text")}</p>
+            <button className="btn primary" type="button" onClick={() => void refreshChannels()}>{t("common.tryAgain")}</button>
             {error?.requestId ? (
               <details className="err-d">
-                <summary>Technical details for support</summary>
+                <summary>{t("channels.error.details")}</summary>
                 <dl>
-                  <dt>Request ID</dt><dd>{error.requestId}</dd>
-                  <dt>Error</dt><dd>{error.code.toLowerCase()}</dd>
+                  <dt>{t("channels.error.requestId")}</dt><dd>{error.requestId}</dd>
+                  <dt>{t("channels.error.code")}</dt><dd>{error.code.toLowerCase()}</dd>
                 </dl>
               </details>
             ) : null}
@@ -297,7 +291,7 @@ export function ChannelsView() {
       <div className="sec-h">
         <h3>{title}</h3>
         <span className="muted" style={{ fontSize: 13 }}>
-          {items.length} connected account{items.length > 1 ? "s" : ""}
+          {tn("channels.group.count", items.length)}
         </span>
       </div>
       <div className="stack">
@@ -309,19 +303,16 @@ export function ChannelsView() {
   const list = connections.length ? (
     <>
       {group("Instagram", instagramConnections)}
-      {group("Facebook Messenger", facebookConnections)}
+      {group(t("channels.group.messenger"), facebookConnections)}
       {group("Telegram", telegramConnections)}
-      {group("Other channels", otherConnections)}
+      {group(t("channels.group.other"), otherConnections)}
     </>
   ) : (
     <div className="card">
       <div className="empty">
         <div className="empty-mark"><Icon name="i-chan" /></div>
-        <b>No customer channels connected</b>
-        <p>
-          Connect an eligible professional account linked through Meta&apos;s supported business
-          configuration. Personal accounts are not eligible.
-        </p>
+        <b>{t("channels.empty.title")}</b>
+        <p>{t("channels.empty.text")}</p>
         <button
           className="btn primary"
           type="button"
@@ -329,7 +320,7 @@ export function ChannelsView() {
           title={reason || undefined}
           onClick={() => void beginInstagramConnection()}
         >
-          <Icon name="i-ig" /> Connect Instagram
+          <Icon name="i-ig" /> {t("channels.connectInstagram")}
         </button>
         {reason ? <small className="muted" style={{ marginTop: 6 }}>{reason}.</small> : null}
       </div>
@@ -344,7 +335,7 @@ export function ChannelsView() {
       {soon}
       {pendingAction ? (
         <p className="muted" role="status" aria-live="polite" style={{ marginTop: 12, fontSize: 13 }}>
-          Updating channel state…
+          {t("channels.updating")}
         </p>
       ) : null}
     </>

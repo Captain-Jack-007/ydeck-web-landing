@@ -1,15 +1,20 @@
 import { apiRequest, YDeckApiError } from "@/src/api/client";
+import type { MessageKey, PluralKey } from "@/src/i18n/keys";
 
 /**
- * Agent setup: readiness, the "how it behaves" settings and the test reply.
+ * Agent setup: readiness, the "how it behaves" settings, learning, and the test
+ * conversation.
  *
  * Shapes follow docs/server-contract/frontend-types.ts, "agent setup". Reading
- * needs `knowledge.read`, which every role holds; saving and testing need
- * `knowledge.manage` (owners and admins).
+ * needs `knowledge.read`, which every role holds; saving, learning and testing
+ * need `knowledge.manage` (owners and admins).
  *
- * These settings live in the same document as the Sales configuration, so they
+ * The settings live in the same document as the Sales configuration, so they
  * share its revision: a save through `PUT /configuration` moves the revision
  * this page holds, and the other way round.
+ *
+ * Nothing here returns words. A helper that has something to say returns the
+ * dictionary key for it, so the same rule reads right in every language.
  */
 
 export type AgentSetupLanguage = "en" | "ru" | "uz-Latn" | "uz-Cyrl";
@@ -50,6 +55,10 @@ export type AgentBehaviour = {
     personAutomatic: UzbekScript[];
   };
   beforeFlagging: { askClarifyingQuestion: boolean; askForContact: boolean };
+  /** Low-risk facts from the shop's own material are approved without the owner. */
+  autoApproveLowRisk: boolean;
+  /** The agent may learn from what the team wrote to customers. */
+  learnFromTeamReplies: boolean;
   willBuyCheckIn: { enabled: boolean; texts: LanguageTexts; automatic: UzbekScript[] };
   templates: Record<TemplateField, LocalizedTexts>;
   revision: number;
@@ -69,40 +78,67 @@ export type AgentBehaviourPatch = {
     personTexts?: Partial<LanguageTexts>;
   };
   beforeFlagging?: { askClarifyingQuestion?: boolean; askForContact?: boolean };
+  autoApproveLowRisk?: boolean;
+  learnFromTeamReplies?: boolean;
   willBuyCheckIn?: { enabled?: boolean; texts?: Partial<LanguageTexts> };
   templates?: Partial<Record<TemplateField, Partial<LanguageTexts>>>;
 };
 
-export type ReadinessKey =
-  | "business_basics" | "source_processed" | "facts_reviewed" | "tone_set"
-  | "holding_message_set" | "tested" | "channel_connected";
+/** The four required steps, in the order they happen. */
+export type ReadinessKey = "channel_connected" | "learning_done" | "money_facts_confirmed" | "tested";
+/** Settings the agent works without. */
+export type ReadinessOptionalKey = "tone" | "business_basics" | "holding_message";
+export type LearningState = "not_started" | "learning" | "done" | "learning_more";
+
+export type ReadinessItem = {
+  key: ReadinessKey | string;
+  done: boolean;
+  weight: number;
+  action: string;
+  required: true;
+  detail: Record<string, number | string | boolean | null>;
+};
 
 export type AgentReadiness = {
-  /** The sum of the weights of the done items, 0–100. */
+  /** The sum of the weights of the done required items, 0–100. Optional items never count. */
   score: number;
-  items: {
-    key: ReadinessKey | string;
-    done: boolean;
-    weight: number;
-    action: string;
-    detail?: Record<string, number | null>;
-  }[];
+  items: ReadinessItem[];
+  /** `usingDefault`: the built-in setting is in use, and the agent works with it. */
+  optional: { key: ReadinessOptionalKey | string; done: boolean; usingDefault: boolean; action: string }[];
+  /** Today's test messages. Absent on a server that does not send it yet. */
+  testChat?: { limit: number; used: number; remaining: number; resetsAt: string };
 };
 
+export type AgentTestDecision = "replied" | "clarifying_question" | "flagged" | "spam";
+export type TestCustomerLanguage = "auto" | AgentSetupLanguage;
+
 export type AgentTestResponse = {
+  /** Sent back with the next message, so a follow-up is read with what came before. */
+  sessionId: string;
   reply: string | null;
-  decision: "replied" | "escalated";
-  /** The agent would flag the conversation for a person. */
-  escalate: boolean;
-  reasonCode: string | null;
-  reasonText: string | null;
+  decision: AgentTestDecision;
+  /** Why the team would be notified, or null. */
+  wouldFlag: { reasonCode: string; reasonText: string } | null;
   language: string;
   intent: string;
-  /** Approved facts the answer was written from. Best effort. */
+  /** Approved facts the answer was written from. */
   factsUsed: { id: string; text: string; category: string; sources: { id: string | null; name: string }[] }[];
+  /** Passages of approved sources the answer drew on, per source. */
+  passagesUsed: { sourceId: string; sourceName: string; count: number }[];
   sourcesUsed: { id: string; name: string }[];
+  /** What a real reply like this would cost. Information only: a test is never charged. */
+  wouldCharge: { credits: number; purpose: string; basis: "charged" | "would_be" };
+  turn: number;
   testsRemainingToday: number;
 };
+
+export type AutoLearningStart = {
+  started: boolean;
+  state: { startedAt: string | null; finishedAt: string | null; steps: Record<string, string> } | null;
+};
+
+/** Test messages a workspace may send per day (the server's TEST_CHAT_DAILY_LIMIT). */
+export const DAILY_TEST_LIMIT = 50;
 
 const basePath = (workspaceId: string) =>
   `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/sales-operator/agent-setup`;
@@ -128,39 +164,60 @@ export function updateAgentBehaviour(workspaceId: string, patch: AgentBehaviourP
   });
 }
 
-/** A dry run. The server never sends, queues or stores a message for it. */
-export function testAgent(workspaceId: string, message: string) {
+/**
+ * One message of a test conversation. The server never sends, queues or stores
+ * a message for it. `sessionId` continues a conversation; without it one starts.
+ */
+export function testAgent(
+  workspaceId: string,
+  input: { message: string; sessionId?: string | null; customerLanguage?: TestCustomerLanguage },
+) {
   return apiRequest<AgentTestResponse>(`${basePath(workspaceId)}/test`, {
     method: "POST",
-    body: { message },
+    body: {
+      message: input.message,
+      // Strict body: a null or an empty id is a 400, so each is left out instead.
+      ...(input.sessionId ? { sessionId: input.sessionId } : {}),
+      ...(input.customerLanguage ? { customerLanguage: input.customerLanguage } : {}),
+    },
   });
+}
+
+/** "New conversation". Forgetting one that is already gone is not an error. */
+export function resetAgentTest(workspaceId: string, sessionId: string) {
+  return apiRequest<null>(`${basePath(workspaceId)}/test/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+}
+
+/** Starts the agent's own learning by hand. It runs in the background; readiness shows how far it got. */
+export function startLearning(workspaceId: string) {
+  return apiRequest<AutoLearningStart>(`${basePath(workspaceId)}/learn`, { method: "POST", body: {} });
 }
 
 /* --- Presentation ----------------------------------------------------------- */
 
-export const LANGUAGES: { key: AgentSetupLanguage; label: string }[] = [
-  { key: "en", label: "English" },
-  { key: "ru", label: "Russian" },
-  { key: "uz-Latn", label: "Uzbek (Latin)" },
-  { key: "uz-Cyrl", label: "Uzbek (Cyrillic)" },
+export const LANGUAGES: { key: AgentSetupLanguage; label: MessageKey }[] = [
+  { key: "en", label: "common.language.en" },
+  { key: "ru", label: "common.language.ru" },
+  { key: "uz-Latn", label: "common.language.uzLatn" },
+  { key: "uz-Cyrl", label: "common.language.uzCyrl" },
 ];
 
-export const REPLY_LANGUAGES: { key: ReplyLanguage; label: string }[] = [
-  { key: "uz", label: "Uzbek" },
-  { key: "ru", label: "Russian" },
-  { key: "en", label: "English" },
+export const REPLY_LANGUAGES: { key: ReplyLanguage; label: MessageKey }[] = [
+  { key: "uz", label: "common.language.uz" },
+  { key: "ru", label: "common.language.ru" },
+  { key: "en", label: "common.language.en" },
 ];
 
-export const TONE_PRESETS: { key: TonePreset; label: string; hint: string }[] = [
-  { key: "friendly", label: "Friendly", hint: "Warm and conversational" },
-  { key: "professional", label: "Professional", hint: "Polite and precise" },
-  { key: "short", label: "Short", hint: "Brief, straight to the answer" },
+export const TONE_PRESETS: { key: TonePreset; label: MessageKey; hint: MessageKey }[] = [
+  { key: "friendly", label: "voice.tone.friendly", hint: "voice.tone.friendly.hint" },
+  { key: "professional", label: "voice.tone.professional", hint: "voice.tone.professional.hint" },
+  { key: "short", label: "voice.tone.short", hint: "voice.tone.short.hint" },
 ];
 
-export const WEEKDAYS: { key: Weekday; label: string }[] = [
-  { key: "mon", label: "Monday" }, { key: "tue", label: "Tuesday" }, { key: "wed", label: "Wednesday" },
-  { key: "thu", label: "Thursday" }, { key: "fri", label: "Friday" }, { key: "sat", label: "Saturday" },
-  { key: "sun", label: "Sunday" },
+export const WEEKDAYS: { key: Weekday; label: MessageKey }[] = [
+  { key: "mon", label: "hours.day.mon" }, { key: "tue", label: "hours.day.tue" }, { key: "wed", label: "hours.day.wed" },
+  { key: "thu", label: "hours.day.thu" }, { key: "fri", label: "hours.day.fri" }, { key: "sat", label: "hours.day.sat" },
+  { key: "sun", label: "hours.day.sun" },
 ];
 
 export const MAX_INTERVALS_PER_DAY = 3;
@@ -169,201 +226,209 @@ export function emptyBusinessHours(): BusinessHours {
   return { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] };
 }
 
+/** Something to say about one weekday: a dictionary key, and the day it is about. */
+export type HoursIssue = { key: MessageKey; day: Weekday };
+
 /**
  * Why these hours cannot be saved, or null when they can.
  *
  * The same rules the server applies, checked first so the person sees which day
  * is wrong instead of a generic 400.
  */
-export function businessHoursIssue(hours: BusinessHours): string | null {
-  for (const { key, label } of WEEKDAYS) {
-    const slots = hours[key] ?? [];
-    if (slots.length > MAX_INTERVALS_PER_DAY) return `${label} can have at most ${MAX_INTERVALS_PER_DAY} time ranges.`;
+export function businessHoursIssue(hours: BusinessHours): HoursIssue | null {
+  for (const { key: day } of WEEKDAYS) {
+    const slots = hours[day] ?? [];
+    if (slots.length > MAX_INTERVALS_PER_DAY) return { key: "hours.issue.max", day };
     for (let index = 0; index < slots.length; index += 1) {
       const slot = slots[index]!;
-      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(slot.from) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(slot.to)) {
-        return `Enter both times on ${label}.`;
-      }
-      if (slot.from >= slot.to) return `On ${label}, the opening time must be before the closing time.`;
-      if (index > 0 && slots[index - 1]!.to > slot.from) return `On ${label}, the time ranges overlap or are out of order.`;
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(slot.from) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(slot.to)) return { key: "hours.issue.both", day };
+      if (slot.from >= slot.to) return { key: "hours.issue.order", day };
+      if (index > 0 && slots[index - 1]!.to > slot.from) return { key: "hours.issue.overlap", day };
     }
   }
   return null;
 }
 
 /**
- * Where a checklist action lands: a card on this page and the one field in it
- * to highlight and focus, or another page.
+ * Where an action on the readiness card lands: a card on this page and the one
+ * field in it to highlight and focus, another page, or the test chat.
  */
 export type ReadinessTarget =
   | { section: string; field: string }
-  | { href: string };
+  | { href: string }
+  | { chat: true };
 
-export type ReadinessItemText = { title: string; text: string; action: string; target: ReadinessTarget };
+export type JumpTarget = Extract<ReadinessTarget, { section: string }>;
 
-/** The names of the business-basics fields, exactly as the page labels them. */
-export type BusinessBasicsField = "Company name" | "Reply languages" | "Time zone" | "Business hours";
-
-const BASICS_FIELD_ID: Record<BusinessBasicsField, string> = {
-  "Company name": "field-company",
-  "Reply languages": "field-languages",
-  "Time zone": "field-timezone",
-  "Business hours": "field-hours",
+/** Where each optional setting is adjusted. */
+export const OPTIONAL_TARGET: Record<ReadinessOptionalKey, { label: MessageKey; target: JumpTarget }> = {
+  tone: { label: "readiness.optional.tone", target: { section: "voice", field: "field-tone" } },
+  business_basics: { label: "readiness.optional.hours", target: { section: "business", field: "field-company" } },
+  holding_message: { label: "readiness.optional.messages", target: { section: "holding", field: "holding-text-field" } },
 };
 
-/** The server's placeholder names: a workspace still called one of these has not named itself. */
-const PLACEHOLDER_COMPANY_NAMES = new Set(["company", "компания", "kompaniya"]);
+export type ReadinessStepView = {
+  title: MessageKey;
+  action: MessageKey;
+  target: ReadinessTarget;
+  /** The line under the title: a plain key, or a plural with its count. */
+  text: { key: MessageKey; params?: Record<string, string | number> } | { plural: PluralKey; count: number };
+  /** 0–100 for the learning step's bar; null for a step that has none. */
+  progress: number | null;
+  /** The step has an action to offer right now. Learning has none while it runs: it is not the owner's to do. */
+  actionable: boolean;
+};
+
+const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
 
 /**
- * Which business basics are not filled in, in page order.
- *
- * Company name, reply languages and business hours are what the server's
- * `business_basics` item checks. The time zone is not part of that item, but
- * hours mean nothing without one, so it is listed with them while it is unset.
+ * How one required step reads. The step's state is the server's; this only
+ * chooses the words and where its action goes.
  */
-export function businessBasicsMissing(input: {
-  companyName: string | null | undefined;
-  replyLanguages: readonly string[];
-  timezone: string | null;
-  /** The free-text hours line of the Sales configuration. */
-  workingHours: string | null | undefined;
-  businessHours: BusinessHours | null;
-}): BusinessBasicsField[] {
-  const missing: BusinessBasicsField[] = [];
-  const name = (input.companyName ?? "").trim();
-  if (!name || PLACEHOLDER_COMPANY_NAMES.has(name.toLocaleLowerCase())) missing.push("Company name");
-  if (input.replyLanguages.length === 0) missing.push("Reply languages");
-  if (!input.timezone) missing.push("Time zone");
-  const hasWeekdayHours = Object.values(input.businessHours ?? {}).some((slots) => slots.length > 0);
-  if (!(input.workingHours ?? "").trim() && !hasWeekdayHours) missing.push("Business hours");
-  return missing;
-}
-
-/** "Time zone and business hours not set": the missing fields as one sentence. */
-export function missingFieldsSentence(missing: readonly string[]): string {
-  if (missing.length === 0) return "";
-  const lower = missing.map((name, index) => (index === 0 ? name : name.charAt(0).toLowerCase() + name.slice(1)));
-  const list = lower.length === 1
-    ? lower[0]!
-    : `${lower.slice(0, -1).join(", ")} and ${lower.at(-1)}`;
-  return `${list} not set.`;
-}
-
-/**
- * What each readiness item means to the owner, and where it is fixed.
- *
- * A title here is the name of the card or field the action lands on, word for
- * word, so the person arrives somewhere that says what they just pressed.
- */
-export function readinessItemText(
-  item: AgentReadiness["items"][number],
-  context: { basicsMissing?: readonly BusinessBasicsField[] } = {},
-): ReadinessItemText {
+export function readinessStepView(item: ReadinessItem, context: { channelConnected: boolean }): ReadinessStepView | null {
   const detail = item.detail ?? {};
   switch (item.key) {
-    case "business_basics": {
-      const missing = context.basicsMissing ?? [];
-      return {
-        title: "Business basics",
-        text: !item.done && missing.length > 0
-          ? missingFieldsSentence(missing)
-          : "Company name, reply languages and business hours.",
-        action: "Fill in",
-        target: { section: "business", field: BASICS_FIELD_ID[missing[0] ?? "Company name"] },
-      };
-    }
-    case "source_processed":
-      return {
-        title: "What your agent knows",
-        text: "Add at least one answer or file the agent can read.",
-        action: "Add",
-        target: { section: "knowledge", field: "knowledge-actions" },
-      };
-    case "facts_reviewed": {
-      const waiting = detail.waiting ?? 0;
-      return {
-        title: "Review what your agent knows",
-        text: waiting ? `${waiting} waiting for your review.` : "Nothing left waiting for more than a week.",
-        action: "Review",
-        target: { section: "knowledge", field: "knowledge-list" },
-      };
-    }
-    case "tone_set":
-      return {
-        title: "Tone",
-        text: "Pick a tone or write your own instructions.",
-        action: "Choose",
-        target: { section: "voice", field: "field-tone" },
-      };
-    case "holding_message_set":
-      return {
-        title: "Message while the agent checks",
-        text: "Save the text customers see while the agent finds the answer.",
-        action: "Set",
-        target: { section: "holding", field: "holding-text-field" },
-      };
-    case "tested": {
-      const sent = detail.sent ?? 0;
-      const needed = detail.needed ?? 0;
-      return {
-        title: "Try the agent",
-        text: needed ? `${Math.min(sent, needed)} of ${needed} test messages sent.` : "Send it a few test messages.",
-        action: "Try",
-        target: { section: "test", field: "field-test" },
-      };
-    }
     case "channel_connected":
       return {
-        title: "Connect a channel",
-        text: "The agent answers customers on a connected channel.",
-        action: "Connect",
+        title: "readiness.channel.title",
+        action: "readiness.channel.action",
         target: { href: "/sales-operator/channels" },
+        text: item.done ? { plural: "readiness.channel.done", count: number(detail.connected) } : { key: "readiness.channel.todo" },
+        progress: null,
+        actionable: !item.done,
+      };
+    case "learning_done": {
+      const state = (detail.state as LearningState | undefined) ?? (item.done ? "done" : "not_started");
+      const read = number(detail.sourcesRead);
+      const text: ReadinessStepView["text"] = state === "done" ? { plural: "readiness.learning.done", count: read }
+        : state === "learning_more" ? { key: "readiness.learning.more", params: { count: read } }
+          : state === "learning" ? { key: "readiness.learning.learning" }
+            : context.channelConnected ? { key: "readiness.learning.notStarted" } : { key: "readiness.learning.waitingForChannel" };
+      return {
+        title: "readiness.learning.title",
+        action: "readiness.learning.action",
+        target: { section: "knowledge", field: "knowledge-actions" },
+        text,
+        progress: Math.max(0, Math.min(100, number(detail.progress))),
+        // Offered only when nothing has started and there is a channel to learn from.
+        actionable: state === "not_started" && context.channelConnected,
+      };
+    }
+    case "money_facts_confirmed": {
+      const toConfirm = number(detail.toConfirm);
+      return {
+        title: "readiness.money.title",
+        action: "readiness.money.action",
+        target: { section: "knowledge", field: "knowledge-confirm" },
+        text: item.done ? { key: "readiness.money.done" } : toConfirm > 0 ? { plural: "readiness.money.todo", count: toConfirm } : { key: "readiness.money.nothingYet" },
+        progress: null,
+        actionable: !item.done && toConfirm > 0,
+      };
+    }
+    case "tested":
+      return {
+        title: "readiness.tested.title",
+        action: "readiness.tested.action",
+        target: { chat: true },
+        text: item.done ? { key: "readiness.tested.done" } : { key: "readiness.tested.todo", params: { sent: Math.min(number(detail.sent), number(detail.needed)), needed: number(detail.needed) } },
+        progress: null,
+        actionable: !item.done,
       };
     default:
-      return { title: item.key.replaceAll("_", " "), text: "", action: "Open", target: { href: "#" } };
+      // A step added on the server later is not shown until the console knows what to call it.
+      return null;
   }
 }
 
-const PERSONA_FIELD: Record<string, string> = {
-  texts: "The message",
-  personTexts: "The message for a customer who asks for a person",
-  greeting: "The greeting",
-  disclosure: "The disclosure",
-  outOfHours: "The out-of-hours message",
-  outOfHoursResponse: "The out-of-hours message",
+/** One thing a refused text got wrong: which field, which language, which rule. */
+export type PersonaIssue = { field: MessageKey; language: MessageKey | null; reason: "human" | "handover" | "other" };
+
+const PERSONA_FIELD: Record<string, MessageKey> = {
+  texts: "persona.field.texts",
+  personTexts: "persona.field.personTexts",
+  greeting: "persona.field.greeting",
+  disclosure: "persona.field.disclosure",
+  outOfHours: "persona.field.outOfHours",
+  outOfHoursResponse: "persona.field.outOfHours",
 };
 
-const LANGUAGE_LABEL = Object.fromEntries(LANGUAGES.map((language) => [language.key, language.label]));
+const LANGUAGE_KEY: Record<string, MessageKey> = Object.fromEntries(LANGUAGES.map((language) => [language.key, language.label]));
 
 /**
- * The sentences behind a `422 PERSONA_SETTING_INVALID`.
+ * What is behind a `422 PERSONA_SETTING_INVALID`.
  *
  * The server names the field, the language and the rule that was broken; the
  * generic message alone would leave the owner guessing which of four texts to
  * change.
  */
-export function personaIssueMessages(error: unknown): string[] {
+export function personaIssues(error: unknown): PersonaIssue[] {
   if (!(error instanceof YDeckApiError) || error.code !== "PERSONA_SETTING_INVALID") return [];
   const issues = (error.details as { issues?: unknown } | undefined)?.issues;
   if (!Array.isArray(issues)) return [];
-  return issues.flatMap((issue) => {
+  return issues.flatMap((issue): PersonaIssue[] => {
     if (!issue || typeof issue !== "object") return [];
     const { field, language, reason } = issue as { field?: unknown; language?: unknown; reason?: unknown };
     const fieldName = typeof field === "string" ? field.split(".").at(-1) ?? field : "";
-    const subject = PERSONA_FIELD[fieldName] ?? "This text";
-    const where = typeof language === "string" && LANGUAGE_LABEL[language] ? ` in ${LANGUAGE_LABEL[language]}` : "";
-    if (reason === "claims_to_be_human") return [`${subject}${where} says the agent is a person. The agent never claims to be one.`];
-    if (reason === "mentions_handover") return [`${subject}${where} says a person will reply. Only the message for a customer who asks for a person may say that.`];
-    return [`${subject}${where} breaks the agent's persona rules.`];
+    return [{
+      field: PERSONA_FIELD[fieldName] ?? "persona.field.other",
+      language: typeof language === "string" ? LANGUAGE_KEY[language] ?? null : null,
+      reason: reason === "claims_to_be_human" ? "human" : reason === "mentions_handover" ? "handover" : "other",
+    }];
   });
 }
 
-/** When the daily test allowance comes back, from a `429 TEST_CHAT_LIMIT_REACHED`. */
-export function testLimitDetails(error: unknown): { limit: number | null; resetsAt: string | null } | null {
-  if (!(error instanceof YDeckApiError) || error.code !== "TEST_CHAT_LIMIT_REACHED") return null;
-  const details = (error.details ?? {}) as { limit?: unknown; resetsAt?: unknown };
-  return {
-    limit: typeof details.limit === "number" ? details.limit : null,
-    resetsAt: typeof details.resetsAt === "string" ? details.resetsAt : null,
-  };
+/** The server's placeholder names: a workspace still called one of these has not named itself. */
+const PLACEHOLDER_COMPANY_NAMES = new Set(["company", "компания", "kompaniya"]);
+
+/** Whether a company name is one a person chose. */
+export function companyNameIsSet(name: string | null | undefined): boolean {
+  const trimmed = (name ?? "").trim();
+  return Boolean(trimmed) && !PLACEHOLDER_COMPANY_NAMES.has(trimmed.toLocaleLowerCase());
+}
+
+/**
+ * Why a test message got no answer.
+ *
+ * The codes the console has its own words for are named; for anything else the
+ * server's sentence is shown as it is, because it knows more than a generic
+ * "try again" does.
+ */
+export type TestFailure =
+  | { kind: "limit"; limit: number | null; resetsAt: string | null }
+  | { kind: "known"; key: MessageKey; retryable: boolean }
+  | { kind: "server"; message: string; retryable: boolean }
+  | { kind: "unknown" };
+
+const TEST_ERROR_KEY: Record<string, MessageKey> = {
+  MODEL_NOT_CONFIGURED: "chat.error.MODEL_NOT_CONFIGURED",
+  MODEL_UNAVAILABLE: "chat.error.MODEL_UNAVAILABLE",
+  NO_KNOWLEDGE_YET: "chat.error.NO_KNOWLEDGE_YET",
+};
+
+export function testFailure(error: unknown): TestFailure {
+  if (!(error instanceof YDeckApiError)) return { kind: "unknown" };
+  const details = (error.details ?? {}) as { limit?: unknown; resetsAt?: unknown; retryable?: unknown };
+  if (error.code === "TEST_CHAT_LIMIT_REACHED") {
+    return {
+      kind: "limit",
+      limit: typeof details.limit === "number" ? details.limit : null,
+      resetsAt: typeof details.resetsAt === "string" ? details.resetsAt : null,
+    };
+  }
+  // `details.retryable` is the server's own word; the top-level flag is true for every 5xx.
+  const retryable = details.retryable === true;
+  if (TEST_ERROR_KEY[error.code]) return { kind: "known", key: TEST_ERROR_KEY[error.code]!, retryable };
+  if (error.status === 403) return { kind: "known", key: "chat.error.forbidden", retryable: false };
+  return error.message ? { kind: "server", message: error.message, retryable } : { kind: "unknown" };
+}
+
+const REASON_KEY: Record<string, MessageKey> = {
+  complaint: "chat.reason.complaint",
+  asked_for_person: "chat.reason.asked_for_person",
+  no_approved_answer: "chat.reason.no_approved_answer",
+};
+
+/** Why the team would be notified, in the console's words. */
+export function flagReasonKey(reasonCode: string | null | undefined): MessageKey {
+  return (reasonCode && REASON_KEY[reasonCode]) || "chat.reason.other";
 }

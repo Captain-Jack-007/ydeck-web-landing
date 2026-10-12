@@ -12,10 +12,11 @@ import { MASKS } from "./compare";
  * off it is not in the DOM at all — there is nothing for the mask to hide.
  */
 
+// By dictionary key: Home names its words by key since it was translated.
 const PREVIEW_ONLY_BLOCKS = [
-  "Sales Agent results",
-  "Conversations per day",
-  "No conversation history yet",
+  't("home.results.title")',
+  't("home.chart.title")',
+  't("home.chart.empty.title")',
 ];
 
 test("every temporary mask names the server capability that will remove it", () => {

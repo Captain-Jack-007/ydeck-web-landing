@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { en } from "@/src/i18n/dictionaries/en";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { legalCopy } from "@/components/ydeck/data/legalPages";
@@ -65,7 +66,8 @@ test("Desktop overview fails closed without hardcoded release data", async () =>
   // With no build published, both rows are disabled and say so once.
   assert.match(desktop, /href=\{null\}/);
   assert.match(desktop, /<button className="dl-btn" type="button" disabled>/);
-  assert.match(desktop, /Not released yet/);
+  assert.match(desktop, /t\("desktop\.dl\.windows\.detail"\)/);
+  assert.equal(en["desktop.dl.windows.detail"], "Not released yet");
 });
 
 test("Desktop pairing UI preserves the browser-only security boundary", async () => {
@@ -301,11 +303,15 @@ test("main workspace leads with workspace state, not the Desktop product", async
   // The mock's Desktop overview: Beta pill, both download rows, the four-step
   // path and the two summary cards. The old marketing hero, walkthrough video
   // and six-icon capability grid are not in the mock and must not come back.
-  assert.match(portalSource, /pill info">Beta/);
-  assert.match(portalSource, /Download for macOS/);
-  assert.match(portalSource, /label="Windows"/);
-  assert.match(portalSource, /From source to deck/);
-  assert.match(portalSource, /What Desktop does/);
+  assert.match(portalSource, /pill info">\{t\("desktop\.beta"\)\}/);
+  assert.match(portalSource, /label=\{t\("desktop\.dl\.mac"\)\}/);
+  assert.match(portalSource, /label=\{t\("desktop\.dl\.windows"\)\}/);
+  assert.match(portalSource, /t\("desktop\.steps\.title"\)/);
+  assert.match(portalSource, /t\("desktop\.caps\.title"\)/);
+  assert.deepEqual(
+    [en["desktop.beta"], en["desktop.dl.mac"], en["desktop.dl.windows"], en["desktop.steps.title"], en["desktop.caps.title"]],
+    ["Beta", "Download for macOS", "Windows", "From source to deck", "What Desktop does"],
+  );
   const rendered = portalSource.slice(portalSource.indexOf("export function DesktopView"));
   assert.doesNotMatch(rendered, /<video|poster=|Core capabilities|Desktop access/i);
 
@@ -323,7 +329,8 @@ test("Home reports real state and never invents activity", async () => {
   assert.match(dashboard, /useBilling/);
 
   // No activity endpoint exists, so the section must be an empty state.
-  assert.match(dashboard, /Nothing to supervise yet/);
+  assert.match(dashboard, /t\("home\.activity\.empty\.title"\)/);
+  assert.equal(en["home.activity.empty.title"], "Nothing to supervise yet");
   assert.doesNotMatch(dashboard, /\b\d{2,}\s*(runs|conversations|tokens|messages)\b/i);
   assert.doesNotMatch(dashboard, /1\.8M|142 runs/);
 

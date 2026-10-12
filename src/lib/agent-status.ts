@@ -1,5 +1,6 @@
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
 import type { Tone } from "@/components/ui";
+import type { MessageKey } from "@/src/i18n/keys";
 import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 
 /**
@@ -11,8 +12,10 @@ import { isChannelConnected } from "@/src/lib/sales-operator-channels";
  */
 
 /** `detail` is the one sentence under the sidebar status: what this state means
- *  for the user, and where to go about it. */
-export type AgentStatus = { tone: Tone; label: string; detail: string };
+ *  for the user, and where to go about it. Both are dictionary keys. */
+export type AgentStatus = { tone: Tone; label: MessageKey; detail: MessageKey };
+
+const state = (tone: Tone, label: MessageKey): AgentStatus => ({ tone, label, detail: `${label}.detail` as MessageKey });
 
 const EXPIRY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -26,32 +29,30 @@ export function resolveAgentStatus(input: {
 
   // Unknown beats everything: never imply the agent is working when we could
   // not load the state it depends on.
-  if (input.status === "error") return { tone: "idle", label: "Status unavailable", detail: "We couldn’t load channel status. Your connections haven’t changed." };
-  if (input.status === "loading" || input.status === "idle") return { tone: "idle", label: "Checking", detail: "Reading the current channel status." };
+  if (input.status === "error") return state("idle", "status.unavailable");
+  if (input.status === "loading" || input.status === "idle") return state("idle", "status.checking");
 
   const connected = input.channels.filter((channel) => isChannelConnected(channel.status) || channel.status === "paused");
 
   if (connected.length === 0) {
-    return input.instagramEnabled
-      ? { tone: "idle", label: "Needs a channel", detail: "Connect a customer channel to put the agent to work." }
-      : { tone: "idle", label: "Not enabled", detail: "Instagram is not enabled for this workspace yet." };
+    return input.instagramEnabled ? state("idle", "status.needsChannel") : state("idle", "status.notEnabled");
   }
 
   if (connected.some((channel) => channel.safeErrorCode)) {
-    return { tone: "crit", label: "Not receiving messages", detail: "Open Channels and test the connection." };
+    return state("crit", "status.notReceiving");
   }
 
   if (connected.every((channel) => channel.status === "paused" || !channel.inboundIngestionEnabled)) {
-    return { tone: "warn", label: "Paused", detail: "New messages wait for your team until you resume the channel." };
+    return state("warn", "status.paused");
   }
 
   const expiringSoon = connected.some((channel) => {
     const expiresAt = channel.authorizationExpiresAt ? Date.parse(channel.authorizationExpiresAt) : NaN;
     return Number.isFinite(expiresAt) && expiresAt - now < EXPIRY_WINDOW_MS;
   });
-  if (expiringSoon) return { tone: "warn", label: "Needs attention", detail: "Open Channels to see what needs a check." };
+  if (expiringSoon) return state("warn", "status.attention");
 
-  return { tone: "ok", label: "On shift", detail: "Answering on connected channels. Every handoff comes to your team." };
+  return state("ok", "status.onShift");
 }
 
 /**

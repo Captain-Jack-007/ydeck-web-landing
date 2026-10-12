@@ -4,17 +4,29 @@ import type { ChecklistInput } from "@/src/lib/home-model";
 import {
   formatPlanDate,
   resolveAutoReplies,
-  resolveChecklist,
+  resolveChecklist as checklistKeys,
   resolveHomeMeters,
-  resolveHomeSubtitle,
-  resolvePlanName,
-  resolvePlanRenewal,
+  resolveHomeSubtitle as subtitleMessage,
+  resolvePlanName as planNameMessage,
+  resolvePlanRenewal as planRenewalMessage,
 } from "@/src/lib/home-model";
+import { translator } from "@/src/i18n/translate";
 import { isChannelConnected, normalizeConnectionStatus } from "@/src/lib/sales-operator-channels";
 import { parseSalesOperatorOverview, overviewAttentionItems } from "@/src/lib/sales-operator-overview";
-import { resolveAttentionItems } from "@/src/lib/workspace-attention";
+import { resolveAttentionItems as attentionMessages } from "@/src/lib/workspace-attention";
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
 import type { WorkspaceBillingSummary } from "@/src/api/types";
+
+// The helpers return dictionary keys. These tests are about what a person reads,
+// so each one is said in English before it is checked.
+const { t, tm } = translator("en");
+const resolveChecklist = (input: ChecklistInput) =>
+  checklistKeys(input).map((item) => ({ ...item, title: t(item.title), text: tm(item.text), action: t(item.action) }));
+const resolveHomeSubtitle = (input: Parameters<typeof subtitleMessage>[0]) => tm(subtitleMessage(input));
+const resolvePlanRenewal = (summary: WorkspaceBillingSummary | null) => tm(planRenewalMessage(summary));
+const resolvePlanName = (summary: WorkspaceBillingSummary | null, status: string) => tm(planNameMessage(summary, status));
+const resolveAttentionItems = (input: Parameters<typeof attentionMessages>[0]) =>
+  attentionMessages(input).map((item) => ({ ...item, title: tm(item.title), description: tm(item.description), actionLabel: t(item.actionLabel) }));
 
 const COMPLETE: ChecklistInput = {
   computerCount: 1,
@@ -152,16 +164,16 @@ test("the subtitle falls back to a generic noun when the workspace name is unkno
 /* --- A3: automated replies ------------------------------------------------- */
 
 test("automated replies show an em dash when nothing is connected", () => {
-  assert.equal(resolveAutoReplies([]), "—");
-  assert.equal(resolveAutoReplies([channel({ status: "pending", automatedRepliesEnabled: true })]), "—");
+  assert.equal(resolveAutoReplies([]), null);
+  assert.equal(resolveAutoReplies([channel({ status: "pending", automatedRepliesEnabled: true })]), null);
 });
 
 test("automated replies read only connected channels", () => {
-  assert.equal(resolveAutoReplies([channel({ automatedRepliesEnabled: false })]), "Off");
-  assert.equal(resolveAutoReplies([channel({ automatedRepliesEnabled: true })]), "On");
+  assert.equal(resolveAutoReplies([channel({ automatedRepliesEnabled: false })]), "off");
+  assert.equal(resolveAutoReplies([channel({ automatedRepliesEnabled: true })]), "on");
   assert.equal(
     resolveAutoReplies([channel({ automatedRepliesEnabled: false }), channel({ id: "c2", automatedRepliesEnabled: true })]),
-    "On",
+    "on",
   );
 });
 
@@ -226,7 +238,7 @@ test("meters fall back to locally known counts with no invented limit", () => {
   assert.equal(byId.members.limit, null);
   assert.equal(byId.channels.used, 1);
   assert.equal(byId.slides.used, 0);
-  assert.equal(byId.channels.zeroLabel, "Not in plan");
+  assert.equal(t(byId.channels.zeroLabel!), "Not in plan");
 });
 
 test("plan dates render identically regardless of host timezone", () => {
@@ -269,7 +281,7 @@ test("both status spellings the API uses count as connected", () => {
   // derived separately, said "On shift" about the same channel.
   for (const status of ["active", "connected"]) {
     assert.equal(isChannelConnected(status), true, `${status} should count as connected`);
-    assert.equal(resolveAutoReplies([channel({ status, automatedRepliesEnabled: true })]), "On");
+    assert.equal(resolveAutoReplies([channel({ status, automatedRepliesEnabled: true })]), "on");
     assert.equal(step("channel", { ...COMPLETE, connectedChannelCount: 1 }).done, true);
   }
 });

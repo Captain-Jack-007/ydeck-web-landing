@@ -16,7 +16,10 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
 import { notFound } from "next/navigation";
 import { initials } from "@/src/lib/initials";
 import { formatDateTime } from "@/src/lib/format";
-import { isReadyToBuy, lostReasonLabel } from "@/src/api/sales-operator/leads";
+import { isReadyToBuy, leadStatusKey, leadStatusLabel, lostReasonKey } from "@/src/api/sales-operator/leads";
+import type { MessageKey } from "@/src/i18n/keys";
+import type { Translate } from "@/src/i18n/translate";
+import { useI18n } from "@/src/providers/i18n-provider";
 
 /**
  * Conversations, ported from V.conversations() in
@@ -40,35 +43,18 @@ import { isReadyToBuy, lostReasonLabel } from "@/src/api/sales-operator/leads";
 
 type Filter = "all" | "human" | "agent" | "spam";
 
-const FILTERS: [Filter, string][] = [["all", "All"], ["human", "Needs you"], ["agent", "Agent"], ["spam", "Spam"]];
+const FILTERS: [Filter, MessageKey][] = [["all", "conv.filter.all"], ["human", "conv.filter.human"], ["agent", "conv.filter.agent"], ["spam", "conv.filter.spam"]];
 
-const CONFLICT_MESSAGE = "Someone else just changed this. Reload to see the latest.";
-
-function relativeTime(iso: string | null) {
+function relativeTime(iso: string | null, t: Translate) {
   if (!iso) return "";
   const delta = Date.now() - Date.parse(iso);
   if (!Number.isFinite(delta)) return "";
   const minutes = Math.round(delta / 60_000);
-  if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 1) return t("date.ago.now");
+  if (minutes < 60) return t("date.ago.minutes", { count: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h`;
-  return `${Math.round(hours / 24)}d`;
-}
-
-function displayName(item: ConversationListItem) {
-  return item.customer.displayName || item.customer.username || "Customer";
-}
-
-/** Who sent a message, for the label under the bubble. */
-function authorLabel(message: SalesMessage, you: string) {
-  if (message.actor === "customer") return "Customer";
-  // The "we'll get back to you" text is a template sent in place of a reply,
-  // not something the agent wrote for this customer, and is labelled as such.
-  if (message.actor === "ai_agent" && message.purpose === "handoff_notice") return "Sales Agent · automatic message";
-  if (message.actor === "ai_agent") return "Sales Agent";
-  if (message.actor === "system") return "System";
-  return message.author?.user?.displayName ?? you;
+  if (hours < 24) return t("date.ago.hours", { count: hours });
+  return t("date.ago.days", { count: Math.round(hours / 24) });
 }
 
 function bubbleClass(message: SalesMessage) {
@@ -79,11 +65,26 @@ function bubbleClass(message: SalesMessage) {
 }
 
 export function ConversationsView() {
+  const { t, locale } = useI18n();
   const { user } = useAuth();
   const { workspace, status: workspaceStatus, hasPermission } = useWorkspace();
   const { connections, canManage } = useSalesOperatorChannels();
   const workspaceId = workspace?.id ?? null;
-  const you = user?.displayName?.trim() || "you";
+  const you = user?.displayName?.trim() || t("conv.author.you");
+  const displayName = (item: ConversationListItem) => item.customer.displayName || item.customer.username || t("conv.customer");
+
+  /** Who sent a message, for the label under the bubble. */
+  const authorLabel = (message: SalesMessage) => {
+    if (message.actor === "customer") return t("conv.customer");
+    // The holding message is a template sent in place of a reply, and a
+    // check-in or follow-up is sent on a timer: none of them is something the
+    // agent wrote for this customer just now, so each says what it is.
+    const automatic = conversationsApi.automaticPurposeKey(message);
+    if (automatic) return t(automatic);
+    if (message.actor === "ai_agent") return t("conv.author.agent");
+    if (message.actor === "system") return t("conv.author.system");
+    return message.author?.user?.displayName ?? you;
+  };
 
 
   const [filter, setFilter] = useState<Filter>("all");
@@ -161,21 +162,21 @@ export function ConversationsView() {
       await Promise.all([loadList(), loadDetail()]);
     } catch (error) {
       if (error instanceof YDeckApiError && error.status === 409) {
-        setNotice(CONFLICT_MESSAGE);
+        setNotice(t("common.conflict"));
         await Promise.all([loadList(), loadDetail()]);
       } else if (error instanceof YDeckApiError && error.status === 403) {
         // Someone else holds the conversation, or this person may not reply at
         // all. Reload so the header shows who has it rather than leaving a
         // Send button that will keep failing.
-        setNotice("Someone else has taken this conversation over. Take it over to reply.");
+        setNotice(t("conv.notice.takenOver"));
         await Promise.all([loadList(), loadDetail()]);
       } else {
-        setNotice(error instanceof YDeckApiError ? error.message : "That didn't work. Try again.");
+        setNotice(error instanceof YDeckApiError ? error.message : t("common.failed"));
       }
     } finally {
       setBusy(null);
     }
-  }, [loadDetail, loadList]);
+  }, [loadDetail, loadList, t]);
 
   const visible = items.filter((item) => {
     if (filter === "spam") return item.status === "spam";
@@ -187,7 +188,8 @@ export function ConversationsView() {
   const conversation = detail?.conversation ?? null;
   const current = items.find((item) => item.id === currentId) ?? null;
   const isSpam = (conversation?.status ?? current?.status) === "spam";
-  const intent = conversationsApi.intentLabel(conversation?.detectedIntent);
+  const intent = conversationsApi.intentKey(conversation?.detectedIntent);
+  const lostReason = detail?.lead ? lostReasonKey(detail.lead) : null;
   // Only the person holding the conversation may send. An admin can take it
   // over first; nobody types into someone else's conversation.
   const heldByMe = Boolean(conversation?.manualTakeoverActive && conversation.assignedManagerId === user?.id);
@@ -229,12 +231,9 @@ export function ConversationsView() {
       <div className="card">
         <div className="empty">
           <div className="empty-mark"><Icon name="i-chat" /></div>
-          <b>No conversations yet</b>
-          <p>
-            When customers message a connected channel, their conversations appear here. You can watch
-            the agent and take over at any time.
-          </p>
-          {!hasChannel ? <a className="btn primary" href="/sales-operator/channels">Connect a channel</a> : null}
+          <b>{t("conv.empty.title")}</b>
+          <p>{t("conv.empty.text")}</p>
+          {!hasChannel ? <a className="btn primary" href="/sales-operator/channels">{t("conv.empty.connect")}</a> : null}
         </div>
       </div>
     );
@@ -252,7 +251,7 @@ export function ConversationsView() {
       <div className="card inbox">
         <div className="list">
           <div className="filters">
-            <div className="seg" role="group" aria-label="Filter">
+            <div className="seg" role="group" aria-label={t("conv.filter.label")}>
               {FILTERS.map(([key, label]) => (
                 <button
                   key={key}
@@ -267,7 +266,7 @@ export function ConversationsView() {
                     setFilter(key);
                   }}
                 >
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
@@ -286,15 +285,15 @@ export function ConversationsView() {
                   <span style={{ minWidth: 0 }}>
                     <span className="n">
                       {displayName(item)}
-                      {item.needsAttention ? <span className="flag" title="Needs a person" /> : null}
+                      {item.needsAttention ? <span className="flag" title={t("conv.needsPerson")} /> : null}
                     </span>
-                    <span className="p">{item.latestMessage?.text ?? "No messages yet"}</span>
+                    <span className="p">{item.latestMessage?.text ?? t("conv.noMessages")}</span>
                   </span>
-                  <span className="t">{relativeTime(item.lastMessageAt)}</span>
+                  <span className="t">{relativeTime(item.lastMessageAt, t)}</span>
                 </button>
               </li>
             ))}
-            {visible.length === 0 ? <li className="empty">No conversations match.</li> : null}
+            {visible.length === 0 ? <li className="empty">{t("conv.noMatch")}</li> : null}
             {nextCursor ? (
               <li>
                 <button
@@ -311,7 +310,7 @@ export function ConversationsView() {
                       });
                   }}
                 >
-                  Load more
+                  {t("conv.loadMore")}
                 </button>
               </li>
             ) : null}
@@ -330,26 +329,26 @@ export function ConversationsView() {
                   </div>
                 </div>
                 {isSpam
-                  ? <span className="pill idle">Marked as spam</span>
+                  ? <span className="pill idle">{t("conv.pill.spam")}</span>
                   : current.needsAttention
-                  ? <span className="pill crit">Needs a person</span>
+                  ? <span className="pill crit">{t("conv.pill.needsPerson")}</span>
                   : heldByMe
-                    ? <span className="pill warn">You have this chat</span>
+                    ? <span className="pill warn">{t("conv.pill.mine")}</span>
                     : heldBySomeoneElse
-                      ? <span className="pill warn">Someone else has this chat</span>
-                      : <span className="pill ok">Agent replying</span>}
+                      ? <span className="pill warn">{t("conv.pill.someoneElse")}</span>
+                      : <span className="pill ok">{t("conv.pill.agent")}</span>}
                 <div className="end">
                   {isSpam ? (
                     <button
                       className="btn"
                       type="button"
                       disabled={busy !== null || !canManage}
-                      title={canManage ? "Return it to the inbox. Sales Agent answers the last message." : "Only owners and admins can do this"}
+                      title={canManage ? t("conv.notSpam.hint") : t("conv.ownersOnly")}
                       onClick={() => void run("not-spam", () => conversationsApi.setConversationState(
                         workspaceId!, current.id, "not-spam", conversation?.revision,
                       ))}
                     >
-                      Not spam
+                      {t("conv.notSpam")}
                     </button>
                   ) : heldByMe ? (
                     <button
@@ -360,19 +359,19 @@ export function ConversationsView() {
                         workspaceId!, current.id, conversation?.revision,
                       ))}
                     >
-                      Hand back to agent
+                      {t("conv.handBack")}
                     </button>
                   ) : (
                     <button
                       className="btn primary"
                       type="button"
                       disabled={busy !== null || !canManage}
-                      title={canManage ? undefined : "Only owners and admins can reply"}
+                      title={canManage ? undefined : t("conv.takeOver.hint")}
                       onClick={() => void run("take-over", () => conversationsApi.takeOverConversation(
                         workspaceId!, current.id, conversation?.revision,
                       ))}
                     >
-                      Take over
+                      {t("conv.takeOver")}
                     </button>
                   )}
                 </div>
@@ -387,9 +386,9 @@ export function ConversationsView() {
             <div className="conv-summary">
               <div className="conv-summary__head">
                 <Icon name="i-info" size={14} />
-                <b>What this is about</b>
+                <b>{t("conv.summary.title")}</b>
                 {conversation.analysis?.at ? (
-                  <span className="muted">updated {formatDateTime(conversation.analysis.at)}</span>
+                  <span className="muted">{t("conv.summary.updated", { time: formatDateTime(conversation.analysis.at, locale) })}</span>
                 ) : null}
               </div>
               <p>{conversation.summary}</p>
@@ -404,8 +403,8 @@ export function ConversationsView() {
                 <div className={`m ${bubbleClass(message)}`} key={message.id}>
                   {message.text}
                   <span className="meta">
-                    {authorLabel(message, you)}
-                    {message.deliveryStatus === "failed" ? " · not delivered" : ""}
+                    {authorLabel(message)}
+                    {message.deliveryStatus === "failed" ? ` · ${t("conv.notDelivered")}` : ""}
                   </span>
                 </div>
               )
@@ -415,7 +414,7 @@ export function ConversationsView() {
                 actually has one pending. */}
             {detail?.pendingSuggestion && detail.pendingSuggestion.suggestionStatus === "pending" ? (
               <div className="m draft">
-                <span className="meta" style={{ margin: "0 0 4px" }}>Sales Agent · draft awaiting review</span>
+                <span className="meta" style={{ margin: "0 0 4px" }}>{t("conv.draft.title")}</span>
                 {detail.pendingSuggestion.text}
                 <div className="acts">
                   <button
@@ -426,7 +425,7 @@ export function ConversationsView() {
                       workspaceId!, detail.pendingSuggestion!.id,
                     ))}
                   >
-                    Send
+                    {t("conv.draft.send")}
                   </button>
                   <button
                     className="btn sm"
@@ -439,7 +438,7 @@ export function ConversationsView() {
                       ));
                     }}
                   >
-                    Edit as me
+                    {t("conv.draft.edit")}
                   </button>
                   <button
                     className="btn sm"
@@ -449,7 +448,7 @@ export function ConversationsView() {
                       workspaceId!, detail.pendingSuggestion!.id,
                     ))}
                   >
-                    Discard
+                    {t("conv.draft.discard")}
                   </button>
                 </div>
               </div>
@@ -459,8 +458,7 @@ export function ConversationsView() {
           {windowClosed ? (
             <p className="reply-window">
               <Icon name="i-clock" size={14} />
-              The 24-hour window to reply closed{replyWindow?.closesAt ? ` ${formatDateTime(replyWindow.closesAt)}` : ""}.
-              Sales Agent can still answer; your team cannot message until the customer writes again.
+              {t("conv.window.closed", { time: replyWindow?.closesAt ? ` ${formatDateTime(replyWindow.closesAt, locale)}` : "" })}
             </p>
           ) : null}
 
@@ -471,15 +469,15 @@ export function ConversationsView() {
               onChange={(event) => setDraft(event.target.value)}
               placeholder={
                 windowClosed
-                  ? "The 24-hour reply window has closed"
+                  ? t("conv.placeholder.window")
                   : isSpam
-                  ? "Marked as spam. Nothing is sent to this customer."
-                : heldByMe
-                    ? `Reply to ${current ? displayName(current) : "the customer"} as ${you}`
-                    : "Take over to reply as your team"
+                    ? t("conv.placeholder.spam")
+                    : heldByMe
+                      ? t("conv.placeholder.mine", { name: current ? displayName(current) : t("conv.placeholder.theCustomer"), you })
+                      : t("conv.placeholder.takeOver")
               }
               disabled={!heldByMe || windowClosed || isSpam || busy !== null}
-              aria-label="Reply"
+              aria-label={t("conv.reply")}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey && draft.trim()) {
                   event.preventDefault();
@@ -491,34 +489,32 @@ export function ConversationsView() {
               className="btn primary"
               type="button"
               disabled={!heldByMe || windowClosed || isSpam || busy !== null || !draft.trim()}
-              title={windowClosed ? "Meta closes the reply window 24 hours after the customer's last message." : undefined}
+              title={windowClosed ? t("conv.window.hint") : undefined}
               onClick={() => void sendDraft()}
             >
-              Send
+              {t("conv.send")}
             </button>
           </div>
         </div>
 
         <aside className="lead-panel">
           <div>
-            <h3>Lead</h3>
+            <h3>{t("conv.lead.title")}</h3>
             {detail?.lead ? (
               <div className="kv">
                 <div>
-                  <span>Stage</span>
+                  <span>{t("conv.lead.stage")}</span>
                   <b>
-                    <span className="pill idle">{detail.lead.status.replaceAll("_", " ")}</span>
-                    {isReadyToBuy(detail.lead) ? <span className="lead-tag">Ready to buy</span> : null}
+                    <span className="pill idle">{leadStatusKey(detail.lead.status) ? t(leadStatusKey(detail.lead.status)!) : leadStatusLabel(detail.lead.status)}</span>
+                    {isReadyToBuy(detail.lead) ? <span className="lead-tag">{t("leads.readyToBuy")}</span> : null}
                   </b>
                 </div>
-                {lostReasonLabel(detail.lead) ? (
-                  <div><span>Why it was lost</span><b>{lostReasonLabel(detail.lead)}</b></div>
-                ) : null}
-                <div><span>Score</span><b className="tnum">{detail.lead.score}</b></div>
-                {detail.lead.nextAction ? <div><span>Next action</span><b>{detail.lead.nextAction}</b></div> : null}
+                {lostReason ? <div><span>{t("conv.lead.lostWhy")}</span><b>{t(lostReason)}</b></div> : null}
+                <div><span>{t("conv.lead.score")}</span><b className="tnum">{detail.lead.score}</b></div>
+                {detail.lead.nextAction ? <div><span>{t("conv.lead.next")}</span><b>{detail.lead.nextAction}</b></div> : null}
               </div>
             ) : (
-              <p className="muted" style={{ margin: 0 }}>Not a lead yet.</p>
+              <p className="muted" style={{ margin: 0 }}>{t("conv.lead.none")}</p>
             )}
           </div>
 
@@ -526,8 +522,8 @@ export function ConversationsView() {
               the readings it acts on. */}
           {intent ? (
             <div>
-              <h3>Last message</h3>
-              <p style={{ margin: 0, fontSize: 13.5 }}>{intent}</p>
+              <h3>{t("conv.intent.title")}</h3>
+              <p style={{ margin: 0, fontSize: 13.5 }}>{t(intent)}</p>
             </div>
           ) : null}
 
@@ -536,7 +532,7 @@ export function ConversationsView() {
               (its Phase 2.1 and 2.8). Shown only if the data arrives. */}
           {detail?.escalation ? (
             <div>
-              <h3>Why the agent stopped</h3>
+              <h3>{t("conv.stopped.title")}</h3>
               <p style={{ margin: 0, fontSize: 13.5 }}>{detail.escalation.reasonText}</p>
             </div>
           ) : null}

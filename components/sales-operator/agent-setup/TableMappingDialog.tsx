@@ -8,6 +8,8 @@ import type {
   KnowledgeTableView,
   TableColumnRole,
 } from "@/src/api/sales-operator/knowledge";
+import type { MessageKey } from "@/src/i18n/keys";
+import { useI18n } from "@/src/providers/i18n-provider";
 
 /**
  * Check which column of an uploaded spreadsheet is which.
@@ -18,25 +20,20 @@ import type {
  * headings and can correct them. Saving rebuilds that source's facts.
  */
 
-const ROLES: { key: TableColumnRole; label: string }[] = [
-  { key: "name", label: "Product or service name" },
-  { key: "code", label: "Code or article number" },
-  { key: "price", label: "Price" },
-  { key: "currency", label: "Currency" },
-  { key: "unit", label: "Unit" },
-  { key: "description", label: "Description" },
+const ROLES: { key: TableColumnRole; label: MessageKey }[] = [
+  { key: "name", label: "knowledge.table.role.name" },
+  { key: "code", label: "knowledge.table.role.code" },
+  { key: "price", label: "knowledge.table.role.price" },
+  { key: "currency", label: "knowledge.table.role.currency" },
+  { key: "unit", label: "knowledge.table.role.unit" },
+  { key: "description", label: "knowledge.table.role.description" },
 ];
 
-const MAPPED_BY: Record<KnowledgeTableView["mappingBy"], string> = {
-  rules: "These columns were recognised from their headings.",
-  model: "These columns were proposed by Sales Agent from the first rows. Check them.",
-  owner: "These columns were chosen by someone on your team.",
+const MAPPED_BY: Record<KnowledgeTableView["mappingBy"], MessageKey> = {
+  rules: "knowledge.table.by.rules",
+  model: "knowledge.table.by.model",
+  owner: "knowledge.table.by.owner",
 };
-
-function columnName(table: KnowledgeTableView, index: number) {
-  const header = table.columns.find((column) => column.index === index)?.header;
-  return header?.trim() ? header.trim() : `Column ${index + 1}`;
-}
 
 export function TableMappingDialog({
   title,
@@ -53,6 +50,7 @@ export function TableMappingDialog({
   onCancel: () => void;
   onSave: (mapping: KnowledgeTableMapping) => void;
 }) {
+  const { t, tn } = useI18n();
   const [mapping, setMapping] = useState<KnowledgeTableMapping | null>(table?.mapping ?? null);
 
   useEffect(() => { setMapping(table?.mapping ?? null); }, [table]);
@@ -61,13 +59,17 @@ export function TableMappingDialog({
 
   const issue = tableMappingIssue(mapping, table.columns.length);
   const roleOf = (index: number) => ROLES.find((role) => mapping[role.key] === index)?.label ?? null;
+  const columnName = (index: number) => {
+    const header = table.columns.find((column) => column.index === index)?.header;
+    return header?.trim() ? header.trim() : t("knowledge.table.column", { number: index + 1 });
+  };
 
   return (
     <ConfirmationDialog
       open
-      title={`Columns in "${title}"`}
-      description={`${table.rowCount} row${table.rowCount === 1 ? "" : "s"}. Each row becomes one fact the agent can use once you approve it.`}
-      confirmLabel="Save and rebuild"
+      title={t("knowledge.table.title", { title })}
+      description={tn("knowledge.table.rows", table.rowCount)}
+      confirmLabel={t("knowledge.table.save")}
       confirmVariant="primary"
       loading={busy}
       disabled={!canEdit || issue !== null}
@@ -75,7 +77,7 @@ export function TableMappingDialog({
       onConfirm={() => onSave(mapping)}
     >
       <div className="form">
-        <p className="muted" style={{ margin: 0, fontSize: 13 }}>{MAPPED_BY[table.mappingBy]}</p>
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t(MAPPED_BY[table.mappingBy])}</p>
 
         <label className="table-map__header">
           <input
@@ -84,13 +86,13 @@ export function TableMappingDialog({
             disabled={!canEdit || busy}
             onChange={(event) => setMapping({ ...mapping, hasHeader: event.target.checked })}
           />
-          The first row holds the column headings
+          {t("knowledge.table.header")}
         </label>
 
         <div className="form-2">
           {ROLES.map((role) => (
             <div className="field" key={role.key}>
-              <label htmlFor={`map-${role.key}`}>{role.label}</label>
+              <label htmlFor={`map-${role.key}`}>{t(role.label)}</label>
               <select
                 className="input"
                 id={`map-${role.key}`}
@@ -101,16 +103,16 @@ export function TableMappingDialog({
                   [role.key]: event.target.value === "" ? null : Number(event.target.value),
                 })}
               >
-                <option value="">Not in this file</option>
+                <option value="">{t("knowledge.table.none")}</option>
                 {table.columns.map((column) => (
-                  <option key={column.index} value={column.index}>{columnName(table, column.index)}</option>
+                  <option key={column.index} value={column.index}>{columnName(column.index)}</option>
                 ))}
               </select>
             </div>
           ))}
         </div>
 
-        {issue ? <small className="loc-text__error">{issue}</small> : null}
+        {issue ? <small className="loc-text__error">{t(issue)}</small> : null}
 
         {table.sampleRows.length > 0 ? (
           <div className="tbl-wrap table-map__sample">
@@ -119,8 +121,8 @@ export function TableMappingDialog({
                 <tr>
                   {table.columns.map((column) => (
                     <th key={column.index}>
-                      {columnName(table, column.index)}
-                      {roleOf(column.index) ? <small>{roleOf(column.index)}</small> : null}
+                      {columnName(column.index)}
+                      {roleOf(column.index) ? <small>{t(roleOf(column.index)!)}</small> : null}
                     </th>
                   ))}
                 </tr>

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { LANGUAGES } from "@/src/api/sales-operator/agent-setup";
 import type { AgentSetupLanguage, LanguageTexts, UzbekScript } from "@/src/api/sales-operator/agent-setup";
+import { useI18n } from "@/src/providers/i18n-provider";
 
 /**
  * One text in the four languages the agent writes in.
@@ -47,6 +48,7 @@ export function LocalizedTextEditor({
   saved?: boolean;
   onSave: (changed: Partial<LanguageTexts>) => void;
 }) {
+  const { t } = useI18n();
   const [language, setLanguage] = useState<AgentSetupLanguage>("en");
   const [draft, setDraft] = useState<LanguageTexts>(value);
 
@@ -76,18 +78,18 @@ export function LocalizedTextEditor({
         {changedKeys.length > 0
           ? null
           : suggested
-            ? <span className="loc-text__state loc-text__state--suggested">Suggested</span>
+            ? <span className="loc-text__state loc-text__state--suggested">{t("common.suggested")}</span>
             : saved
-              ? <span className="loc-text__state loc-text__state--saved">Saved · all 4 languages</span>
+              ? <span className="loc-text__state loc-text__state--saved">{t("text.savedAll")}</span>
               : null}
       </span>
       {hint ? <small>{hint}</small> : null}
 
-      <div className="seg loc-text__langs" role="group" aria-label={`${label}: language`}>
+      <div className="seg loc-text__langs" role="group" aria-label={t("text.languageGroup", { label })}>
         {LANGUAGES.map(({ key, label: languageLabel }) => (
           <button key={key} type="button" aria-pressed={language === key} onClick={() => setLanguage(key)}>
-            {languageLabel}
-            {changedKeys.includes(key) ? <span className="loc-text__dot" aria-label="edited" /> : null}
+            {t(languageLabel)}
+            {changedKeys.includes(key) ? <span className="loc-text__dot" aria-label={t("text.edited")} /> : null}
           </button>
         ))}
       </div>
@@ -96,6 +98,8 @@ export function LocalizedTextEditor({
         className="input"
         id={`${id}-${language}`}
         aria-labelledby={`${id}-label`}
+        // The text is in the agent's language, whatever the console is in.
+        lang={language}
         rows={3}
         maxLength={maxLength}
         value={draft[language] ?? ""}
@@ -103,12 +107,10 @@ export function LocalizedTextEditor({
         onChange={(event) => setDraft((previous) => ({ ...previous, [language]: event.target.value }))}
       />
 
-      {isAutomatic ? (
-        <small>Written automatically from the other Uzbek script. Edit it if it reads wrong.</small>
-      ) : null}
+      {isAutomatic ? <small>{t("text.automatic")}</small> : null}
       {emptyLanguage ? (
         <small className="loc-text__error">
-          The {LANGUAGES.find((entry) => entry.key === emptyLanguage)?.label} text cannot be empty.
+          {t("text.empty", { language: t(LANGUAGES.find((entry) => entry.key === emptyLanguage)!.label) })}
         </small>
       ) : null}
 
@@ -120,10 +122,10 @@ export function LocalizedTextEditor({
             disabled={disabled || saving || Boolean(emptyLanguage)}
             onClick={() => onSave(changed)}
           >
-            {saving ? "Saving…" : "Save"}
+            {saving ? t("common.saving") : t("common.save")}
           </button>
           <button className="btn sm" type="button" disabled={saving} onClick={() => setDraft(value)}>
-            Discard changes
+            {t("common.discard")}
           </button>
         </div>
       ) : suggested ? (
@@ -134,9 +136,9 @@ export function LocalizedTextEditor({
             disabled={disabled || saving}
             onClick={() => onSave(Object.fromEntries(LANGUAGES.map(({ key }) => [key, (value[key] ?? "").trim()])) as LanguageTexts)}
           >
-            {saving ? "Saving…" : "Use this text"}
+            {saving ? t("common.saving") : t("text.useSuggested")}
           </button>
-          <small>Saves the suggested text in all four languages. You can still edit any of them.</small>
+          <small>{t("text.useSuggestedHint")}</small>
         </div>
       ) : null}
     </div>

@@ -1,5 +1,8 @@
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
 import type { UsageSummary, WorkspaceBillingSummary } from "@/src/api/types";
+import type { MessageKey } from "@/src/i18n/keys";
+import { INTL_LOCALE, type Locale } from "@/src/i18n/locales";
+import type { Message } from "@/src/i18n/translate";
 import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 
 /**
@@ -20,10 +23,10 @@ import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 export type ChecklistStep = {
   id: string;
   done: boolean;
-  title: string;
-  text: string;
+  title: MessageKey;
+  text: Message;
   href: string;
-  action: string;
+  action: MessageKey;
 };
 
 export type ChecklistInput = {
@@ -45,49 +48,47 @@ export function resolveChecklist(input: ChecklistInput): ChecklistStep[] {
     {
       id: "desktop",
       done: input.computerCount > 0,
-      title: "Pair YDeck Desktop",
+      title: "home.step.desktop.title",
       text: input.computerCount > 0
-        ? `${input.computerCount} computer${input.computerCount > 1 ? "s" : ""} paired`
-        : "Install Desktop and pair it with this account.",
+        ? { plural: "home.step.desktop.done", count: input.computerCount }
+        : { key: "home.step.desktop.text" },
       href: "/settings/devices",
-      action: "Pair",
+      action: "home.step.desktop.action",
     },
     {
       id: "email",
       done: input.emailVerified === true,
-      title: "Verify your email",
-      text: "Needed for account recovery.",
+      title: "home.step.email.title",
+      text: { key: "home.step.email.text" },
       href: "/settings/security",
-      action: "Verify",
+      action: "home.step.email.action",
     },
     {
       id: "channel",
       done: input.connectedChannelCount > 0,
-      title: "Connect a customer channel",
-      text: "Instagram business account. Sales Agent starts with replies off.",
+      title: "home.step.channel.title",
+      text: { key: "home.step.channel.text" },
       href: "/sales-operator/channels",
-      action: "Connect",
+      action: "home.step.channel.action",
     },
     {
       id: "password",
       done: input.passwordConfigured === true,
-      title: "Set a password",
+      title: "home.step.password.title",
       // The mock's wording, used when we can see that Google is the only way
       // in. Otherwise the general sentence, because asserting how someone
       // signed up when we cannot tell would be a guess.
-      text: (input.authenticationMethods ?? []).includes("google")
-        ? "You signed up with Google; a password is a backup sign-in."
-        : "A password is a backup sign-in if you have not set one.",
+      text: { key: (input.authenticationMethods ?? []).includes("google") ? "home.step.password.google" : "home.step.password.general" },
       href: "/settings/security",
-      action: "Set password",
+      action: "home.step.password.action",
     },
     {
       id: "members",
       done: (input.memberCount ?? 0) > 1,
-      title: "Invite a teammate",
-      text: "Supervision works best with your sales team in the workspace.",
+      title: "home.step.members.title",
+      text: { key: "home.step.members.text" },
       href: "/settings/access",
-      action: "Invite",
+      action: "home.step.members.action",
     },
   ];
 }
@@ -108,55 +109,47 @@ export function resolveHomeSubtitle(input: {
   faultCount: number;
   /** Conversations waiting for a person, from the overview endpoint. */
   waiting?: number | null;
-}): string {
-  const workspace = input.workspaceName?.trim() || "your workspace";
+}): Message {
 
   // The server reports how many conversations are waiting for a person. When
   // it does, say so: that is the most useful sentence on the page.
   if (input.setupComplete && input.connectedChannelCount > 0 && (input.waiting ?? 0) > 0) {
-    const waiting = input.waiting as number;
-    return waiting === 1
-      ? "1 customer is waiting for your team. Sales Agent is handling the rest."
-      : `${waiting} customers are waiting for your team. Sales Agent is handling the rest.`;
+    return { plural: "home.subtitle.waiting", count: input.waiting as number };
   }
 
   if (input.setupComplete && input.connectedChannelCount > 0) {
     // A connected channel is not the same as a working one. Saying everything
     // is handled while a channel is down contradicts the status pill directly
     // above it, and is the same overclaim as naming channels that do not exist.
-    if (input.faultCount > 0) {
-      return input.faultCount === 1
-        ? "One thing needs your attention before Sales Agent is fully covered."
-        : `${input.faultCount} things need your attention before Sales Agent is fully covered.`;
-    }
-    return "Sales Agent is handling every conversation.";
+    if (input.faultCount > 0) return { plural: "home.subtitle.faults", count: input.faultCount };
+    return { key: "home.subtitle.handling" };
   }
-  if (!input.ready) {
-    return "Checking your workspace…";
-  }
-  return `Finish setting up ${workspace} to put Sales Agent to work.`;
+  if (!input.ready) return { key: "home.subtitle.checking" };
+  // No name to show: "your workspace", in the reader's language.
+  const workspace = input.workspaceName?.trim();
+  return workspace ? { key: "home.subtitle.finish", params: { workspace } } : { key: "home.subtitle.finishUnnamed" };
 }
 
-/** "—" when there is no connected channel: there is nothing for replies to be on for. */
-export function resolveAutoReplies(channels: Pick<SalesChannelConnection, "status" | "automatedRepliesEnabled">[]) {
+/** null when there is no connected channel: there is nothing for replies to be on for, and the card shows a dash. */
+export function resolveAutoReplies(channels: Pick<SalesChannelConnection, "status" | "automatedRepliesEnabled">[]): "on" | "off" | null {
   const connected = channels.filter((channel) => isChannelConnected(channel.status));
-  if (connected.length === 0) return "—";
-  return connected.some((channel) => channel.automatedRepliesEnabled) ? "On" : "Off";
+  if (connected.length === 0) return null;
+  return connected.some((channel) => channel.automatedRepliesEnabled) ? "on" : "off";
 }
 
 export type HomeMeter = {
   id: string;
-  label: string;
+  label: MessageKey;
   used: number;
   limit: number | null;
   /** Shown instead of "used / limit" when the plan has no allowance at all. */
-  zeroLabel?: string;
+  zeroLabel?: MessageKey;
 };
 
-const METRIC_MATCHERS: { id: string; label: string; match: (metric: string) => boolean; zeroLabel?: string }[] = [
-  { id: "slides", label: "Slides this month", match: (m) => m.includes("slide") },
-  { id: "members", label: "Team members", match: (m) => m.includes("member") || m.includes("seat") },
-  { id: "channels", label: "Sales Agent channels", match: (m) => m.includes("channel"), zeroLabel: "Not in plan" },
+const METRIC_MATCHERS: { id: string; label: MessageKey; match: (metric: string) => boolean; zeroLabel?: MessageKey }[] = [
+  { id: "slides", label: "home.meter.slides", match: (m) => m.includes("slide") },
+  { id: "members", label: "home.meter.members", match: (m) => m.includes("member") || m.includes("seat") },
+  { id: "channels", label: "home.meter.channels", match: (m) => m.includes("channel"), zeroLabel: "home.meter.notInPlan" },
 ];
 
 /**
@@ -191,34 +184,36 @@ export function resolveHomeMeters(input: {
   });
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** Formatted without toLocaleDateString so server and client render the same string. */
-export function formatPlanDate(iso: string): string | null {
+/**
+ * A day, month and year in the reader's language ("1 Nov 2026"). In UTC and with the language named, never
+ * the machine's own, so the server and the browser write the same string.
+ */
+export function formatPlanDate(iso: string, locale: Locale = "en"): string | null {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+  return new Intl.DateTimeFormat(INTL_LOCALE[locale], { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
 }
 
 /** "Renews 1 Nov 2026", "Ends 1 Nov 2026", or "No payment method". */
-export function resolvePlanRenewal(summary: WorkspaceBillingSummary | null): string {
-  if (!summary) return "No payment method";
+export function resolvePlanRenewal(summary: WorkspaceBillingSummary | null, locale: Locale = "en"): Message {
+  if (!summary) return { key: "home.plan.noPayment" };
   const { subscription, payment } = summary;
 
   if (subscription.cancelAtPeriodEnd && subscription.currentPeriodEnd) {
-    const ends = formatPlanDate(subscription.currentPeriodEnd);
-    if (ends) return `Ends ${ends}`;
+    const ends = formatPlanDate(subscription.currentPeriodEnd, locale);
+    if (ends) return { key: "home.plan.ends", params: { date: ends } };
   }
 
   const next = payment?.nextPaymentAt ?? subscription.currentPeriodEnd ?? null;
-  const renews = next ? formatPlanDate(next) : null;
-  if (renews) return `Renews ${renews}`;
+  const renews = next ? formatPlanDate(next, locale) : null;
+  if (renews) return { key: "home.plan.renews", params: { date: renews } };
 
-  return "No payment method";
+  return { key: "home.plan.noPayment" };
 }
 
-export function resolvePlanName(summary: WorkspaceBillingSummary | null, status: string): string {
+/** The plan's own name as the server sends it, or that it is loading or could not be loaded. */
+export function resolvePlanName(summary: WorkspaceBillingSummary | null, status: string): Message {
   const name = summary?.subscription.planName ?? summary?.subscription.planKey ?? null;
-  if (name) return name;
-  return status === "loading" || status === "idle" ? "Loading" : "Unavailable";
+  if (name) return { text: name };
+  return { key: status === "loading" || status === "idle" ? "common.loading" : "common.unavailable" };
 }

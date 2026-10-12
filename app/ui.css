@@ -1384,74 +1384,6 @@
   color: var(--yd-warn);
 }
 
-/* The test reply is a scratchpad, not a conversation: it borrows the thread's
-   bubbles so an answer looks the way a customer would see it. */
-.console .test-chat {
-  background: var(--yd-bg);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  max-height: 460px;
-  overflow-y: auto;
-  padding: 18px;
-}
-
-.console .test-chat__empty {
-  font-size: var(--yd-text-sm);
-  margin: 0;
-}
-
-.console .test-chat__turn {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.console .test-chat__note {
-  align-items: flex-start;
-  align-self: flex-end;
-  color: var(--yd-muted);
-  display: flex;
-  font-size: var(--yd-text-xs);
-  gap: 6px;
-  margin: 0;
-  max-width: 74%;
-}
-
-.console .test-chat__note--warn {
-  color: var(--yd-warn);
-}
-
-.console .test-chat__note--error {
-  align-self: stretch;
-  background: var(--yd-warn-bg);
-  border-radius: var(--yd-radius-md);
-  font-size: var(--yd-text-sm);
-  max-width: none;
-  padding: 10px 12px;
-}
-
-.console .test-chat__used {
-  align-self: flex-end;
-  border-left: 2px solid var(--yd-line-strong);
-  color: var(--yd-muted);
-  font-size: var(--yd-text-xs);
-  max-width: 74%;
-  padding-left: 10px;
-}
-
-.console .test-chat__used b {
-  color: var(--yd-ink);
-}
-
-.console .test-chat__used ul {
-  display: grid;
-  gap: 2px;
-  list-style: none;
-  margin: 4px 0 0;
-  padding: 0;
-}
-
 .console .table-map__header {
   align-items: center;
   display: flex;
@@ -1493,9 +1425,501 @@
   margin-top: 3px;
 }
 
-@media (max-width: 640px) {
-  .console .test-chat__note,
-  .console .test-chat__used {
-    max-width: 100%;
+/* --- Readiness: four steps, then what is optional -----------------------------
+   Numbered, because they happen in order. A done step keeps its place with a
+   tick; an optional setting is a row with a state, never a checkbox. */
+.console .readiness__steps {
+  counter-reset: none;
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+}
+
+.console .readiness__steps li {
+  align-items: center;
+  border-radius: var(--yd-radius-md);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 12px;
+}
+
+.console .readiness__num {
+  align-items: center;
+  background: var(--yd-info-bg);
+  border-radius: 50%;
+  color: var(--yd-info);
+  display: inline-flex;
+  font: 600 13px var(--yd-font-mono);
+  height: 28px;
+  justify-content: center;
+  width: 28px;
+}
+
+.console .readiness__steps li.done .readiness__num {
+  background: var(--yd-ok);
+  color: #fff;
+}
+
+.console .readiness__body b {
+  display: block;
+  font-weight: 650;
+}
+
+.console .readiness__body p {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+  margin: 0;
+}
+
+.console .readiness__bar {
+  margin-top: 8px;
+  max-width: 360px;
+}
+
+.console .readiness__optional {
+  border-top: 1px solid var(--yd-line);
+  padding: 4px 18px 12px;
+}
+
+.console .readiness__optional summary {
+  align-items: center;
+  color: var(--yd-muted);
+  cursor: pointer;
+  display: flex;
+  font-size: var(--yd-text-sm);
+  font-weight: 600;
+  gap: 6px;
+  list-style: none;
+  padding: 10px 0;
+}
+
+.console .readiness__optional summary::-webkit-details-marker {
+  display: none;
+}
+
+.console .readiness__optional summary .ic {
+  transition: transform 0.15s;
+  transform: rotate(-90deg);
+}
+
+.console .readiness__optional[open] summary .ic {
+  transform: none;
+}
+
+.console .readiness__optional p {
+  font-size: var(--yd-text-sm);
+  margin: 0 0 6px;
+}
+
+.console .readiness__optional ul {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.console .readiness__optional li {
+  align-items: center;
+  border-top: 1px solid var(--yd-line);
+  display: grid;
+  font-size: var(--yd-text-sm);
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  padding: 9px 0;
+}
+
+/* --- What the agent learned -----------------------------------------------------
+   Money first, on a tinted ground: it is the one thing on the page that is the
+   owner's to do. */
+.console .kfacts {
+  border-bottom: 1px solid var(--yd-line);
+}
+
+.console .kfacts__group {
+  border-bottom: 1px solid var(--yd-line);
+  padding: 14px 18px;
+  scroll-margin-top: 80px;
+}
+
+.console .kfacts__group:last-child {
+  border-bottom: 0;
+}
+
+.console .kfacts__group--confirm {
+  background: color-mix(in srgb, var(--yd-warn-bg) 45%, transparent);
+}
+
+.console .kfacts__group header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+}
+
+.console .kfacts__group h3 {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.console .kfacts__group header p {
+  color: var(--yd-muted);
+  flex-basis: 100%;
+  font-size: var(--yd-text-sm);
+  margin: 0;
+}
+
+.console .kfacts__more summary {
+  cursor: pointer;
+  font-size: var(--yd-text-sm);
+  font-weight: 600;
+}
+
+.console .kfacts__list {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.console .kfacts__list li {
+  align-items: center;
+  border-radius: var(--yd-radius-md);
+  border-top: 1px solid var(--yd-line);
+  display: grid;
+  gap: 4px 12px;
+  grid-template-areas: "text acts" "meta acts";
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 10px 6px;
+}
+
+.console .kfacts__list li:first-child {
+  border-top: 0;
+}
+
+.console .kfacts__text {
+  font-size: 14px;
+  grid-area: text;
+}
+
+.console .kfacts__badge {
+  background: var(--yd-info-bg);
+  border-radius: var(--yd-radius-full);
+  color: var(--yd-info);
+  font: 500 10.5px var(--yd-font-mono);
+  margin-left: 8px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.console .kfacts__meta {
+  color: var(--yd-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--yd-text-xs);
+  gap: 4px 10px;
+  grid-area: meta;
+}
+
+.console .kfacts__meta span:first-child {
+  font-weight: 600;
+}
+
+.console .kfacts__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  grid-area: acts;
+  justify-content: flex-end;
+}
+
+.console .kfacts__all {
+  font-size: var(--yd-text-sm);
+  margin-top: 8px;
+}
+
+/* --- Try your agent: the side chat ----------------------------------------------
+   A drawer over the right edge. The page beside it stays live: the owner edits
+   a setting, then asks again. On a wide screen the page makes room for it. */
+.console .chat-drawer {
+  background: var(--yd-surface);
+  border-left: 1px solid var(--yd-line);
+  bottom: 0;
+  box-shadow: var(--yd-shadow-pop);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  right: 0;
+  top: 64px;
+  width: min(420px, 100vw);
+  z-index: 40;
+}
+
+.console .chat-drawer[hidden] {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .console .setup--chat {
+    padding-right: 420px;
   }
+}
+
+.console .chat-drawer__head {
+  align-items: flex-start;
+  border-bottom: 1px solid var(--yd-line);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 14px 16px;
+}
+
+.console .chat-drawer__head h2 {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.console .chat-drawer__head p {
+  align-items: center;
+  color: var(--yd-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--yd-text-xs);
+  gap: 5px;
+  margin: 3px 0 0;
+}
+
+/* Its own line: in Russian and Uzbek the two sentences do not fit on one. */
+.console .chat-drawer__left {
+  flex-basis: 100%;
+}
+
+.console .chat-drawer__bar {
+  align-items: center;
+  border-bottom: 1px solid var(--yd-line);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--yd-text-sm);
+  gap: 8px;
+  padding: 10px 16px;
+}
+
+.console .chat-drawer__bar label {
+  color: var(--yd-muted);
+}
+
+.console .chat-drawer__bar select.input {
+  flex: 1;
+  min-width: 120px;
+  padding: 6px 10px;
+  width: auto;
+}
+
+.console .chat-drawer__bar .btn {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+.console .chat-drawer__thread {
+  background: var(--yd-bg);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.console .chat-drawer__turn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.console .chat-drawer__turn .m {
+  max-width: 88%;
+}
+
+.console .chat-drawer__empty {
+  color: var(--yd-muted);
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  margin: auto 0;
+  padding: 16px 8px;
+  text-align: center;
+}
+
+.console .chat-drawer__empty b {
+  color: var(--yd-ink);
+  font-size: 15px;
+}
+
+.console .chat-drawer__empty p {
+  font-size: var(--yd-text-sm);
+  margin: 0 0 8px;
+  max-width: 34ch;
+}
+
+.console .chat-drawer__examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.console .chat-drawer__note {
+  align-items: flex-start;
+  align-self: flex-end;
+  background: var(--yd-info-bg);
+  border-radius: var(--yd-radius-md);
+  color: var(--yd-info);
+  display: flex;
+  font-size: var(--yd-text-xs);
+  gap: 6px;
+  margin: 0;
+  max-width: 88%;
+  padding: 8px 10px;
+}
+
+.console .chat-drawer__note--warn {
+  background: var(--yd-warn-bg);
+  color: var(--yd-warn);
+}
+
+.console .chat-drawer__note--idle {
+  background: var(--yd-surface-subtle);
+  color: var(--yd-muted);
+}
+
+.console .chat-drawer__note b {
+  display: block;
+}
+
+/* What an answer was written from. Closed, it is one quiet line. */
+.console .chat-drawer__based {
+  align-self: flex-end;
+  color: var(--yd-muted);
+  font-size: var(--yd-text-xs);
+  max-width: 88%;
+}
+
+.console .chat-drawer__based summary {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  list-style: none;
+}
+
+.console .chat-drawer__based summary::-webkit-details-marker {
+  display: none;
+}
+
+.console .chat-drawer__based summary .ic {
+  transform: rotate(-90deg);
+}
+
+.console .chat-drawer__based[open] summary .ic {
+  transform: none;
+}
+
+.console .chat-drawer__based ul {
+  border-left: 2px solid var(--yd-line-strong);
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0 0 0 10px;
+}
+
+.console .chat-drawer__fact {
+  color: var(--yd-ink);
+  display: block;
+}
+
+.console .chat-drawer__factmeta {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.console .chat-drawer__cost {
+  margin: 8px 0 0;
+}
+
+/* A failure is the server explaining itself to a person: a card in the page's
+   own type, never a monospace line in the thread. */
+.console .chat-drawer__state {
+  align-items: flex-start;
+  background: var(--yd-warn-bg);
+  border: 1px solid color-mix(in srgb, var(--yd-warn) 30%, transparent);
+  border-radius: var(--yd-radius-lg);
+  color: var(--yd-ink);
+  display: flex;
+  font-size: var(--yd-text-sm);
+  gap: 10px;
+  padding: 12px;
+}
+
+.console .chat-drawer__state .ic {
+  color: var(--yd-warn);
+  flex: none;
+  margin-top: 2px;
+}
+
+.console .chat-drawer__state b {
+  display: block;
+}
+
+.console .chat-drawer__state p {
+  color: var(--yd-muted);
+  margin: 2px 0 0;
+}
+
+.console .chat-drawer__composer {
+  flex: none;
+}
+
+@media (max-width: 760px) {
+  /* A phone has no room for a page beside a chat: the chat is the screen. */
+  .console .chat-drawer {
+    top: 0;
+    width: 100vw;
+    z-index: 60;
+  }
+
+  .console .kfacts__list li {
+    grid-template-areas: "text" "meta" "acts";
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .console .kfacts__acts {
+    justify-content: flex-start;
+  }
+
+  .console .readiness__steps li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .console .readiness__steps li > .btn,
+  .console .readiness__steps li > .pill {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* --- Language, in the account menu ------------------------------------------------ */
+.console .lang-pick {
+  display: grid;
+}
+
+.console .pop .ph .ic {
+  vertical-align: -2px;
 }

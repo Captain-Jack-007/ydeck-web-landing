@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowRight, Bot, CircleDashed, Laptop, LineChart, Building2, Wallet, Settings2 } from "lucide-react";
 import type { AgentDefinition, AgentStatus } from "@/src/lib/agents";
+import { useI18n } from "@/src/providers/i18n-provider";
 
 const ICONS: Record<string, typeof Bot> = {
   "sales-operator": Bot,
@@ -20,7 +23,10 @@ const ICONS: Record<string, typeof Bot> = {
  * greyscale and colour-blind viewing.
  */
 export function AgentCard({ agent, status }: { agent: AgentDefinition; status: AgentStatus }) {
+  const { t, tm } = useI18n();
   const Icon = ICONS[agent.id] ?? CircleDashed;
+  const name = tm(agent.name);
+  const label = t("agents.card", { name, status: t(status.label) });
   const unavailable = agent.availability === "coming_soon" || !agent.href;
 
   const body = (
@@ -30,11 +36,11 @@ export function AgentCard({ agent, status }: { agent: AgentDefinition; status: A
       </span>
       <span className="agent-card__body">
         <span className="agent-card__title">
-          <strong>{agent.name}</strong>
-          <span className={`agent-card__status agent-card__status--${status.tone}`}>{status.label}</span>
+          <strong>{name}</strong>
+          <span className={`agent-card__status agent-card__status--${status.tone}`}>{t(status.label)}</span>
         </span>
-        <span className="agent-card__description">{agent.description}</span>
-        {status.detail ? <span className="agent-card__meta">{status.detail}</span> : null}
+        <span className="agent-card__description">{t(agent.description)}</span>
+        {status.detail ? <span className="agent-card__meta">{tm(status.detail)}</span> : null}
       </span>
       {unavailable ? null : (
         <span className="agent-card__action" aria-hidden>
@@ -46,14 +52,14 @@ export function AgentCard({ agent, status }: { agent: AgentDefinition; status: A
 
   if (unavailable) {
     return (
-      <article className="agent-card agent-card--unavailable" aria-label={`${agent.name} — ${status.label}`}>
+      <article className="agent-card agent-card--unavailable" aria-label={label}>
         {body}
       </article>
     );
   }
 
   return (
-    <Link className="agent-card" href={agent.href!} aria-label={`${agent.name} — ${status.label}`}>
+    <Link className="agent-card" href={agent.href!} aria-label={label}>
       {body}
     </Link>
   );

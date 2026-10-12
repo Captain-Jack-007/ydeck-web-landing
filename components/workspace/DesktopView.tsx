@@ -7,7 +7,10 @@ import { groupDevices } from "@/src/lib/agent-status";
 import { getBrowserPlatform, type DesktopPlatform } from "@/src/lib/desktop-platform";
 import { formatPlanDate } from "@/src/lib/home-model";
 import { useBilling } from "@/src/providers/billing-provider";
+import type { MessageKey } from "@/src/i18n/keys";
+import { INTL_LOCALE } from "@/src/i18n/locales";
 import { useDevices } from "@/src/providers/device-provider";
+import { useI18n } from "@/src/providers/i18n-provider";
 
 /**
  * Desktop overview, ported from V.desktop() in docs/redesign/ydeck-console.html.
@@ -18,18 +21,18 @@ import { useDevices } from "@/src/providers/device-provider";
  * mock and are gone rather than restyled.
  */
 
-const STEPS: [string, string][] = [
-  ["Install and connect", "Download YDeck Desktop and pair it with this account."],
-  ["Add source material", "Drop in documents, research or notes."],
-  ["Generate and review", "YDeck drafts the deck and checks its quality."],
-  ["Export and edit", "Open it as editable PPTX or HTML."],
+const STEPS: [MessageKey, MessageKey][] = [
+  ["desktop.step1.title", "desktop.step1.text"],
+  ["desktop.step2.title", "desktop.step2.text"],
+  ["desktop.step3.title", "desktop.step3.text"],
+  ["desktop.step4.title", "desktop.step4.text"],
 ];
 
-const CAPABILITIES: [string, string][] = [
-  ["Presentation studio", "Structured decks from your sources"],
-  ["Quality review", "Checks layout and facts before export"],
-  ["Editable PPTX", "Keep editing in PowerPoint or Keynote"],
-  ["Works locally", "Files stay on your computer"],
+const CAPABILITIES: [MessageKey, MessageKey][] = [
+  ["desktop.cap1.title", "desktop.cap1.text"],
+  ["desktop.cap2.title", "desktop.cap2.text"],
+  ["desktop.cap3.title", "desktop.cap3.text"],
+  ["desktop.cap4.title", "desktop.cap4.text"],
 ];
 
 /** A download row. `href` null means there is no build to offer yet. */
@@ -44,13 +47,14 @@ function DownloadRow({
   href: string | null;
   recommended: boolean;
 }) {
+  const { t } = useI18n();
   const content = (
     <>
       <Icon name="i-desktop" size={22} />
       <span><b>{label}</b><small>{detail}</small></span>
       {href
-        ? <span className="pill ok">Available</span>
-        : <span className="pill idle">Coming soon</span>}
+        ? <span className="pill ok">{t("desktop.dl.available")}</span>
+        : <span className="pill idle">{t("desktop.dl.soon")}</span>}
     </>
   );
 
@@ -66,6 +70,8 @@ function DownloadRow({
 }
 
 export function DesktopView() {
+  const { t, tn, locale } = useI18n();
+  const number = (value: number) => value.toLocaleString(INTL_LOCALE[locale]);
   const { summary, status: billingStatus } = useBilling();
   const { devices } = useDevices();
   const [platform, setPlatform] = useState<DesktopPlatform>("unknown");
@@ -80,10 +86,8 @@ export function DesktopView() {
   const slidesRow = (summary?.usage ?? []).find((item) => item.metric.toLowerCase().includes("slide"));
   const slides = slidesRow?.used ?? 0;
   const limit = slidesRow?.limit ?? null;
-  const resetsOn = slidesRow?.periodEnd ? formatPlanDate(slidesRow.periodEnd) : null;
-  const planName = summary?.subscription.planName
-    ?? summary?.subscription.planKey
-    ?? (billingStatus === "loading" || billingStatus === "idle" ? "Loading" : "Unavailable");
+  const resetsOn = slidesRow?.periodEnd ? formatPlanDate(slidesRow.periodEnd, locale) : null;
+  const planName = summary?.subscription.planName ?? summary?.subscription.planKey ?? null;
 
   // Step 1 until a computer is paired, 2 once it is, 4 once slides exist.
   const step = computers ? (slides ? 4 : 2) : 1;
@@ -93,17 +97,17 @@ export function DesktopView() {
     <>
       <div className="card dk-hero">
         <div>
-          <span className="pill info">Beta</span>
-          <h2>Create presentations with YDeck Desktop</h2>
-          <p>Turn documents, research and ideas into structured, editable presentations on macOS and Windows.</p>
+          <span className="pill info">{t("desktop.beta")}</span>
+          <h2>{t("desktop.hero.title")}</h2>
+          <p>{t("desktop.hero.text")}</p>
           <div className="muted" style={{ display: "flex", gap: 16, marginTop: 14, flexWrap: "wrap" }}>
             <span>
               <span className={`pill ${computers ? "ok" : "idle"}`}>
-                {computers ? `${computers} computer${computers > 1 ? "s" : ""} connected` : "No computer paired"}
+                {computers ? tn("desktop.computers", computers) : t("desktop.noComputer")}
               </span>
             </span>
             <Link className="link" href="/settings/devices">
-              Manage devices <Icon name="i-arrow" size={14} />
+              {t("desktop.manageDevices")} <Icon name="i-arrow" size={14} />
             </Link>
           </div>
         </div>
@@ -112,26 +116,26 @@ export function DesktopView() {
             that can say otherwise — never a URL written into the page. */}
         <div className="dl">
           <DownloadRow
-            label="Download for macOS"
-            detail="Apple silicon · not released yet"
+            label={t("desktop.dl.mac")}
+            detail={t("desktop.dl.mac.detail")}
             href={null}
             recommended={platform === "macos"}
           />
           <DownloadRow
-            label="Windows"
-            detail="Not released yet"
+            label={t("desktop.dl.windows")}
+            detail={t("desktop.dl.windows.detail")}
             href={null}
             recommended={platform === "windows"}
           />
         </div>
       </div>
 
-      <div className="sec-h"><h3>From source to deck</h3></div>
+      <div className="sec-h"><h3>{t("desktop.steps.title")}</h3></div>
       <ol className="steps">
         {STEPS.map(([title, detail], index) => (
           <li key={title} className={index + 1 < step ? "done" : index + 1 === step ? "cur" : ""}>
-            <b>{title}</b>
-            <p>{detail}</p>
+            <b>{t(title)}</b>
+            <p>{t(detail)}</p>
           </li>
         ))}
       </ol>
@@ -139,38 +143,41 @@ export function DesktopView() {
       <div className="cards-2" style={{ marginTop: 16 }}>
         <div className="card">
           <div className="card-h">
-            <h2>This month</h2>
+            <h2>{t("desktop.month.title")}</h2>
             <div className="end">
-              <Link className="link" href="/settings/billing">Plan <Icon name="i-arrow" size={14} /></Link>
+              <Link className="link" href="/settings/billing">{t("desktop.month.plan")} <Icon name="i-arrow" size={14} /></Link>
             </div>
           </div>
           <div className="card-b usage">
             <div className="usage-row">
               <div className="l">
-                <span>Slides generated</span>
-                <span>{limit ? `${slides.toLocaleString("en-US")} / ${limit.toLocaleString("en-US")}` : "—"}</span>
+                <span>{t("desktop.month.slides")}</span>
+                <span>{limit ? `${number(slides)} / ${number(limit)}` : "—"}</span>
               </div>
               <div
                 className={`meter${percent >= 90 ? " warn" : ""}`}
                 role="meter"
                 aria-valuenow={slides}
                 aria-valuemax={limit ?? undefined}
-                aria-label="Slides generated"
+                aria-label={t("desktop.month.slides")}
               >
                 <i style={{ width: `${percent}%` }} />
               </div>
             </div>
             <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-              {resetsOn ? `Resets on ${resetsOn}. ` : ""}{planName} plan.
+              {resetsOn ? `${t("desktop.month.resets", { date: resetsOn })} ` : ""}
+              {planName
+                ? t("desktop.month.planLine", { plan: planName })
+                : t(billingStatus === "loading" || billingStatus === "idle" ? "common.loading" : "common.unavailable")}
             </p>
           </div>
         </div>
 
         <div className="card">
-          <div className="card-h"><h2>What Desktop does</h2></div>
+          <div className="card-h"><h2>{t("desktop.caps.title")}</h2></div>
           <div className="caps" style={{ gridTemplateColumns: "repeat(2,minmax(0,1fr))" }}>
             {CAPABILITIES.map(([title, detail]) => (
-              <div key={title}><b>{title}</b><span>{detail}</span></div>
+              <div key={title}><b>{t(title)}</b><span>{t(detail)}</span></div>
             ))}
           </div>
         </div>

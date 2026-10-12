@@ -4,79 +4,59 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
 import { ConfirmationDialog } from "@/components/account/ui";
 import { BusinessHoursEditor } from "@/components/sales-operator/agent-setup/BusinessHoursEditor";
+import { KnowledgeFacts } from "@/components/sales-operator/agent-setup/KnowledgeFacts";
 import { LocalizedTextEditor } from "@/components/sales-operator/agent-setup/LocalizedTextEditor";
 import { ReadinessCard } from "@/components/sales-operator/agent-setup/ReadinessCard";
 import { TableMappingDialog } from "@/components/sales-operator/agent-setup/TableMappingDialog";
-import { TestPanel } from "@/components/sales-operator/agent-setup/TestPanel";
+import { TestChatDrawer, type FixTarget } from "@/components/sales-operator/agent-setup/TestChatDrawer";
 import { YDeckApiError } from "@/src/api/client";
 import * as agentSetupApi from "@/src/api/sales-operator/agent-setup";
 import type {
   AgentBehaviour,
   AgentBehaviourPatch,
   AgentReadiness,
-  ReadinessTarget,
+  JumpTarget,
   ReplyLanguage,
 } from "@/src/api/sales-operator/agent-setup";
 import * as configApi from "@/src/api/sales-operator/configuration";
 import type { SalesConfiguration } from "@/src/api/sales-operator/configuration";
 import * as knowledgeApi from "@/src/api/sales-operator/knowledge";
-import type { KnowledgeSource, KnowledgeTableView } from "@/src/api/sales-operator/knowledge";
+import type { KnowledgeFact, KnowledgeSource, KnowledgeTableView, WaitingCustomersFollowUp } from "@/src/api/sales-operator/knowledge";
 import { useConversationUpdates } from "@/src/hooks/useConversationUpdates";
+import type { MessageKey } from "@/src/i18n/keys";
+import { useI18n } from "@/src/providers/i18n-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
 /**
- * Agent setup, ported from V.setup() in docs/redesign/ydeck-console.html and
- * extended with what the server's agent-setup routes added: readiness, the
- * behaviour settings, and a test reply.
+ * Agent setup.
+ *
+ * Setup is light. The agent handles the conversation itself and learns the
+ * shop's facts on its own; the owner only confirms what involves money, and
+ * tries it. So the page opens with four steps, in the order they happen, then
+ * what the agent knows with the money facts first. Everything else, tone, hours
+ * and messages, has a working default and comes after.
  *
  * The owner and the team teach the agent; they do not chat with customers. So
  * nothing on this page promises that a person will reply, and the one text
  * that may mention a manager is the answer to a customer who asks for one.
  *
- * "What your agent knows" is Company Knowledge: the card lists real knowledge
- * sources and can add, upload, approve and delete them
- * (docs/server-contract/web-knowledge-guide.md). It keeps that name until the
- * Phase 2 facts view replaces the list.
+ * Two permissions are in play, because the server checks two. Sources and facts
+ * are changed with `sales_operator.configuration.manage`; the behaviour
+ * settings, learning and the test chat need `knowledge.manage`. Owners and
+ * admins hold both today, but each control is gated on the one the server will
+ * actually check for it.
  *
- * Two permissions are in play, because the server checks two. Sources are
- * changed with `sales_operator.configuration.manage`; the behaviour settings
- * and the test need `knowledge.manage`. Owners and admins hold both today, but
- * each control is gated on the one the server will actually check for it.
- *
- * Deviations from the mock, each because the data does not exist:
- *   - the mock's "Answer" column shows answer text; the list route returns no
- *     content, so the column shows what the source is and its review state
- *     instead of fetching every source to fill it;
- *   - the mock's five fixed hand-over rules are replaced by the settings the
- *     server actually has.
+ * Every word on the page is a dictionary key (src/i18n). The texts the agent
+ * sends to customers are not: those are the owner's own, in four languages.
  */
 
-const CONFLICT = "Someone else just changed this. Reload to see the latest.";
-
 type Notice = { tone: "ok" | "warn" | "crit"; text: string; lines?: string[] };
-
-function formatDate(iso: string | null) {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  return `${date.getUTCDate()} ${months[date.getUTCMonth()]}`;
-}
-
-const SOURCE_KIND: Record<string, string> = {
-  qa: "Questions and answers",
-  text: "Pasted text",
-  file: "Uploaded file",
-  company_text: "Company text",
-  website: "Website import",
-  instagram: "Instagram import",
-};
 
 /** Offered, never saved by itself, while a workspace has no time zone: most are in Uzbekistan. */
 const SUGGESTED_TIME_ZONE = "Asia/Tashkent";
 
-/** How long a field stays marked after a checklist action lands on it. */
+/** How long a field stays marked after an action lands on it. */
 const HIGHLIGHT_MS = 2_000;
 
 /** Every IANA zone the browser knows, or an empty list on one that cannot say. */
@@ -89,12 +69,14 @@ function timeZones(): string[] {
 }
 
 export function AgentSetupView() {
+  const { t, tn, locale } = useI18n();
   const { workspace, hasPermission } = useWorkspace();
   const { canManage } = useSalesOperatorChannels();
   const workspaceId = workspace?.id ?? null;
   const canEditBehaviour = hasPermission("knowledge.manage");
 
   const [sources, setSources] = useState<KnowledgeSource[]>([]);
+  const [facts, setFacts] = useState<KnowledgeFact[]>([]);
   const [config, setConfig] = useState<SalesConfiguration | null>(null);
   const [revision, setRevision] = useState<number>(0);
   const [completedSteps, setCompletedSteps] = useState<string[]>([]);
@@ -107,6 +89,10 @@ export function AgentSetupView() {
   const [deleting, setDeleting] = useState<KnowledgeSource | null>(null);
   const [draft, setDraft] = useState({ title: "", question: "", answer: "" });
   const [mapping, setMapping] = useState<{ source: KnowledgeSource; table: KnowledgeTableView } | null>(null);
+  const [editingFact, setEditingFact] = useState<{ fact: KnowledgeFact; fromChat: boolean } | null>(null);
+  const [factText, setFactText] = useState("");
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatFocus, setChatFocus] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const zones = useMemo(timeZones, []);
 
@@ -118,15 +104,17 @@ export function AgentSetupView() {
   const load = useCallback(async () => {
     if (!workspaceId) return;
     // The knowledge list and the configuration are the page; if either fails
-    // there is nothing to show. Behaviour and readiness are loaded beside them
-    // and may fail on their own without taking the answers list down.
-    const [list, configuration, nextBehaviour, nextReadiness] = await Promise.all([
+    // there is nothing to show. The rest is loaded beside them and may fail on
+    // its own without taking the page down.
+    const [list, configuration, nextBehaviour, nextReadiness, nextFacts] = await Promise.all([
       knowledgeApi.listKnowledgeSources(workspaceId),
       configApi.getSalesConfiguration(workspaceId),
       agentSetupApi.getAgentBehaviour(workspaceId).catch(() => null),
       agentSetupApi.getAgentReadiness(workspaceId).catch(() => null),
+      knowledgeApi.listKnowledgeFacts(workspaceId).catch(() => [] as KnowledgeFact[]),
     ]);
     setSources(list);
+    setFacts(nextFacts);
     setConfig(configuration.configuration);
     setRevision(configuration.revision);
     setCompletedSteps(configuration.completedSteps ?? []);
@@ -137,11 +125,18 @@ export function AgentSetupView() {
 
   useEffect(() => { load().catch(() => setStatus("error")); }, [load]);
 
-  // A file is read in the background after upload. While one is being read the
-  // list refreshes by itself, so "Processing" turns into "Needs review" without
-  // a manual reload. Nothing polls once every source has settled.
-  const reading = sources.some((source) => source.state === "processing" || source.extractionStatus === "processing");
+  // The agent reads in the background: a file after upload, and its own
+  // learning after a channel connects. While it does, the page refreshes by
+  // itself, so the learning bar moves and "Processing" turns into facts without
+  // a reload. Nothing polls once it has settled.
+  const learningState = readiness?.items.find((item) => item.key === "learning_done")?.detail?.state;
+  const reading = sources.some((source) => source.state === "processing" || source.extractionStatus === "processing")
+    || learningState === "learning" || learningState === "learning_more";
   useConversationUpdates(load, { intervalMs: 5_000, enabled: reading && busy === null });
+
+  const followUpText = useCallback((followUp: WaitingCustomersFollowUp | null | undefined) => (
+    knowledgeApi.followUpLines(followUp).map((line) => ("plural" in line ? tn(line.plural, line.count) : t(line.key, { count: line.count })))
+  ), [t, tn]);
 
   /**
    * Run a write, turning a conflict into a reload rather than a lost edit.
@@ -157,24 +152,37 @@ export function AgentSetupView() {
       setNotice(typeof message === "string" ? { tone: "ok", text: message } : message);
       return true;
     } catch (error) {
-      const personaIssues = agentSetupApi.personaIssueMessages(error);
+      const issues = agentSetupApi.personaIssues(error);
       if (error instanceof YDeckApiError && error.status === 409) {
-        setNotice({ tone: "warn", text: CONFLICT });
+        setNotice({ tone: "warn", text: t("common.conflict") });
         await load();
       } else if (error instanceof YDeckApiError && error.status === 403) {
-        setNotice({ tone: "crit", text: "You don't have permission to change the agent's setup." });
-      } else if (personaIssues.length > 0) {
-        setNotice({ tone: "crit", text: "This text was not saved.", lines: personaIssues });
+        setNotice({ tone: "crit", text: t("setup.noPermission") });
+      } else if (issues.length > 0) {
+        setNotice({
+          tone: "crit",
+          text: t("text.notSaved"),
+          lines: issues.map((issue) => {
+            const field = t(issue.field);
+            const subject = issue.language ? t("persona.inLanguage", { field, language: t(issue.language) }) : field;
+            return t(issue.reason === "human" ? "persona.human" : issue.reason === "handover" ? "persona.handover" : "persona.other", { subject });
+          }),
+        });
       } else {
-        setNotice({ tone: "crit", text: error instanceof YDeckApiError ? error.message : "That didn't work. Try again." });
+        // The server's own sentence when it has one: it knows what went wrong.
+        setNotice({ tone: "crit", text: error instanceof YDeckApiError ? error.message : t("common.failed") });
       }
       return false;
     } finally {
       setBusy(null);
     }
-  }, [load]);
+  }, [load, t]);
 
   const approved = sources.filter((source) => knowledgeApi.isUsableByAgent(source));
+  const groups = useMemo(() => knowledgeApi.groupFacts(facts), [facts]);
+  const sourceName = useCallback((fact: KnowledgeFact) => (
+    sources.find((source) => source.id === fact.sourceId)?.title ?? t("common.businessProfile")
+  ), [sources, t]);
 
   const saveConfig = (next: SalesConfiguration) => run(
     "config",
@@ -185,29 +193,28 @@ export function AgentSetupView() {
       // whatever somebody else changed in the meantime.
       expectedRevision: revision,
     }),
-    "Agent setup saved.",
+    t("setup.saved"),
   );
 
-  const saveBehaviour = (key: string, patch: AgentBehaviourPatch, done = "Agent setup saved.") => {
+  const saveBehaviour = (key: string, patch: AgentBehaviourPatch, done: MessageKey = "setup.saved") => {
     if (!behaviour) return Promise.resolve(false);
-    return run(key, () => agentSetupApi.updateAgentBehaviour(workspaceId!, patch, behaviour.revision), done);
+    return run(key, () => agentSetupApi.updateAgentBehaviour(workspaceId!, patch, behaviour.revision), t(done));
   };
 
   const uploadFile = (file: File) => {
     const issue = knowledgeApi.knowledgeFileIssue(file);
     if (issue) {
-      setNotice({ tone: "crit", text: issue });
+      setNotice({ tone: "crit", text: t(issue) });
       return;
     }
     void run(
       "upload",
-      // The title is sent, not left to the server to read off the file name: it
-      // decodes multipart file names as Latin-1, so "Прайс.xlsx" arrived as
-      // mojibake. A form field is UTF-8 either way.
+      // The title is sent, not left to the server to read off the file name: a
+      // form field is UTF-8 whatever the multipart parser makes of the name.
       () => knowledgeApi.uploadKnowledgeFile(workspaceId!, { file, title: knowledgeApi.titleFromFileName(file.name) }),
-      (source) => (knowledgeApi.isTableSource(source)
-        ? `"${source.title}" uploaded. Check its columns, then approve it to let the agent use it.`
-        : `"${source.title}" uploaded. Approve it once it has been read to let the agent use it.`),
+      (source) => (source.duplicate
+        ? { tone: "warn", text: t("knowledge.source.duplicate", { title: source.title }) }
+        : t(knowledgeApi.isTableSource(source) ? "knowledge.source.uploadedTable" : "knowledge.source.uploaded", { title: source.title })),
     );
   };
 
@@ -218,46 +225,71 @@ export function AgentSetupView() {
     try {
       const detail = await knowledgeApi.getKnowledgeSource(workspaceId, source.id);
       if (detail.table) setMapping({ source, table: detail.table });
-      else setNotice({ tone: "warn", text: `"${source.title}" is still being read. Its columns appear when that finishes.` });
+      else setNotice({ tone: "warn", text: t("knowledge.source.stillReading", { title: source.title }) });
     } catch (error) {
-      setNotice({ tone: "crit", text: error instanceof YDeckApiError ? error.message : "The columns could not be loaded. Try again." });
+      setNotice({ tone: "crit", text: error instanceof YDeckApiError ? error.message : t("knowledge.source.columnsError") });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** A fact write, with what it did for the customers who were waiting. */
+  const factAction = (fact: KnowledgeFact, action: () => Promise<{ followUp?: WaitingCustomersFollowUp }>, done: MessageKey) => run(
+    `fact:${fact.id}`,
+    action,
+    (result) => {
+      const lines = followUpText(result.followUp);
+      return { tone: "ok", text: t(done), ...(lines.length ? { lines } : {}) };
+    },
+  );
+
+  const startLearning = async () => {
+    if (!workspaceId) return;
+    setBusy("learn");
+    setNotice(null);
+    try {
+      const result = await agentSetupApi.startLearning(workspaceId);
+      await loadReadiness().catch(() => {});
+      setNotice({ tone: "ok", text: t(result.started ? "readiness.learning.started" : "readiness.learning.alreadyRunning") });
+    } catch (error) {
+      setNotice({ tone: "crit", text: error instanceof YDeckApiError ? error.message : t("common.failed") });
     } finally {
       setBusy(null);
     }
   };
 
   const behaviourDisabled = !canEditBehaviour || busy !== null || !behaviour;
+  const toggleLanguage = (language: ReplyLanguage, on: boolean) => {
+    if (!behaviour) return;
+    const next = on
+      ? [...behaviour.replyLanguages, language]
+      : behaviour.replyLanguages.filter((entry) => entry !== language);
+    void saveBehaviour("languages", { replyLanguages: next });
+  };
 
-  const basicsMissing = useMemo(() => (behaviour && config
-    ? agentSetupApi.businessBasicsMissing({
-      companyName: config.businessProfile.companyName,
-      replyLanguages: behaviour.replyLanguages,
-      timezone: behaviour.timezone,
-      workingHours: config.businessProfile.workingHours,
-      businessHours: behaviour.businessHours,
-    })
-    : []), [behaviour, config]);
-
-  // Whether the server holds a saved copy of the message. It counts the item
-  // done once any holding-message setting has been saved, so until then the
-  // text on screen is its built-in wording and is offered as a suggestion.
-  const holdingItem = readiness?.items.find((item) => item.key === "holding_message_set") ?? null;
+  // Whether the server holds a saved copy of the holding message: the optional
+  // item is done once anything under it has been saved. Until then the text on
+  // screen is the built-in wording, offered as a suggestion.
+  const holdingItem = readiness?.optional.find((item) => item.key === "holding_message") ?? null;
 
   /**
-   * Land a checklist action: bring the card's title to the top of the view,
-   * then mark and focus the one field that was meant.
+   * Land an action: bring the card's title to the top of the view, then mark
+   * and focus the one field that was meant.
    *
    * Scrolled by hand rather than with scrollIntoView, because the result
    * notice is pinned over the top of the view and would cover the title.
    */
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const jumpTo = useCallback((target: Extract<ReadinessTarget, { section: string }>) => {
+  const jumpTo = useCallback((target: JumpTarget) => {
     const section = document.getElementById(target.section);
     const view = section?.closest<HTMLElement>(".view");
     if (!section || !view) return;
     const field = document.getElementById(target.field) ?? section;
+    // A fact folded away under "also learned" has to be unfolded to be seen.
+    field.closest("details")?.setAttribute("open", "");
     const pinned = view.querySelector<HTMLElement>(".setup-notice")?.offsetHeight ?? 0;
-    const top = section.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop - pinned - 12;
+    const anchor = field.closest(".kfacts__group") ?? section;
+    const top = anchor.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop - pinned - 12;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     view.scrollTo({ top: Math.max(0, top), behavior: calm ? "auto" : "smooth" });
 
@@ -274,20 +306,47 @@ export function AgentSetupView() {
   }, []);
 
   useEffect(() => () => { if (highlightTimer.current) clearTimeout(highlightTimer.current); }, []);
-  const toggleLanguage = (language: ReplyLanguage, on: boolean) => {
-    if (!behaviour) return;
-    const next = on
-      ? [...behaviour.replyLanguages, language]
-      : behaviour.replyLanguages.filter((entry) => entry !== language);
-    void saveBehaviour("languages", { replyLanguages: next });
-  };
+
+  const openChat = useCallback(() => {
+    setChatOpen(true);
+    setChatFocus((value) => value + 1);
+  }, []);
+
+  /**
+   * "Fix this" in the test chat. A fact opens for editing at once, wherever it
+   * is listed and even when it is not (one a person already approved). The
+   * chat stays open, and takes the focus back when the edit is saved, so the
+   * owner can ask again and see whether it helped.
+   */
+  const fix = useCallback((target: FixTarget) => {
+    if ("setting" in target) {
+      jumpTo({ section: "holding", field: "holding-text-field" });
+      return;
+    }
+    if ("sourceId" in target) {
+      jumpTo({ section: "knowledge", field: `source-${target.sourceId}` });
+      return;
+    }
+    const fact = facts.find((entry) => entry.id === target.factId);
+    if (!fact) {
+      jumpTo({ section: "knowledge", field: "knowledge-list" });
+      return;
+    }
+    setFactText(fact.value);
+    setEditingFact({ fact, fromChat: true });
+  }, [facts, jumpTo]);
 
   return (
-    <>
+    <div className={`setup${chatOpen ? " setup--chat" : ""}`}>
       <div className="page-h">
         <div>
-          <h2>Agent setup</h2>
-          <p>What Sales Agent knows, how it sounds and what it does when it has no answer yet.</p>
+          <h2>{t("setup.title")}</h2>
+          <p>{t("setup.subtitle")}</p>
+        </div>
+        <div className="end">
+          <button className="btn primary" type="button" aria-expanded={chatOpen} onClick={openChat}>
+            <Icon name="i-chat" />{t("setup.tryButton")}
+          </button>
         </div>
       </div>
 
@@ -300,7 +359,7 @@ export function AgentSetupView() {
             <b>{notice.text}</b>
             {notice.lines?.map((line) => <p key={line}>{line}</p>)}
           </div>
-          <button className="icon-btn end" type="button" aria-label="Dismiss" onClick={() => setNotice(null)}>
+          <button className="icon-btn end" type="button" aria-label={t("common.dismiss")} onClick={() => setNotice(null)}>
             <Icon name="i-x" size={14} />
           </button>
         </div>
@@ -310,11 +369,11 @@ export function AgentSetupView() {
         <div className="alert crit" role="alert">
           <Icon name="i-alert" />
           <div>
-            <b>Agent setup could not be loaded</b>
-            <p>Check your connection and try again.</p>
+            <b>{t("setup.loadError.title")}</b>
+            <p>{t("setup.loadError.text")}</p>
           </div>
           <button className="btn sm end" type="button" onClick={() => { setStatus("loading"); load().catch(() => setStatus("error")); }}>
-            Try again
+            {t("common.tryAgain")}
           </button>
         </div>
       ) : null}
@@ -323,23 +382,30 @@ export function AgentSetupView() {
         <div className="alert info">
           <Icon name="i-info" />
           <div>
-            <b>You can view the agent&apos;s setup</b>
-            <p>Ask a workspace owner or admin to change its answers or rules.</p>
+            <b>{t("setup.viewOnly.title")}</b>
+            <p>{t("setup.viewOnly.text")}</p>
           </div>
         </div>
       ) : null}
 
-      <ReadinessCard readiness={readiness} basicsMissing={basicsMissing} onJump={jumpTo} />
+      <ReadinessCard
+        readiness={readiness}
+        canManage={canEditBehaviour}
+        learning={busy === "learn"}
+        onJump={jumpTo}
+        onOpenChat={openChat}
+        onStartLearning={() => void startLearning()}
+      />
 
       <div className="grid-main setup-grid">
         <div className="stack">
           <div className="card" id="knowledge">
             <div className="card-h">
-              <h2>What your agent knows</h2>
+              <h2>{t("knowledge.title")}</h2>
               <span className="sub">
                 {status === "ready"
-                  ? `${approved.length} in use of ${sources.length}`
-                  : status === "error" ? "Unavailable" : "Loading"}
+                  ? t("knowledge.count", { used: approved.length, total: sources.length })
+                  : status === "error" ? t("common.unavailable") : t("common.loading")}
               </span>
               <div className="end" id="knowledge-actions">
                 <input
@@ -358,10 +424,10 @@ export function AgentSetupView() {
                   className="btn sm"
                   type="button"
                   disabled={!canManage || busy !== null || status !== "ready"}
-                  title="PDF, DOCX, TXT, CSV or XLSX, up to 10 MB"
+                  title={t("knowledge.uploadHint")}
                   onClick={() => fileInput.current?.click()}
                 >
-                  {busy === "upload" ? "Uploading…" : "Upload a file"}
+                  {busy === "upload" ? t("knowledge.uploading") : t("knowledge.upload")}
                 </button>
                 <button
                   className="btn sm"
@@ -369,51 +435,53 @@ export function AgentSetupView() {
                   disabled={!canManage || busy !== null || status !== "ready"}
                   onClick={() => setAddOpen(true)}
                 >
-                  <Icon name="i-plus" /> Add answer
+                  <Icon name="i-plus" /> {t("knowledge.addAnswer")}
                 </button>
               </div>
             </div>
 
+            <KnowledgeFacts
+              {...groups}
+              sourceName={sourceName}
+              canManage={canManage}
+              busy={busy !== null}
+              onConfirm={(fact) => void factAction(fact, () => knowledgeApi.approveKnowledgeFact(workspaceId!, fact.id), fact.risk === "money" ? "knowledge.confirm.confirmed" : "knowledge.other.approved")}
+              onReject={(fact) => void factAction(fact, () => knowledgeApi.rejectKnowledgeFact(workspaceId!, fact.id), "knowledge.confirm.rejected")}
+              onUndo={(fact) => void factAction(fact, () => knowledgeApi.undoAutoApproval(workspaceId!, fact.id), "knowledge.auto.undone")}
+              onEdit={(fact) => { setFactText(fact.value); setEditingFact({ fact, fromChat: false }); }}
+            />
+
             {status === "ready" && sources.length === 0 ? (
               <div className="empty" id="knowledge-list">
                 <div className="empty-mark"><Icon name="i-chat" /></div>
-                <b>Your agent knows nothing yet</b>
-                <p>
-                  The agent only answers from this list. Start with delivery, prices and opening hours, or upload
-                  a price list as a spreadsheet.
-                </p>
+                <b>{t("knowledge.empty.title")}</b>
+                <p>{t("knowledge.empty.text")}</p>
               </div>
             ) : (
               <div className="tbl-wrap" id="knowledge-list">
                 <table>
                   <thead>
-                    <tr><th>Topic</th><th>What it is</th><th>Updated</th><th /></tr>
+                    <tr><th>{t("knowledge.sources.title")}</th><th>{t("knowledge.col.kind")}</th><th>{t("knowledge.col.updated")}</th><th /></tr>
                   </thead>
                   <tbody>
                     {sources.map((source) => {
                       const state = knowledgeApi.sourceStatus(source);
+                      const kind = knowledgeApi.sourceKindKey(source);
                       return (
-                        <tr key={source.id}>
+                        <tr key={source.id} id={`source-${source.id}`}>
                           <td><b>{source.title}</b></td>
                           <td className="muted">
-                            {knowledgeApi.isTableSource(source)
-                              ? "Spreadsheet"
-                              : SOURCE_KIND[source.sourceType] ?? source.sourceType}
+                            {kind ? t(kind) : source.sourceType}
                             {" · "}
-                            <span className={`pill ${state.tone}`}>{state.label}</span>
+                            <span className={`pill ${state.tone}`}>{t(state.label)}</span>
                           </td>
                           <td className="muted" style={{ whiteSpace: "nowrap" }}>
-                            {formatDate(source.updatedAt)}
+                            {formatDay(source.updatedAt, locale)}
                           </td>
                           <td style={{ whiteSpace: "nowrap" }}>
                             {knowledgeApi.isTableSource(source) ? (
-                              <button
-                                className="btn sm"
-                                type="button"
-                                disabled={busy !== null}
-                                onClick={() => void openMapping(source)}
-                              >
-                                Columns
+                              <button className="btn sm" type="button" disabled={busy !== null} onClick={() => void openMapping(source)}>
+                                {t("knowledge.source.columns")}
                               </button>
                             ) : null}
                             {canManage ? (
@@ -426,42 +494,33 @@ export function AgentSetupView() {
                                     onClick={() => void run(
                                       source.id,
                                       () => knowledgeApi.unapproveKnowledgeSource(workspaceId!, source.id),
-                                      `"${source.title}" is no longer used by the agent.`,
+                                      t("knowledge.source.stopped", { title: source.title }),
                                     )}
                                   >
-                                    Stop using
+                                    {t("knowledge.source.stop")}
                                   </button>
                                 ) : (
                                   <button
                                     className="btn primary sm"
                                     type="button"
                                     disabled={busy !== null || source.state === "failed"}
-                                    title={source.state === "failed" ? "This source could not be read." : undefined}
+                                    title={source.state === "failed" ? t("knowledge.source.failedHint") : undefined}
                                     onClick={() => void run(
                                       source.id,
                                       () => knowledgeApi.approveKnowledgeSource(workspaceId!, source.id),
                                       (result) => {
                                         // Approving has the agent answer whoever was waiting on
                                         // this; say how that went, in the same breath.
-                                        const followUp = knowledgeApi.followUpSummary(result.followUp);
-                                        return {
-                                          tone: "ok",
-                                          text: `"${source.title}" is now used by the agent.`,
-                                          ...(followUp ? { lines: [followUp] } : {}),
-                                        };
+                                        const lines = followUpText(result.followUp);
+                                        return { tone: "ok", text: t("knowledge.source.approved", { title: source.title }), ...(lines.length ? { lines } : {}) };
                                       },
                                     )}
                                   >
-                                    Approve
+                                    {t("knowledge.source.approve")}
                                   </button>
                                 )}
-                                <button
-                                  className="btn sm danger"
-                                  type="button"
-                                  disabled={busy !== null}
-                                  onClick={() => setDeleting(source)}
-                                >
-                                  Delete
+                                <button className="btn sm danger" type="button" disabled={busy !== null} onClick={() => setDeleting(source)}>
+                                  {t("common.delete")}
                                 </button>
                               </>
                             ) : null}
@@ -475,55 +534,31 @@ export function AgentSetupView() {
             )}
           </div>
 
-          <TestPanel workspaceId={workspaceId} canTest={canEditBehaviour} onTested={() => void loadReadiness().catch(() => {})} />
-
           {behaviour ? (
             <>
+              <div className="card" id="learning">
+                <div className="card-h"><h2>{t("learning.title")}</h2></div>
+                <Toggle id="auto-approve" label={t("learning.auto.label")} hint={t("learning.auto.hint")} checked={behaviour.autoApproveLowRisk} disabled={behaviourDisabled}
+                  onChange={(checked) => void saveBehaviour("auto-approve", { autoApproveLowRisk: checked })} />
+                <Toggle id="team-replies" label={t("learning.team.label")} hint={t("learning.team.hint")} checked={behaviour.learnFromTeamReplies} disabled={behaviourDisabled}
+                  onChange={(checked) => void saveBehaviour("team-replies", { learnFromTeamReplies: checked })} />
+              </div>
+
               <div className="card">
-                <div className="card-h"><h2>Before the agent asks you</h2></div>
-                <div className="set-row">
-                  <label htmlFor="clarify">
-                    Ask one clarifying question first
-                    <small>For a question that names no product, such as &ldquo;How much is it?&rdquo;</small>
-                  </label>
-                  <span className="sw">
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      id="clarify"
-                      checked={behaviour.beforeFlagging.askClarifyingQuestion}
-                      disabled={behaviourDisabled}
-                      onChange={(event) => void saveBehaviour("clarify", { beforeFlagging: { askClarifyingQuestion: event.target.checked } })}
-                    />
-                    <span />
-                  </span>
-                </div>
-                <div className="set-row">
-                  <label htmlFor="contact">
-                    Ask for a name and phone number
-                    <small>Only when the customer has not given them. Asked once in a conversation.</small>
-                  </label>
-                  <span className="sw">
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      id="contact"
-                      checked={behaviour.beforeFlagging.askForContact}
-                      disabled={behaviourDisabled}
-                      onChange={(event) => void saveBehaviour("contact", { beforeFlagging: { askForContact: event.target.checked } })}
-                    />
-                    <span />
-                  </span>
-                </div>
+                <div className="card-h"><h2>{t("before.title")}</h2></div>
+                <Toggle id="clarify" label={t("before.clarify.label")} hint={t("before.clarify.hint")} checked={behaviour.beforeFlagging.askClarifyingQuestion} disabled={behaviourDisabled}
+                  onChange={(checked) => void saveBehaviour("clarify", { beforeFlagging: { askClarifyingQuestion: checked } })} />
+                <Toggle id="contact" label={t("before.contact.label")} hint={t("before.contact.hint")} checked={behaviour.beforeFlagging.askForContact} disabled={behaviourDisabled}
+                  onChange={(checked) => void saveBehaviour("contact", { beforeFlagging: { askForContact: checked } })} />
               </div>
 
               {/* The switch and the text it sends are one setting, so they sit
                   in one card: the switch in the header, the text under it. */}
               <div className="card" id="holding">
                 <div className="card-h">
-                  <h2>Message while the agent checks</h2>
+                  <h2>{t("holding.title")}</h2>
                   <div className="end setup-switch">
-                    <label htmlFor="holding-switch">Let the customer know we&apos;ll get back to them</label>
+                    <label htmlFor="holding-switch">{t("holding.switch")}</label>
                     <span className="sw">
                       <input
                         type="checkbox"
@@ -538,15 +573,11 @@ export function AgentSetupView() {
                   </div>
                 </div>
                 <div className="card-b form">
-                  <p className="muted setup-lead">
-                    {behaviour.holdingMessage.enabled
-                      ? "On. Sent instead of a reply while a question waits for you, at most once a day per conversation."
-                      : "Off. Nothing is sent while a question waits for you. Switch it on to send the text below, at most once a day per conversation."}
-                  </p>
+                  <p className="muted setup-lead">{t(behaviour.holdingMessage.enabled ? "holding.on" : "holding.off")}</p>
                   <LocalizedTextEditor
                     id="holding-text"
-                    label="Message while the agent checks"
-                    hint="Says the agent is checking and will answer. It must not say a person will reply."
+                    label={t("holding.text.label")}
+                    hint={t("holding.text.hint")}
                     value={behaviour.holdingMessage.texts}
                     automatic={behaviour.holdingMessage.automatic}
                     maxLength={1000}
@@ -557,13 +588,13 @@ export function AgentSetupView() {
                     onSave={(texts) => void saveBehaviour(
                       "holding-text",
                       { holdingMessage: { texts } },
-                      Object.keys(texts).length === agentSetupApi.LANGUAGES.length ? "Saved in all 4 languages." : "Message saved.",
+                      Object.keys(texts).length === agentSetupApi.LANGUAGES.length ? "holding.savedAll" : "holding.saved",
                     )}
                   />
                   <LocalizedTextEditor
                     id="person-text"
-                    label="When the customer asks for a person"
-                    hint="Sent instead of the text above. The only message that may mention a manager."
+                    label={t("holding.person.label")}
+                    hint={t("holding.person.hint")}
                     value={behaviour.holdingMessage.personTexts}
                     automatic={behaviour.holdingMessage.personAutomatic}
                     maxLength={1000}
@@ -575,28 +606,13 @@ export function AgentSetupView() {
               </div>
 
               <div className="card">
-                <div className="card-h"><h2>Bring in your team when…</h2></div>
-                <div className="set-row">
-                  <label htmlFor="complaint">
-                    A customer complains
-                    <small>Your team is notified straight away</small>
-                  </label>
-                  <span className="sw">
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      id="complaint"
-                      checked={behaviour.handoff.complaintEscalation}
-                      disabled={behaviourDisabled}
-                      onChange={(event) => void saveBehaviour("complaint", { handoff: { complaintEscalation: event.target.checked } })}
-                    />
-                    <span />
-                  </span>
-                </div>
+                <div className="card-h"><h2>{t("team.title")}</h2></div>
+                <Toggle id="complaint" label={t("team.complaint.label")} hint={t("team.complaint.hint")} checked={behaviour.handoff.complaintEscalation} disabled={behaviourDisabled}
+                  onChange={(checked) => void saveBehaviour("complaint", { handoff: { complaintEscalation: checked } })} />
                 <div className="set-row">
                   <label htmlFor="max-questions">
-                    The agent has asked this many questions
-                    <small>Between 1 and 20. Saved when you click away.</small>
+                    {t("team.questions.label")}
+                    <small>{t("team.questions.hint")}</small>
                   </label>
                   <input
                     className="input setup-num"
@@ -621,29 +637,14 @@ export function AgentSetupView() {
               </div>
 
               <div className="card">
-                <div className="card-h"><h2>Customers who say they will buy</h2></div>
-                <div className="set-row">
-                  <label htmlFor="check-in">
-                    Check in once if they go quiet
-                    <small>About 20 hours after their last message, and never a second time.</small>
-                  </label>
-                  <span className="sw">
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      id="check-in"
-                      checked={behaviour.willBuyCheckIn.enabled}
-                      disabled={behaviourDisabled}
-                      onChange={(event) => void saveBehaviour("check-in", { willBuyCheckIn: { enabled: event.target.checked } })}
-                    />
-                    <span />
-                  </span>
-                </div>
+                <div className="card-h"><h2>{t("checkIn.title")}</h2></div>
+                <Toggle id="check-in" label={t("checkIn.switch.label")} hint={t("checkIn.switch.hint")} checked={behaviour.willBuyCheckIn.enabled} disabled={behaviourDisabled}
+                  onChange={(checked) => void saveBehaviour("check-in", { willBuyCheckIn: { enabled: checked } })} />
                 <div className="card-b form">
                   <LocalizedTextEditor
                     id="check-in-text"
-                    label="The check-in message"
-                    hint="It must not say a person will reply."
+                    label={t("checkIn.text.label")}
+                    hint={t("checkIn.text.hint")}
                     value={behaviour.willBuyCheckIn.texts}
                     automatic={behaviour.willBuyCheckIn.automatic}
                     maxLength={1000}
@@ -655,12 +656,12 @@ export function AgentSetupView() {
               </div>
 
               <div className="card">
-                <div className="card-h"><h2>Standard messages</h2></div>
+                <div className="card-h"><h2>{t("messages.title")}</h2></div>
                 <div className="card-b form">
                   <LocalizedTextEditor
                     id="greeting"
-                    label="Greeting"
-                    hint="The first message in a new conversation."
+                    label={t("messages.greeting.label")}
+                    hint={t("messages.greeting.hint")}
                     value={behaviour.templates.greeting}
                     automatic={behaviour.templates.greeting.automatic}
                     maxLength={2000}
@@ -670,8 +671,8 @@ export function AgentSetupView() {
                   />
                   <LocalizedTextEditor
                     id="disclosure"
-                    label="Who the customer is talking to"
-                    hint="The agent's answer to &ldquo;Are you a real person?&rdquo;. It must say it is a virtual assistant."
+                    label={t("messages.disclosure.label")}
+                    hint={t("messages.disclosure.hint")}
                     value={behaviour.templates.disclosure}
                     automatic={behaviour.templates.disclosure.automatic}
                     maxLength={2000}
@@ -681,7 +682,7 @@ export function AgentSetupView() {
                   />
                   <LocalizedTextEditor
                     id="out-of-hours"
-                    label="Outside business hours"
+                    label={t("messages.outOfHours.label")}
                     value={behaviour.templates.outOfHours}
                     automatic={behaviour.templates.outOfHours.automatic}
                     maxLength={2000}
@@ -696,8 +697,8 @@ export function AgentSetupView() {
             <div className="alert warn">
               <Icon name="i-alert" />
               <div>
-                <b>The agent&apos;s behaviour settings could not be loaded</b>
-                <p>The approved answers above still work. Reload the page to try again.</p>
+                <b>{t("setup.behaviourError.title")}</b>
+                <p>{t("setup.behaviourError.text")}</p>
               </div>
             </div>
           ) : null}
@@ -705,10 +706,10 @@ export function AgentSetupView() {
 
         <div className="stack">
           <div className="card" id="business">
-            <div className="card-h"><h2>Business basics</h2></div>
+            <div className="card-h"><h2>{t("basics.title")}</h2></div>
             <div className="card-b form">
               <div className="field" id="field-company">
-                <label htmlFor="company">Company name</label>
+                <label htmlFor="company">{t("basics.company.label")}</label>
                 <input
                   className="input"
                   id="company"
@@ -722,14 +723,14 @@ export function AgentSetupView() {
                     void saveConfig({ ...config, businessProfile: { ...config.businessProfile, companyName: value } });
                   }}
                 />
-                <small>How the agent names your business. Saved when you click away.</small>
+                <small>{t("basics.company.hint")}</small>
               </div>
 
               {behaviour ? (
                 <>
                   <div className="field" id="field-languages">
-                    <span className="lbl">Reply languages</span>
-                    <div className="chips setup-chips" role="group" aria-label="Reply languages">
+                    <span className="lbl">{t("basics.languages.label")}</span>
+                    <div className="chips setup-chips" role="group" aria-label={t("basics.languages.label")}>
                       {agentSetupApi.REPLY_LANGUAGES.map(({ key, label }) => {
                         const on = behaviour.replyLanguages.includes(key);
                         return (
@@ -742,18 +743,18 @@ export function AgentSetupView() {
                             disabled={behaviourDisabled || (on && behaviour.replyLanguages.length === 1)}
                             onClick={() => toggleLanguage(key, !on)}
                           >
-                            {label}
+                            {t(label)}
                           </button>
                         );
                       })}
                     </div>
-                    <small>The agent answers in the customer&apos;s language when it is one of these.</small>
+                    <small>{t("basics.languages.hint")}</small>
                   </div>
 
                   <div className="field" id="field-timezone">
                     <label htmlFor="timezone">
-                      Time zone
-                      {behaviour.timezone ? null : <span className="loc-text__state loc-text__state--suggested">Suggested</span>}
+                      {t("basics.timezone.label")}
+                      {behaviour.timezone ? null : <span className="loc-text__state loc-text__state--suggested">{t("common.suggested")}</span>}
                     </label>
                     {zones.length > 0 ? (
                       <select
@@ -764,7 +765,7 @@ export function AgentSetupView() {
                         value={behaviour.timezone ?? SUGGESTED_TIME_ZONE}
                         disabled={behaviourDisabled}
                         onChange={(event) => {
-                          if (event.target.value) void saveBehaviour("timezone", { timezone: event.target.value }, "Time zone saved.");
+                          if (event.target.value) void saveBehaviour("timezone", { timezone: event.target.value }, "basics.timezone.saved");
                         }}
                       >
                         {[behaviour.timezone, SUGGESTED_TIME_ZONE]
@@ -782,24 +783,24 @@ export function AgentSetupView() {
                         onBlur={(event) => {
                           const value = event.target.value.trim();
                           if (value && value !== behaviour.timezone && value !== SUGGESTED_TIME_ZONE) {
-                            void saveBehaviour("timezone", { timezone: value }, "Time zone saved.");
+                            void saveBehaviour("timezone", { timezone: value }, "basics.timezone.saved");
                           }
                         }}
                       />
                     )}
                     {behaviour.timezone ? (
-                      <small>Business hours are read in this time zone.</small>
+                      <small>{t("basics.timezone.hint")}</small>
                     ) : (
                       <div className="loc-text__acts">
                         <button
                           className="btn primary sm"
                           type="button"
                           disabled={behaviourDisabled}
-                          onClick={() => void saveBehaviour("timezone", { timezone: SUGGESTED_TIME_ZONE }, "Time zone saved.")}
+                          onClick={() => void saveBehaviour("timezone", { timezone: SUGGESTED_TIME_ZONE }, "basics.timezone.saved")}
                         >
-                          Use {SUGGESTED_TIME_ZONE.replaceAll("_", " ")}
+                          {t("basics.timezone.use", { zone: SUGGESTED_TIME_ZONE.replaceAll("_", " ") })}
                         </button>
-                        <small>Not set yet. Confirm the suggestion or pick another; business hours are read in this time zone.</small>
+                        <small>{t("basics.timezone.suggestedHint")}</small>
                       </div>
                     )}
                   </div>
@@ -810,7 +811,7 @@ export function AgentSetupView() {
                     changedElsewhere={behaviour.hoursChangedElsewhere}
                     disabled={behaviourDisabled}
                     saving={busy === "hours"}
-                    onSave={(businessHours) => void saveBehaviour("hours", { businessHours }, "Business hours saved.")}
+                    onSave={(businessHours) => void saveBehaviour("hours", { businessHours }, "hours.saved")}
                   />
                 </>
               ) : null}
@@ -819,45 +820,45 @@ export function AgentSetupView() {
 
           {behaviour ? (
             <div className="card" id="voice">
-              <div className="card-h"><h2>Voice</h2></div>
+              <div className="card-h"><h2>{t("voice.title")}</h2></div>
               <div className="card-b form">
                 <div className="field" id="field-tone">
-                  <span className="lbl">Tone</span>
-                  <div className="chips setup-chips" role="group" aria-label="Tone">
+                  <span className="lbl">{t("voice.tone.label")}</span>
+                  <div className="chips setup-chips" role="group" aria-label={t("voice.tone.label")}>
                     {agentSetupApi.TONE_PRESETS.map(({ key, label, hint }) => (
                       <button
                         key={key}
                         className="chip"
                         type="button"
-                        title={hint}
+                        title={t(hint)}
                         aria-pressed={behaviour.tonePreset === key}
                         disabled={behaviourDisabled}
                         onClick={() => {
                           if (behaviour.tonePreset !== key) void saveBehaviour("tone", { tonePreset: key });
                         }}
                       >
-                        {label}
+                        {t(label)}
                       </button>
                     ))}
                     <button
                       className="chip"
                       type="button"
-                      title="Only your own instructions, with no preset"
+                      title={t("voice.tone.custom.title")}
                       aria-pressed={behaviour.tonePreset === "custom"}
                       disabled={behaviourDisabled}
                       onClick={() => {
                         if (behaviour.tonePreset !== "custom") void saveBehaviour("tone", { tonePreset: "custom" });
                       }}
                     >
-                      My own
+                      {t("voice.tone.custom")}
                     </button>
                   </div>
                   <small>
                     {behaviour.tonePreset === null
-                      ? "The agent uses its built-in tone until you choose one."
+                      ? t("voice.tone.default")
                       : behaviour.tonePreset === "custom"
-                        ? "The agent follows only the instructions below."
-                        : agentSetupApi.TONE_PRESETS.find((preset) => preset.key === behaviour.tonePreset)?.hint}
+                        ? t("voice.tone.customHint")
+                        : t(agentSetupApi.TONE_PRESETS.find((preset) => preset.key === behaviour.tonePreset)!.hint)}
                   </small>
                 </div>
 
@@ -874,13 +875,24 @@ export function AgentSetupView() {
         </div>
       </div>
 
+      <TestChatDrawer
+        open={chatOpen}
+        workspaceId={workspaceId}
+        canTest={canEditBehaviour}
+        allowance={readiness?.testChat ?? null}
+        focusSignal={chatFocus}
+        onClose={() => setChatOpen(false)}
+        onTested={() => void loadReadiness().catch(() => {})}
+        onFix={fix}
+      />
+
       {/* Add a question-and-answer source. Website and Instagram imports exist
-          on the server and are not surfaced yet. */}
+          on the server; the Instagram one runs by itself when a channel connects. */}
       <ConfirmationDialog
         open={addOpen}
-        title="Add an approved answer"
-        description="The agent may use this once an owner or admin approves it. It starts unapproved."
-        confirmLabel="Add answer"
+        title={t("knowledge.add.title")}
+        description={t("knowledge.add.description")}
+        confirmLabel={t("knowledge.addAnswer")}
         confirmVariant="primary"
         loading={busy === "add"}
         disabled={!draft.title.trim() || !draft.question.trim() || !draft.answer.trim()}
@@ -893,23 +905,23 @@ export function AgentSetupView() {
               title: draft.title.trim(),
               entries: [{ question: draft.question.trim(), answer: draft.answer.trim() }],
             }),
-            `"${draft.title.trim()}" added. Approve it to let the agent use it.`,
+            t("knowledge.source.added", { title: draft.title.trim() }),
           ).then(() => setDraft({ title: "", question: "", answer: "" }));
         }}
       >
         <div className="form">
           <div className="field">
-            <label htmlFor="k-title">Topic</label>
+            <label htmlFor="k-title">{t("knowledge.add.topic")}</label>
             <input className="input" id="k-title" value={draft.title}
               onChange={(event) => setDraft((d) => ({ ...d, title: event.target.value }))} />
           </div>
           <div className="field">
-            <label htmlFor="k-question">Question a customer might ask</label>
+            <label htmlFor="k-question">{t("knowledge.add.question")}</label>
             <input className="input" id="k-question" value={draft.question}
               onChange={(event) => setDraft((d) => ({ ...d, question: event.target.value }))} />
           </div>
           <div className="field">
-            <label htmlFor="k-answer">Answer</label>
+            <label htmlFor="k-answer">{t("knowledge.add.answer")}</label>
             <textarea className="input" id="k-answer" rows={4} value={draft.answer}
               onChange={(event) => setDraft((d) => ({ ...d, answer: event.target.value }))} />
           </div>
@@ -918,19 +930,51 @@ export function AgentSetupView() {
 
       <ConfirmationDialog
         open={deleting !== null}
-        title="Delete this answer?"
-        description={`The agent will stop using "${deleting?.title ?? ""}". Conversations that already used it are not changed.`}
-        confirmLabel="Delete"
+        title={t("knowledge.delete.title")}
+        description={t("knowledge.delete.description", { title: deleting?.title ?? "" })}
+        confirmLabel={t("common.delete")}
         loading={busy === deleting?.id}
         onCancel={() => setDeleting(null)}
         onConfirm={() => {
           const source = deleting;
           setDeleting(null);
           if (source) {
-            void run(source.id, () => knowledgeApi.deleteKnowledgeSource(workspaceId!, source.id), `"${source.title}" deleted.`);
+            void run(source.id, () => knowledgeApi.deleteKnowledgeSource(workspaceId!, source.id), t("knowledge.source.deleted", { title: source.title }));
           }
         }}
       />
+
+      {/* Rewrite a fact. Saving is a person's approval: the agent uses this
+          wording from then on, which is why there is no separate Confirm. */}
+      <ConfirmationDialog
+        open={editingFact !== null}
+        title={t("knowledge.fact.edit.title")}
+        description={t("knowledge.fact.edit.description")}
+        confirmLabel={t("common.save")}
+        confirmVariant="primary"
+        loading={editingFact !== null && busy === `fact:${editingFact.fact.id}`}
+        disabled={!canManage || !factText.trim() || factText.trim() === editingFact?.fact.value}
+        onCancel={() => setEditingFact(null)}
+        onConfirm={() => {
+          const target = editingFact;
+          if (!target) return;
+          void factAction(target.fact, () => knowledgeApi.editKnowledgeFact(workspaceId!, target.fact.id, factText.trim()), "knowledge.fact.edit.saved")
+            .then((saved) => {
+              if (!saved) return;
+              setEditingFact(null);
+              // Back to the chat it came from, ready for the question again.
+              if (target.fromChat) openChat();
+            });
+        }}
+      >
+        <div className="form">
+          <div className="field">
+            <label htmlFor="fact-text">{t("knowledge.fact.edit.label")}</label>
+            <textarea className="input" id="fact-text" rows={4} maxLength={4000} value={factText} onChange={(event) => setFactText(event.target.value)} />
+            {editingFact ? <small>{t("knowledge.fact.from", { source: sourceName(editingFact.fact) })}</small> : null}
+          </div>
+        </div>
+      </ConfirmationDialog>
 
       <TableMappingDialog
         title={mapping?.source.title ?? ""}
@@ -944,11 +988,49 @@ export function AgentSetupView() {
           void run(
             "mapping",
             () => knowledgeApi.updateKnowledgeTableMapping(workspaceId!, target.source.id, next),
-            `The columns of "${target.source.title}" were saved and its facts rebuilt.`,
+            t("knowledge.source.mappingSaved", { title: target.source.title }),
           ).then((saved) => { if (saved) setMapping(null); });
         }}
       />
-    </>
+    </div>
+  );
+}
+
+/** A day and a month, in the console's language. */
+function formatDay(iso: string | null, locale: string) {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(date);
+}
+
+/** A labelled switch row: the setting, a line saying what it does, and the switch. */
+function Toggle({
+  id,
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="set-row">
+      <label htmlFor={id}>
+        {label}
+        <small>{hint}</small>
+      </label>
+      <span className="sw">
+        <input type="checkbox" role="switch" id={id} checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+        <span />
+      </span>
+    </div>
   );
 }
 
@@ -969,10 +1051,11 @@ function CustomInstructions({
   disabled: boolean;
   onSave: (value: string) => void;
 }) {
+  const { t } = useI18n();
   const [text, setText] = useState(value);
   return (
     <div className="field">
-      <label htmlFor="instructions">Your own instructions</label>
+      <label htmlFor="instructions">{t("voice.instructions.label")}</label>
       <textarea
         className="input"
         id="instructions"
@@ -984,7 +1067,7 @@ function CustomInstructions({
         onBlur={() => { if (text.trim() !== value.trim()) onSave(text.trim()); }}
       />
       <small>
-        Added to the tone above, for example &ldquo;Address customers formally&rdquo;. Saved when you click away.
+        {t("voice.instructions.hint")}
         {" "}<span className="tnum">{text.length}/{maxLength}</span>
       </small>
     </div>

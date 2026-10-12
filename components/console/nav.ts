@@ -1,3 +1,4 @@
+import type { MessageKey } from "@/src/i18n/keys";
 import { FEATURES_OFF, type Feature, type FeatureFlags } from "@/src/lib/features";
 
 /**
@@ -169,4 +170,37 @@ export function titleFor(pathname: string): string {
     }
   }
   return "YDeck";
+}
+
+/* --- Words -------------------------------------------------------------------
+   The tables above hold the English labels, which is what the mock, the visual
+   gate and the tests read. These map each of them to its dictionary key, so the
+   shell shows the same navigation in the person's language without the tables
+   changing shape. A label with no entry here is shown as it is. */
+
+const LABEL_KEYS: Record<string, MessageKey> = {
+  "Home": "nav.home",
+  "Conversations": "nav.conversations",
+  "Leads": "nav.leads",
+  "Channels": "nav.channels",
+  "Agent setup": "nav.agentSetup",
+  "Overview": "nav.desktopOverview",
+  "Devices": "nav.devices",
+  "Agents": "nav.agents",
+  "Activity log": "nav.activity",
+  "Members": "nav.members",
+  "Billing": "nav.billing",
+  "Sales Agent": "nav.group.salesAgent",
+  "Desktop": "nav.group.desktop",
+  "Workspace": "nav.group.workspace",
+  "Your account": "nav.group.account",
+  "Profile": "shell.title.profile",
+  "Security": "shell.title.security",
+  "Account & data": "shell.title.accountData",
+  "Integrations": "shell.title.integrations",
+};
+
+/** The dictionary key for a navigation label, group heading, page title or breadcrumb. */
+export function navLabelKey(label: string | null | undefined): MessageKey | null {
+  return (label && LABEL_KEYS[label]) || null;
 }

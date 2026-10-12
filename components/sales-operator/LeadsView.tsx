@@ -10,6 +10,7 @@ import { useAuth } from "@/src/providers/auth-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 import { initials } from "@/src/lib/initials";
+import { useI18n } from "@/src/providers/i18n-provider";
 
 /**
  * Leads, ported from V.leads() in docs/redesign/ydeck-console.html.
@@ -29,9 +30,8 @@ import { initials } from "@/src/lib/initials";
  * has signed off.
  */
 
-const CONFLICT = "Someone else just changed this lead. Reload to see the latest.";
-
 export function LeadsView() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const { workspace } = useWorkspace();
   const { canManage } = useSalesOperatorChannels();
@@ -94,17 +94,17 @@ export function LeadsView() {
       await load();
     } catch (error) {
       if (error instanceof YDeckApiError && error.status === 409) {
-        setNotice(CONFLICT);
+        setNotice(t("leads.conflict"));
         await load();
       } else if (error instanceof YDeckApiError && error.status === 403) {
-        setNotice("You don't have permission to change a lead's stage.");
+        setNotice(t("leads.noPermission.stage"));
       } else {
-        setNotice(error instanceof YDeckApiError ? error.message : "That didn't work. Try again.");
+        setNotice(error instanceof YDeckApiError ? error.message : t("common.failed"));
       }
     } finally {
       setBusy(null);
     }
-  }, [load, workspaceId]);
+  }, [load, t, workspaceId]);
 
   const saveEdits = useCallback(async (edits: LeadEdits) => {
     const lead = editingLead;
@@ -120,29 +120,32 @@ export function LeadsView() {
         // The agent can update a lead in the background, so a conflict here is
         // routine rather than a collision with a colleague. Refetch and let the
         // person look at the new values before retrying.
-        setNotice(CONFLICT);
+        setNotice(t("leads.conflict"));
         setEditingLead(null);
         await load();
       } else if (error instanceof YDeckApiError && error.status === 403) {
-        setNotice("You don't have permission to edit a lead.");
+        setNotice(t("leads.noPermission.edit"));
       } else {
-        setNotice(error instanceof YDeckApiError ? error.message : "That didn't work. Try again.");
+        setNotice(error instanceof YDeckApiError ? error.message : t("common.failed"));
       }
     } finally {
       setBusy(null);
     }
-  }, [editingLead, load, workspaceId]);
+  }, [editingLead, load, t, workspaceId]);
+
+  /** A status in the console's language; one the dictionary does not know keeps its own words. */
+  const statusLabel = (value: string) => {
+    const key = leadsApi.leadStatusKey(value);
+    return key ? t(key) : leadsApi.leadStatusLabel(value);
+  };
 
   if (status === "ready" && leads.length === 0 && !search && owner === "all") {
     return (
       <div className="card">
         <div className="empty">
           <div className="empty-mark"><Icon name="i-lead" /></div>
-          <b>No leads yet</b>
-          <p>
-            Sales Agent records interest and budget as it talks to customers. Qualified leads appear
-            here for your team.
-          </p>
+          <b>{t("leads.empty.title")}</b>
+          <p>{t("leads.empty.text")}</p>
         </div>
       </div>
     );
@@ -152,8 +155,8 @@ export function LeadsView() {
     <>
       <div className="page-h">
         <div>
-          <h2>Leads</h2>
-          <p>Customers Sales Agent identified, with stage, fit and owner.</p>
+          <h2>{t("leads.title")}</h2>
+          <p>{t("leads.subtitle")}</p>
         </div>
         <div className="end">
           <label className="search">
@@ -161,16 +164,16 @@ export function LeadsView() {
             <input
               type="search"
               value={search}
-              placeholder="Search customers"
-              aria-label="Search leads by customer name"
+              placeholder={t("leads.search")}
+              aria-label={t("leads.search.label")}
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
 
-          <div className="seg" role="group" aria-label="Owner">
-            {([["all", "Anyone"], ["me", "Mine"], ["none", "Unassigned"]] as const).map(([key, label]) => (
+          <div className="seg" role="group" aria-label={t("leads.owner.label")}>
+            {([["all", "leads.owner.all"], ["me", "leads.owner.me"], ["none", "leads.owner.none"]] as const).map(([key, label]) => (
               <button key={key} type="button" aria-pressed={owner === key} onClick={() => setOwner(key)}>
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
@@ -187,7 +190,7 @@ export function LeadsView() {
               })}
               download
             >
-              Export CSV
+              {t("leads.export")}
             </a>
           ) : null}
         </div>
@@ -209,7 +212,7 @@ export function LeadsView() {
             aria-pressed={value === stage}
             onClick={() => setStage(value)}
           >
-            {value === "All" ? "All" : leadsApi.leadStatusLabel(value)}
+            {value === "All" ? t("leads.all") : statusLabel(value)}
             <b>{value === "All" ? leads.length : counts.get(value) ?? 0}</b>
           </button>
         ))}
@@ -220,15 +223,19 @@ export function LeadsView() {
           <table>
             <thead>
               <tr>
-                <th>Customer</th><th>Interest</th><th>City</th>
-                <th>Stage</th><th>Fit</th><th>Owner</th><th className="num">Value</th><th />
+                <th>{t("leads.col.customer")}</th><th>{t("leads.col.interest")}</th><th>{t("leads.col.city")}</th>
+                <th>{t("leads.col.stage")}</th><th>{t("leads.col.fit")}</th><th>{t("leads.col.owner")}</th><th className="num">{t("leads.col.value")}</th><th />
               </tr>
             </thead>
             <tbody>
               {rows.map((lead) => {
-                const name = lead.customer?.displayName || lead.customer?.username || "Customer";
+                const name = lead.customer?.displayName || lead.customer?.username || t("leads.customer");
                 const dots = leadsApi.fitDots(lead.score);
-                const nextAction = leadsApi.nextActionText(lead);
+                // The agent's two fixed lines are translated; a person's own line, or the one that
+                // quotes the customer's question, is shown as it was written.
+                const nextActionKey = leadsApi.nextActionKey(lead);
+                const nextAction = nextActionKey ? t(nextActionKey) : lead.nextAction;
+                const lostReason = leadsApi.lostReasonKey(lead);
                 return (
                   <tr key={lead.id}>
                     <td>
@@ -237,7 +244,7 @@ export function LeadsView() {
                         <span style={{ minWidth: 0 }}>
                           {name}
                           {leadsApi.isReadyToBuy(lead) ? (
-                            <span className="lead-tag" title="The customer said they will order.">Ready to buy</span>
+                            <span className="lead-tag" title={t("leads.readyToBuy.hint")}>{t("leads.readyToBuy")}</span>
                           ) : null}
                           {nextAction ? (
                             <small className={`lead-next${lead.nextActionSetBy === "agent" ? " lead-next--agent" : ""}`}>
@@ -245,7 +252,7 @@ export function LeadsView() {
                               {nextAction}
                             </small>
                           ) : null}
-                          {lead.waitingSince ? <small className="lead-waiting">Waiting for a person</small> : null}
+                          {lead.waitingSince ? <small className="lead-waiting">{t("leads.waiting")}</small> : null}
                         </span>
                       </div>
                     </td>
@@ -262,7 +269,7 @@ export function LeadsView() {
                           value={lead.status}
                           disabled={busy !== null}
                           autoFocus
-                          aria-label={`Stage for ${name}`}
+                          aria-label={t("leads.stage.label", { name })}
                           onBlur={() => setEditing(null)}
                           onChange={(event) => {
                             setEditing(null);
@@ -270,7 +277,7 @@ export function LeadsView() {
                           }}
                         >
                           {leadsApi.LEAD_STATUSES.map((value) => (
-                            <option key={value} value={value}>{leadsApi.leadStatusLabel(value)}</option>
+                            <option key={value} value={value}>{statusLabel(value)}</option>
                           ))}
                         </select>
                       ) : canManage ? (
@@ -278,40 +285,40 @@ export function LeadsView() {
                           className="pill-btn"
                           type="button"
                           disabled={busy !== null}
-                          aria-label={`Stage for ${name}: ${leadsApi.leadStatusLabel(lead.status)}. Change it.`}
+                          aria-label={t("leads.stage.change", { name, stage: statusLabel(lead.status) })}
                           onClick={() => setEditing(lead.id)}
                         >
                           <span className={`pill ${leadsApi.leadStatusTone(lead.status)}`}>
-                            {leadsApi.leadStatusLabel(lead.status)}
+                            {statusLabel(lead.status)}
                           </span>
                         </button>
                       ) : (
                         <span className={`pill ${leadsApi.leadStatusTone(lead.status)}`}>
-                          {leadsApi.leadStatusLabel(lead.status)}
+                          {statusLabel(lead.status)}
                         </span>
                       )}
                       {/* Only the agent records a reason, from what the customer
                           wrote; a stage a person chose has none to show. */}
-                      {leadsApi.lostReasonLabel(lead) ? (
+                      {lostReason ? (
                         <small className="lead-lost">
-                          {leadsApi.lostReasonLabel(lead)}
-                          {lead.lostReasonSetBy === "agent" ? " · from the chat" : ""}
+                          {t(lostReason)}
+                          {lead.lostReasonSetBy === "agent" ? ` · ${t("leads.fromChat")}` : ""}
                         </small>
                       ) : null}
                     </td>
                     <td>
-                      <span className="score" aria-label={`Fit ${lead.score} of 100`}>
+                      <span className="score" aria-label={t("leads.fit", { score: lead.score })}>
                         {[1, 2, 3, 4, 5].map((i) => <i key={i} className={i <= dots ? "on" : ""} />)}
                       </span>
                     </td>
-                    <td className="muted">{lead.assignee?.displayName ?? "Unassigned"}</td>
+                    <td className="muted">{lead.assignee?.displayName ?? t("leads.unassigned")}</td>
                     <td className="num tnum">
                       <FieldValue text={leadsApi.formatLeadValue(lead.value)} setBy={lead.value ? lead.valueSetBy : null} />
                     </td>
                     <td>
                       {canManage ? (
                         <button className="btn sm" type="button" disabled={busy !== null} onClick={() => setEditingLead(lead)}>
-                          Edit
+                          {t("common.edit")}
                         </button>
                       ) : null}
                     </td>
@@ -319,7 +326,7 @@ export function LeadsView() {
                 );
               })}
               {rows.length === 0 ? (
-                <tr><td colSpan={8} className="empty">No leads match.</td></tr>
+                <tr><td colSpan={8} className="empty">{t("leads.noMatch")}</td></tr>
               ) : null}
             </tbody>
           </table>
@@ -343,12 +350,13 @@ export function LeadsView() {
  * checked, so it carries a marker. A person's value is shown plainly.
  */
 function FieldValue({ text, setBy }: { text: string | null; setBy: "agent" | "person" | null }) {
+  const { t } = useI18n();
   if (!text || text === "—") return <>—</>;
   if (setBy !== "agent") return <>{text}</>;
   return (
-    <span className="from-chat" title="Sales Agent read this from the conversation. It is not confirmed.">
+    <span className="from-chat" title={t("leads.fromChat.hint")}>
       {text}
-      <em>from the chat</em>
+      <em>{t("leads.fromChat")}</em>
     </span>
   );
 }

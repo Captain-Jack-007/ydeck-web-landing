@@ -1,4 +1,7 @@
 import { apiRequest } from "@/src/api/client";
+import type { MessageKey } from "@/src/i18n/keys";
+import { INTL_LOCALE, type Locale } from "@/src/i18n/locales";
+import type { Message } from "@/src/i18n/translate";
 
 /**
  * The Sales Operator activity log.
@@ -84,35 +87,35 @@ export function actorKind(event: ActivityEvent): ActorKind {
  * code rather than printing it: a new server action must not surface a dotted
  * identifier in the UI, but it must still be readable.
  */
-const LABELS: Record<string, string> = {
-  "sales_agent.started": "Sales Agent started",
-  "sales_agent.attention_raised": "Flagged a conversation for a person",
-  "sales_agent.customer_message_received": "A customer sent a message",
-  "sales_agent.lead_created": "Recorded a new lead",
-  "sales_agent.suggestion_created": "Drafted a reply for review",
-  "sales_operator.automated_message.sent": "Sales Agent replied",
-  "sales_operator.manager_message.sent": "Replied to a customer",
-  "sales_operator.handoff.taken_over": "Took over a conversation",
-  "sales_operator.conversation.close": "Closed a conversation",
-  "sales_operator.conversation.reopen": "Reopened a conversation",
-  "sales_operator.conversation.block": "Blocked a conversation",
-  "sales_operator.lead.updated": "Updated a lead",
-  "sales_operator.leads.exported": "Exported leads",
-  "sales_operator.knowledge.created": "Added an approved answer",
-  "sales_operator.knowledge.approved": "Approved an answer",
-  "sales_operator.knowledge.deleted": "Deleted an answer",
-  "sales_operator.configuration.updated": "Changed the agent's setup",
-  "sales_operator.channel.settings_updated": "Changed a channel's settings",
-  "sales_agent.preview_run": "Tested the agent",
-};
+const LABELLED = new Set([
+  "sales_agent.started",
+  "sales_agent.attention_raised",
+  "sales_agent.customer_message_received",
+  "sales_agent.lead_created",
+  "sales_agent.suggestion_created",
+  "sales_operator.automated_message.sent",
+  "sales_operator.manager_message.sent",
+  "sales_operator.handoff.taken_over",
+  "sales_operator.conversation.close",
+  "sales_operator.conversation.reopen",
+  "sales_operator.conversation.block",
+  "sales_operator.lead.updated",
+  "sales_operator.leads.exported",
+  "sales_operator.knowledge.created",
+  "sales_operator.knowledge.approved",
+  "sales_operator.knowledge.deleted",
+  "sales_operator.configuration.updated",
+  "sales_operator.channel.settings_updated",
+  "sales_agent.preview_run",
+]);
 
-export function activityLabel(event: ActivityEvent): string {
-  const known = LABELS[event.action];
-  if (known) return known;
+export function activityLabel(event: ActivityEvent): Message {
+  if (LABELLED.has(event.action)) return { key: `activity.label.${event.action}` as MessageKey };
   // Last segment, humanised: "sales_operator.widget.frobnicated" -> "Frobnicated".
+  // English whatever the language: a code the console has no words for yet.
   const tail = event.action.split(".").pop() ?? event.action;
   const words = tail.replaceAll("_", " ").trim();
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return { text: words.charAt(0).toUpperCase() + words.slice(1) };
 }
 
 /**
@@ -140,19 +143,23 @@ export function activityDetail(event: ActivityEvent): string | null {
   return null;
 }
 
-/** Day heading in the console's format, e.g. "Today" or "2 Oct 2026". */
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-export function dayLabel(iso: string, now = new Date()): string {
+/** Day heading, e.g. "Today" or "2 Oct 2026", in the console's language. */
+export function dayLabel(iso: string, now = new Date(), locale: Locale = "en"): Message {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "Unknown date";
+  if (Number.isNaN(date.getTime())) return { key: "date.unknown" };
   const sameDay = (a: Date, b: Date) =>
     a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
-  if (sameDay(date, now)) return "Today";
-  if (sameDay(date, yesterday)) return "Yesterday";
-  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+  if (sameDay(date, now)) return { key: "date.today" };
+  if (sameDay(date, yesterday)) return { key: "date.yesterday" };
+  return { text: new Intl.DateTimeFormat(INTL_LOCALE[locale], { day: "numeric", month: "short", year: "numeric" }).format(date) };
+}
+
+/** The local calendar day an event falls on, which is what events are grouped by. */
+function dayKey(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? "unknown" : `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
 }
 
 export function timeLabel(iso: string): string {
@@ -162,13 +169,13 @@ export function timeLabel(iso: string): string {
 }
 
 /** Events grouped into days, newest first, preserving server order within a day. */
-export function groupByDay(events: ActivityEvent[], now = new Date()) {
-  const days: { day: string; events: ActivityEvent[] }[] = [];
+export function groupByDay(events: ActivityEvent[], now = new Date(), locale: Locale = "en") {
+  const days: { day: string; label: Message; events: ActivityEvent[] }[] = [];
   for (const event of events) {
-    const day = dayLabel(event.at, now);
+    const day = dayKey(event.at);
     const last = days[days.length - 1];
     if (last && last.day === day) last.events.push(event);
-    else days.push({ day, events: [event] });
+    else days.push({ day, label: dayLabel(event.at, now, locale), events: [event] });
   }
   return days;
 }

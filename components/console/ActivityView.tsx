@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
 import * as activityApi from "@/src/api/sales-operator/activity";
 import type { ActivityEvent, ActorKind } from "@/src/api/sales-operator/activity";
+import type { MessageKey } from "@/src/i18n/keys";
 import { initials } from "@/src/lib/initials";
 import { useAuth } from "@/src/providers/auth-provider";
+import { useI18n } from "@/src/providers/i18n-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
 /**
@@ -18,13 +20,14 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
  * server-side actor filter is on the request list.
  */
 
-const FILTERS: [ActorKind | "all", string][] = [
-  ["all", "All"], ["agent", "Agent"], ["person", "People"], ["system", "System"],
+const FILTERS: [ActorKind | "all", MessageKey][] = [
+  ["all", "activity.filter.all"], ["agent", "activity.filter.agent"], ["person", "activity.filter.person"], ["system", "activity.filter.system"],
 ];
 
 const PAGE = 50;
 
 export function ActivityView() {
+  const { t, tm, locale } = useI18n();
   const { user } = useAuth();
   const { workspace } = useWorkspace();
   const workspaceId = workspace?.id ?? null;
@@ -61,20 +64,20 @@ export function ActivityView() {
     () => (filter === "all" ? events : events.filter((event) => activityApi.actorKind(event) === filter)),
     [events, filter],
   );
-  const groups = useMemo(() => activityApi.groupByDay(visible), [visible]);
+  const groups = useMemo(() => activityApi.groupByDay(visible, new Date(), locale), [locale, visible]);
 
   return (
     <>
       <div className="page-h">
         <div>
-          <h2>Activity log</h2>
-          <p>Everything Sales Agent, your team and the system did in this workspace.</p>
+          <h2>{t("activity.title")}</h2>
+          <p>{t("activity.subtitle")}</p>
         </div>
         <div className="end">
-          <div className="seg" role="group" aria-label="Filter">
+          <div className="seg" role="group" aria-label={t("activity.filter")}>
             {FILTERS.map(([key, label]) => (
               <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
@@ -85,15 +88,15 @@ export function ActivityView() {
         {status === "ready" && groups.length === 0 ? (
           <div className="empty">
             <div className="empty-mark"><Icon name="i-activity" /></div>
-            <b>No activity yet</b>
-            <p>Agent replies, escalations, handoffs and settings changes will be recorded here.</p>
+            <b>{t("activity.empty.title")}</b>
+            <p>{t("activity.empty.text")}</p>
           </div>
         ) : (
           <>
             <ul className="tl">
               {groups.map((group) => (
                 <div key={group.day} style={{ display: "contents" }}>
-                  <li className="day">{group.day}</li>
+                  <li className="day">{tm(group.label)}</li>
                   {group.events.map((event) => {
                     const kind = activityApi.actorKind(event);
                     const detail = activityApi.activityDetail(event);
@@ -112,7 +115,7 @@ export function ActivityView() {
                           <span className="who system"><Icon name="i-gear" size={15} /></span>
                         )}
                         <div className="tx">
-                          {activityApi.activityLabel(event)}
+                          {tm(activityApi.activityLabel(event))}
                           {detail ? <small>{detail}</small> : null}
                         </div>
                       </li>
@@ -125,7 +128,7 @@ export function ActivityView() {
             {cursor ? (
               <div style={{ padding: "12px 18px" }}>
                 <button className="btn sm" type="button" disabled={loadingMore} onClick={() => void loadMore()}>
-                  {loadingMore ? "Loading…" : "Load more"}
+                  {t(loadingMore ? "activity.loadingMore" : "activity.loadMore")}
                 </button>
               </div>
             ) : null}

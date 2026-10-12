@@ -1,4 +1,5 @@
 import { apiRequest } from "@/src/api/client";
+import type { MessageKey } from "@/src/i18n/keys";
 
 /**
  * Sales Operator conversations.
@@ -29,6 +30,9 @@ export type MessageDirection = "inbound" | "outbound" | "internal";
 export type DeliveryStatus =
   | "received" | "queued" | "sending" | "sent" | "delivered" | "read" | "failed" | "restricted";
 export type SuggestionStatus = "pending" | "accepted" | "dismissed";
+export type MessagePurpose =
+  | "customer" | "agent_reply" | "agent_draft" | "holding_message" | "will_buy_check_in" | "follow_up"
+  | "human" | "note" | "system";
 
 export type CursorPageInfo = { hasMore: boolean; nextCursor: string | null };
 
@@ -44,10 +48,11 @@ export type SalesMessage = {
   suggestionStatus: SuggestionStatus | null;
   safeErrorCode: string | null;
   /**
-   * `handoff_notice`: the "we'll get back to you" template, sent in place of a
-   * reply. It is not something the agent wrote, so it is labelled differently.
+   * What the message is for. The console labels a message by this, never by
+   * reading its text. A value added on the server later is treated as a plain
+   * agent reply.
    */
-  purpose?: "handoff_notice" | null;
+  purpose?: MessagePurpose | string | null;
   /** Phase 2: who sent it, when the actor is a person. */
   author?: { type: MessageActor; user: { id: string; displayName: string | null } | null };
 };
@@ -284,18 +289,35 @@ export function editAndSendSuggestion(
 
 /* --- Presentation ----------------------------------------------------------- */
 
+const INTENT_KEY: Record<string, MessageKey> = {
+  purchase_statement: "conv.intent.purchase_statement",
+  lost_statement: "conv.intent.lost_statement",
+  other_statement: "conv.intent.other_statement",
+  spam: "conv.intent.spam",
+};
+
 /**
  * What the customer's last message was, in the agent's reading.
  *
  * Only the intents the agent acts on are named. The rest are free text the
  * server may change, so they are not shown rather than shown raw.
  */
-export function intentLabel(intent: string | null | undefined): string | null {
-  switch (intent) {
-    case "purchase_statement": return "Says they will buy";
-    case "lost_statement": return "Says they no longer need it";
-    case "other_statement": return "A statement, not a question";
-    case "spam": return "Spam";
-    default: return null;
-  }
+export function intentKey(intent: string | null | undefined): MessageKey | null {
+  return (intent && INTENT_KEY[intent]) || null;
+}
+
+const PURPOSE_KEY: Record<string, MessageKey> = {
+  holding_message: "conv.purpose.holding_message",
+  will_buy_check_in: "conv.purpose.will_buy_check_in",
+  follow_up: "conv.purpose.follow_up",
+};
+
+/**
+ * The label for a message the agent sent that is not a reply it wrote for this
+ * customer: the holding message is a template, a check-in and a follow-up are
+ * sent on a timer. null for an ordinary reply, which is labelled by its author.
+ */
+export function automaticPurposeKey(message: Pick<SalesMessage, "actor" | "purpose">): MessageKey | null {
+  if (message.actor !== "ai_agent" || !message.purpose) return null;
+  return PURPOSE_KEY[message.purpose] ?? null;
 }

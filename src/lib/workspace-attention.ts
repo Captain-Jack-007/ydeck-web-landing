@@ -1,5 +1,7 @@
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
 import type { AccountDesktopDevice } from "@/src/api/types";
+import type { MessageKey } from "@/src/i18n/keys";
+import type { Message } from "@/src/i18n/translate";
 import { groupDevices } from "@/src/lib/agent-status";
 import type { DesktopConnectionSummary } from "@/src/lib/desktop-portal";
 import { isChannelConnected } from "@/src/lib/sales-operator-channels";
@@ -32,9 +34,9 @@ export type AttentionItem = {
   id: string;
   kind: AttentionKind;
   tone: AttentionTone;
-  title: string;
-  description: string;
-  actionLabel: string;
+  title: Message;
+  description: Message;
+  actionLabel: MessageKey;
   /** null when the screen that would resolve this does not exist yet. */
   href: string | null;
 };
@@ -60,9 +62,9 @@ export function resolveAttentionItems(input: {
       id: "channels-unavailable",
       kind: "fault",
       tone: "warning",
-      title: "We couldn't load your connected channels",
-      description: "There was a problem reaching YDeck Cloud. Your existing connections haven't been changed.",
-      actionLabel: "Open channels",
+      title: { key: "attention.channelsUnavailable.title" },
+      description: { key: "attention.channelsUnavailable.text" },
+      actionLabel: "attention.action.openChannels",
       href: "/sales-operator/channels",
     });
   }
@@ -73,9 +75,9 @@ export function resolveAttentionItems(input: {
         id: `channel-error-${channel.id}`,
         kind: "fault",
         tone: "warning",
-        title: `${channel.accountName || channel.provider} needs a check`,
-        description: channel.safeErrorMessage ?? "This channel reported a problem and may not be handling messages.",
-        actionLabel: "Review channel",
+        title: { key: "attention.channelError.title", params: { name: channel.accountName || channel.provider } },
+        description: channel.safeErrorMessage ? { text: channel.safeErrorMessage } : { key: "attention.channelError.text" },
+        actionLabel: "attention.action.reviewChannel",
         href: "/sales-operator/channels",
       });
       continue;
@@ -86,9 +88,9 @@ export function resolveAttentionItems(input: {
         id: `channel-paused-${channel.id}`,
         kind: "fault",
         tone: "warning",
-        title: `${channel.accountName || channel.provider} is paused`,
-        description: "New messages wait for your team until you resume this channel.",
-        actionLabel: "Open channel",
+        title: { key: "attention.channelPaused.title", params: { name: channel.accountName || channel.provider } },
+        description: { key: "attention.channelPaused.text" },
+        actionLabel: "attention.action.openChannel",
         href: "/sales-operator/channels",
       });
       continue;
@@ -104,9 +106,9 @@ export function resolveAttentionItems(input: {
         id: `channel-expiry-${channel.id}`,
         kind: "fault",
         tone: "info",
-        title: `Authorization for ${channel.accountName || channel.provider} expires soon`,
-        description: "Refresh the authorization so message handling continues without interruption.",
-        actionLabel: "Refresh authorization",
+        title: { key: "attention.channelExpiry.title", params: { name: channel.accountName || channel.provider } },
+        description: { key: "attention.channelExpiry.text" },
+        actionLabel: "attention.action.refresh",
         href: "/sales-operator/channels",
       });
     }
@@ -118,9 +120,9 @@ export function resolveAttentionItems(input: {
       id: "no-channels",
       kind: "setup",
       tone: "info",
-      title: "No customer channels connected",
-      description: "Sales Agent needs a connected business account before it can handle conversations.",
-      actionLabel: "Connect a channel",
+      title: { key: "attention.noChannels.title" },
+      description: { key: "attention.noChannels.text" },
+      actionLabel: "attention.action.connect",
       href: "/sales-operator/channels",
     });
   }
@@ -130,9 +132,9 @@ export function resolveAttentionItems(input: {
       id: "instagram-not-entitled",
       kind: "setup",
       tone: "info",
-      title: "Instagram isn't included in the current plan",
-      description: "Review your plan to enable Instagram business messaging for this workspace.",
-      actionLabel: "View plans",
+      title: { key: "attention.instagramPlan.title" },
+      description: { key: "attention.instagramPlan.text" },
+      actionLabel: "attention.action.plans",
       href: "/settings/plans",
     });
   }
@@ -148,9 +150,11 @@ export function resolveAttentionItems(input: {
       id: `device-stale-${computer.key}`,
       kind: "fault",
       tone: "info",
-      title: `A Desktop computer hasn't been used in ${weeks} weeks`,
-      description: `${computer.latest.name ?? "Unknown computer"}. Revoke it if it is no longer in use.`,
-      actionLabel: "Review",
+      title: { plural: "attention.deviceStale.title", count: weeks },
+      description: computer.latest.name
+        ? { key: "attention.deviceStale.text", params: { name: computer.latest.name } }
+        : { key: "attention.deviceStale.unnamed" },
+      actionLabel: "attention.action.review",
       href: "/settings/devices",
     });
   }
@@ -160,9 +164,9 @@ export function resolveAttentionItems(input: {
       id: "desktop-attention",
       kind: "fault",
       tone: "warning",
-      title: "A Desktop device needs review",
+      title: { key: "attention.desktop.title" },
       description: input.desktop.detail,
-      actionLabel: "Manage devices",
+      actionLabel: "attention.action.devices",
       href: "/settings/devices",
     });
   }

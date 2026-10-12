@@ -3,11 +3,13 @@ import { afterEach, test } from "node:test";
 import { YDeckApiError, clearApiAccessToken } from "@/src/api/client";
 import * as creditsApi from "@/src/api/credits";
 import * as agentSetupApi from "@/src/api/sales-operator/agent-setup";
-import type { BusinessHours } from "@/src/api/sales-operator/agent-setup";
-import { intentLabel, setConversationState } from "@/src/api/sales-operator/conversations";
+import type { BusinessHours, ReadinessItem } from "@/src/api/sales-operator/agent-setup";
+import { automaticPurposeKey, intentKey, setConversationState } from "@/src/api/sales-operator/conversations";
 import * as knowledgeApi from "@/src/api/sales-operator/knowledge";
-import type { KnowledgeTableMapping, WaitingCustomersFollowUp } from "@/src/api/sales-operator/knowledge";
-import { isReadyToBuy, lostReasonLabel } from "@/src/api/sales-operator/leads";
+import type { KnowledgeFact, KnowledgeTableMapping, WaitingCustomersFollowUp } from "@/src/api/sales-operator/knowledge";
+import { isReadyToBuy, leadStatusKey, lostReasonKey, nextActionKey } from "@/src/api/sales-operator/leads";
+import { en } from "@/src/i18n/dictionaries/en";
+import { translator } from "@/src/i18n/translate";
 
 const originalFetch = globalThis.fetch;
 
@@ -16,7 +18,7 @@ afterEach(() => {
   clearApiAccessToken();
 });
 
-/** Capture the one request a call makes and answer it with `body`. */
+/** Capture the requests a call makes and answer each with `body`. */
 function captureFetch(body: unknown = {}) {
   const calls: { url: string; init: RequestInit }[] = [];
   globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
@@ -26,51 +28,46 @@ function captureFetch(body: unknown = {}) {
   return calls;
 }
 
-function apiError(code: string, status: number, details?: unknown) {
-  return new YDeckApiError({ code, message: "server message", status, details });
+function apiError(code: string, status: number, details?: unknown, message = "server message") {
+  return new YDeckApiError({ code, message, status, details });
 }
 
 const closed = (): BusinessHours => agentSetupApi.emptyBusinessHours();
+const { t, tn } = translator("en");
+const known = (key: string) => assert.ok(key in en, `${key} is not in the dictionary`);
 
 /* --- Behaviour ---------------------------------------------------------------- */
 
 test("a behaviour save always carries the revision it was loaded at", async () => {
   // Without it a save from a stale page silently overwrites someone else's edit.
   const calls = captureFetch({});
-  await agentSetupApi.updateAgentBehaviour("wsp 1", { tonePreset: "friendly" }, 7);
+  await agentSetupApi.updateAgentBehaviour("wsp 1", { tonePreset: "friendly", autoApproveLowRisk: false }, 7);
 
   assert.equal(calls.length, 1);
   assert.equal(calls[0]!.url, "/api/v1/workspaces/wsp%201/sales-operator/agent-setup/behaviour");
   assert.equal(calls[0]!.init.method, "PATCH");
-  assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), { tonePreset: "friendly", expectedRevision: 7 });
+  assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), { tonePreset: "friendly", autoApproveLowRisk: false, expectedRevision: 7 });
 });
 
 test("hours are refused before the server would refuse them, naming the day", () => {
   assert.equal(agentSetupApi.businessHoursIssue(closed()), null, "every day closed is valid");
-  assert.equal(
-    agentSetupApi.businessHoursIssue({ ...closed(), mon: [{ from: "09:00", to: "13:00" }, { from: "14:00", to: "18:00" }] }),
-    null,
-  );
+  assert.equal(agentSetupApi.businessHoursIssue({ ...closed(), mon: [{ from: "09:00", to: "13:00" }, { from: "14:00", to: "18:00" }] }), null);
   // A range may start exactly when the previous one ends.
-  assert.equal(
-    agentSetupApi.businessHoursIssue({ ...closed(), mon: [{ from: "09:00", to: "13:00" }, { from: "13:00", to: "18:00" }] }),
-    null,
-  );
+  assert.equal(agentSetupApi.businessHoursIssue({ ...closed(), mon: [{ from: "09:00", to: "13:00" }, { from: "13:00", to: "18:00" }] }), null);
 
-  assert.match(agentSetupApi.businessHoursIssue({ ...closed(), tue: [{ from: "18:00", to: "09:00" }] })!, /Tuesday/);
-  assert.match(agentSetupApi.businessHoursIssue({ ...closed(), wed: [{ from: "09:00", to: "09:00" }] })!, /Wednesday/);
-  assert.match(agentSetupApi.businessHoursIssue({ ...closed(), thu: [{ from: "", to: "18:00" }] })!, /Thursday/);
-  assert.match(
-    agentSetupApi.businessHoursIssue({ ...closed(), fri: [{ from: "09:00", to: "14:00" }, { from: "13:00", to: "18:00" }] })!,
-    /Friday.*overlap/,
+  assert.deepEqual(agentSetupApi.businessHoursIssue({ ...closed(), tue: [{ from: "18:00", to: "09:00" }] }), { key: "hours.issue.order", day: "tue" });
+  assert.deepEqual(agentSetupApi.businessHoursIssue({ ...closed(), wed: [{ from: "09:00", to: "09:00" }] }), { key: "hours.issue.order", day: "wed" });
+  assert.deepEqual(agentSetupApi.businessHoursIssue({ ...closed(), thu: [{ from: "", to: "18:00" }] }), { key: "hours.issue.both", day: "thu" });
+  assert.deepEqual(
+    agentSetupApi.businessHoursIssue({ ...closed(), fri: [{ from: "09:00", to: "14:00" }, { from: "13:00", to: "18:00" }] }),
+    { key: "hours.issue.overlap", day: "fri" },
   );
-  assert.match(
-    agentSetupApi.businessHoursIssue({
-      ...closed(),
-      sat: [{ from: "08:00", to: "09:00" }, { from: "10:00", to: "11:00" }, { from: "12:00", to: "13:00" }, { from: "14:00", to: "15:00" }],
-    })!,
-    /Saturday.*at most 3/,
-  );
+  const tooMany = agentSetupApi.businessHoursIssue({
+    ...closed(),
+    sat: [{ from: "08:00", to: "09:00" }, { from: "10:00", to: "11:00" }, { from: "12:00", to: "13:00" }, { from: "14:00", to: "15:00" }],
+  })!;
+  assert.deepEqual(tooMany, { key: "hours.issue.max", day: "sat" });
+  assert.equal(t(tooMany.key, { day: t("hours.day.sat"), max: agentSetupApi.MAX_INTERVALS_PER_DAY }), "Saturday can have at most 3 time ranges.");
 });
 
 test("a refused text names the field, the language and the rule", () => {
@@ -78,96 +75,166 @@ test("a refused text names the field, the language and the rule", () => {
     issues: [
       { field: "holdingMessage.texts", language: "ru", reason: "mentions_handover" },
       { field: "holdingMessage.personTexts", language: "uz-Cyrl", reason: "claims_to_be_human" },
+      { field: "outOfHoursResponse", language: "zz", reason: "something_new" },
     ],
   });
-  const messages = agentSetupApi.personaIssueMessages(error);
-  assert.equal(messages.length, 2);
-  assert.match(messages[0]!, /in Russian says a person will reply/);
-  assert.match(messages[1]!, /asks for a person in Uzbek \(Cyrillic\) says the agent is a person/);
-
+  assert.deepEqual(agentSetupApi.personaIssues(error), [
+    { field: "persona.field.texts", language: "common.language.ru", reason: "handover" },
+    { field: "persona.field.personTexts", language: "common.language.uzCyrl", reason: "human" },
+    { field: "persona.field.outOfHours", language: null, reason: "other" },
+  ]);
   // Anything else is not a persona error and yields nothing to list.
-  assert.deepEqual(agentSetupApi.personaIssueMessages(apiError("CONFIGURATION_REVISION_CONFLICT", 409)), []);
-  assert.deepEqual(agentSetupApi.personaIssueMessages(apiError("PERSONA_SETTING_INVALID", 422)), []);
-  assert.deepEqual(agentSetupApi.personaIssueMessages(new Error("network")), []);
+  assert.deepEqual(agentSetupApi.personaIssues(apiError("CONFIGURATION_REVISION_CONFLICT", 409)), []);
+  assert.deepEqual(agentSetupApi.personaIssues(apiError("PERSONA_SETTING_INVALID", 422)), []);
+  assert.deepEqual(agentSetupApi.personaIssues(new Error("network")), []);
 });
 
-test("the daily test limit is read from the error, and only from that error", () => {
-  assert.deepEqual(
-    agentSetupApi.testLimitDetails(apiError("TEST_CHAT_LIMIT_REACHED", 429, { limit: 50, used: 50, resetsAt: "2026-10-11T00:00:00.000Z" })),
-    { limit: 50, resetsAt: "2026-10-11T00:00:00.000Z" },
-  );
-  assert.deepEqual(agentSetupApi.testLimitDetails(apiError("TEST_CHAT_LIMIT_REACHED", 429)), { limit: null, resetsAt: null });
-  assert.equal(agentSetupApi.testLimitDetails(apiError("RATE_LIMITED", 429)), null);
+/* --- Readiness: four steps, the rest optional --------------------------------- */
+
+const step = (key: string, done: boolean, detail: ReadinessItem["detail"]): ReadinessItem => ({ key, done, weight: 25, action: "x", required: true, detail });
+const say = (item: ReadinessItem, channelConnected = true) => {
+  const view = agentSetupApi.readinessStepView(item, { channelConnected })!;
+  return { ...view, said: "plural" in view.text ? tn(view.text.plural, view.text.count) : t(view.text.key, view.text.params) };
+};
+
+test("connecting a channel is a link to another page until it is done", () => {
+  const todo = say(step("channel_connected", false, { connected: 0 }), false);
+  assert.deepEqual({ target: todo.target, actionable: todo.actionable, said: todo.said }, { target: { href: "/sales-operator/channels" }, actionable: true, said: "Your agent answers customers on a connected channel." });
+  assert.equal(say(step("channel_connected", true, { connected: 2 })).said, "2 channels connected.");
 });
 
-test("every readiness item the server sends has words and somewhere to go", () => {
-  const keys = ["business_basics", "source_processed", "facts_reviewed", "tone_set", "holding_message_set", "tested", "channel_connected"];
-  for (const key of keys) {
-    const text = agentSetupApi.readinessItemText({ key, done: false, weight: 10, action: "x" });
-    assert.ok(text.title && text.action, `${key} has no title or action`);
-    // Either a card and a field on this page, or another page. Never a bare hash.
-    if ("href" in text.target) assert.ok(text.target.href.startsWith("/"), `${key} has nowhere to go`);
-    else assert.ok(text.target.section && text.target.field, `${key} names no field`);
-  }
-  assert.match(
-    agentSetupApi.readinessItemText({ key: "tested", done: false, weight: 10, action: "open_test", detail: { sent: 1, needed: 3 } }).text,
-    /1 of 3/,
-  );
-  assert.match(
-    agentSetupApi.readinessItemText({ key: "facts_reviewed", done: false, weight: 20, action: "review_facts", detail: { waiting: 4, oldestDays: 9 } }).text,
-    /4 waiting/,
-  );
-  // A key added on the server later still renders rather than throwing.
-  assert.equal(agentSetupApi.readinessItemText({ key: "something_new", done: false, weight: 5, action: "x" }).title, "something new");
+test("learning is the agent's own work: a bar, and no action while it runs", () => {
+  const learning = say(step("learning_done", false, { sourcesRead: 0, sourcesReading: 1, state: "learning", progress: 60 }));
+  assert.deepEqual({ progress: learning.progress, actionable: learning.actionable, said: learning.said }, { progress: 60, actionable: false, said: "Reading your profile and messages…" });
+
+  // Nothing has started and there is a channel: the one time "Start learning" is offered.
+  const idle = say(step("learning_done", false, { sourcesRead: 0, sourcesReading: 0, state: "not_started", progress: 0 }));
+  assert.deepEqual({ actionable: idle.actionable, progress: idle.progress }, { actionable: true, progress: 0 });
+  // No channel yet: there is nothing to learn from, so nothing to press.
+  const noChannel = say(step("learning_done", false, { sourcesRead: 0, sourcesReading: 0, state: "not_started", progress: 0 }), false);
+  assert.deepEqual({ actionable: noChannel.actionable, said: noChannel.said }, { actionable: false, said: "It starts by itself when a channel connects." });
+
+  assert.equal(say(step("learning_done", true, { sourcesRead: 1, sourcesReading: 0, state: "done", progress: 100 })).said, "It has read 1 source.");
+  assert.equal(say(step("learning_done", true, { sourcesRead: 4, sourcesReading: 1, state: "learning_more", progress: 100 })).said, "It has read 4, and is reading more…");
+  // A progress the server got wrong never draws a bar outside its track.
+  assert.equal(say(step("learning_done", false, { state: "learning", progress: 400 })).progress, 100);
 });
 
-test("the checklist and the page use the same name for the holding message", () => {
-  // The item used to read "Set the we'll-get-back-to-you message" and land on
-  // a card called something else, so the person could not tell they had arrived.
-  const text = agentSetupApi.readinessItemText({ key: "holding_message_set", done: false, weight: 10, action: "edit_behaviour" });
-  assert.equal(text.title, "Message while the agent checks");
-  assert.deepEqual(text.target, { section: "holding", field: "holding-text-field" });
+test("money facts are counted down, and nothing to confirm yet is not an action", () => {
+  const eight = say(step("money_facts_confirmed", false, { toConfirm: 8 }));
+  assert.deepEqual({ said: eight.said, actionable: eight.actionable, target: eight.target }, { said: "8 to confirm", actionable: true, target: { section: "knowledge", field: "knowledge-confirm" } });
+  // Before the agent has read anything the step is not done, and there is nothing to press either.
+  const nothing = say(step("money_facts_confirmed", false, { toConfirm: 0 }));
+  assert.deepEqual({ actionable: nothing.actionable, said: nothing.said }, { actionable: false, said: "Once the agent has learned, anything about money waits here for you." });
+  assert.equal(say(step("money_facts_confirmed", true, { toConfirm: 0 })).said, "Everything about money is confirmed.");
 });
 
-test("business basics says what is missing, in the page's own field names", () => {
-  const basics = {
-    companyName: "Seed Shop", replyLanguages: ["uz", "ru"], timezone: null, workingHours: "", businessHours: null,
-  };
-  assert.deepEqual(agentSetupApi.businessBasicsMissing(basics), ["Time zone", "Business hours"]);
-  assert.equal(agentSetupApi.missingFieldsSentence(["Time zone", "Business hours"]), "Time zone and business hours not set.");
-  assert.equal(
-    agentSetupApi.missingFieldsSentence(["Company name", "Time zone", "Business hours"]),
-    "Company name, time zone and business hours not set.",
-  );
+test("trying the agent opens the chat, not a section of the page", () => {
+  const tested = say(step("tested", false, { sent: 1, needed: 3 }));
+  assert.deepEqual({ target: tested.target, said: tested.said }, { target: { chat: true }, said: "1 of 3 test messages sent." });
+  // A count past the need never reads "5 of 3".
+  assert.equal(say(step("tested", false, { sent: 5, needed: 3 })).said, "3 of 3 test messages sent.");
+});
 
-  // The server's placeholder name is not a name.
-  assert.deepEqual(
-    agentSetupApi.businessBasicsMissing({ ...basics, companyName: "Company", timezone: "Asia/Tashkent", workingHours: "9-18" }),
-    ["Company name"],
-  );
-  // Either the old free-text line or weekday hours counts as hours, as on the server.
-  assert.deepEqual(agentSetupApi.businessBasicsMissing({ ...basics, timezone: "Asia/Tashkent", workingHours: "Mon-Fri 9-18" }), []);
-  assert.deepEqual(
-    agentSetupApi.businessBasicsMissing({
-      ...basics, timezone: "Asia/Tashkent",
-      businessHours: { ...agentSetupApi.emptyBusinessHours(), mon: [{ from: "09:00", to: "18:00" }] },
-    }),
-    [],
-  );
-  // Every day closed is not hours.
-  assert.deepEqual(
-    agentSetupApi.businessBasicsMissing({ ...basics, timezone: "Asia/Tashkent", businessHours: agentSetupApi.emptyBusinessHours() }),
-    ["Business hours"],
-  );
+test("the holding message is not a required step any more, and a step the console does not know is not shown", () => {
+  assert.equal(agentSetupApi.readinessStepView(step("holding_message_set", false, {}), { channelConnected: true }), null);
+  assert.equal(agentSetupApi.readinessStepView(step("something_new", false, {}), { channelConnected: true }), null);
+  // It is optional now, with somewhere to adjust it.
+  assert.deepEqual(Object.keys(agentSetupApi.OPTIONAL_TARGET), ["tone", "business_basics", "holding_message"]);
+  for (const entry of Object.values(agentSetupApi.OPTIONAL_TARGET)) known(entry.label);
+});
 
-  const item = { key: "business_basics", done: false, weight: 15, action: "edit_business_profile" };
-  const text = agentSetupApi.readinessItemText(item, { basicsMissing: ["Time zone", "Business hours"] });
-  assert.equal(text.text, "Time zone and business hours not set.");
-  // The action lands on the first missing field, not on the top of the card.
-  assert.deepEqual(text.target, { section: "business", field: "field-timezone" });
+/* --- The test conversation ----------------------------------------------------- */
+
+test("a test message carries the session and the language, and leaves out what it does not have", async () => {
+  const calls = captureFetch({ sessionId: "s-1" });
+  await agentSetupApi.testAgent("wsp_1", { message: "How much?" });
+  await agentSetupApi.testAgent("wsp_1", { message: "And in blue?", sessionId: "5f0d1c9e-0000-4000-8000-000000000001", customerLanguage: "uz-Cyrl" });
+  await agentSetupApi.testAgent("wsp_1", { message: "Hi", sessionId: null, customerLanguage: "auto" });
+
+  // The body is strict on the server: a null session id would be a 400.
+  assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), { message: "How much?" });
+  assert.deepEqual(JSON.parse(String(calls[1]!.init.body)), { message: "And in blue?", sessionId: "5f0d1c9e-0000-4000-8000-000000000001", customerLanguage: "uz-Cyrl" });
+  assert.deepEqual(JSON.parse(String(calls[2]!.init.body)), { message: "Hi", customerLanguage: "auto" });
+  assert.equal(calls[0]!.url, "/api/v1/workspaces/wsp_1/sales-operator/agent-setup/test");
+});
+
+test("a new conversation forgets the old one on the server", async () => {
+  const calls = captureFetch(null);
+  await agentSetupApi.resetAgentTest("wsp_1", "5f0d1c9e-0000-4000-8000-000000000001");
+  assert.equal(calls[0]!.url, "/api/v1/workspaces/wsp_1/sales-operator/agent-setup/test/5f0d1c9e-0000-4000-8000-000000000001");
+  assert.equal(calls[0]!.init.method, "DELETE");
+});
+
+test("a failed test says why, in the console's words when it has them and the server's when it does not", () => {
+  assert.deepEqual(
+    agentSetupApi.testFailure(apiError("TEST_CHAT_LIMIT_REACHED", 429, { limit: 50, used: 50, resetsAt: "2026-10-13T00:00:00.000Z" })),
+    { kind: "limit", limit: 50, resetsAt: "2026-10-13T00:00:00.000Z" },
+  );
+  assert.deepEqual(agentSetupApi.testFailure(apiError("TEST_CHAT_LIMIT_REACHED", 429)), { kind: "limit", limit: null, resetsAt: null });
+
+  // No model on the server is not something to retry; a model that did not answer is.
+  assert.deepEqual(agentSetupApi.testFailure(apiError("MODEL_NOT_CONFIGURED", 503, { retryable: false })), { kind: "known", key: "chat.error.MODEL_NOT_CONFIGURED", retryable: false });
+  assert.deepEqual(agentSetupApi.testFailure(apiError("MODEL_UNAVAILABLE", 503, { retryable: true })), { kind: "known", key: "chat.error.MODEL_UNAVAILABLE", retryable: true });
+  assert.deepEqual(agentSetupApi.testFailure(apiError("NO_KNOWLEDGE_YET", 409, { retryable: false })), { kind: "known", key: "chat.error.NO_KNOWLEDGE_YET", retryable: false });
+  assert.deepEqual(agentSetupApi.testFailure(apiError("FORBIDDEN", 403)), { kind: "known", key: "chat.error.forbidden", retryable: false });
+
+  // A code the console has no words for: the server's own sentence, never a raw code.
+  assert.deepEqual(
+    agentSetupApi.testFailure(apiError("SOMETHING_NEW", 500, { retryable: true }, "The agent is being updated. Try again in a minute.")),
+    { kind: "server", message: "The agent is being updated. Try again in a minute.", retryable: true },
+  );
+  assert.deepEqual(agentSetupApi.testFailure(new Error("network")), { kind: "unknown" });
+});
+
+test("why the team would be notified is said in the console's words", () => {
+  assert.equal(t(agentSetupApi.flagReasonKey("complaint")), "complaint");
+  assert.equal(t(agentSetupApi.flagReasonKey("no_approved_answer")), "no approved answer");
+  assert.equal(agentSetupApi.flagReasonKey("a_reason_added_later"), "chat.reason.other");
+  assert.equal(t("chat.flagged", { reason: t(agentSetupApi.flagReasonKey("complaint")) }), "Your team would be notified: complaint");
 });
 
 /* --- Knowledge ---------------------------------------------------------------- */
+
+const fact = (id: string, overrides: Partial<KnowledgeFact>): KnowledgeFact => ({
+  id, sourceId: "src_1", sourceType: "instagram", category: "contact", key: id, value: id, confidence: 0.9, status: "proposed",
+  topic: null, risk: "low", approvedBy: null, autoApprovalRule: null, approvedAt: null, updatedAt: null, ...overrides,
+});
+
+test("facts are shown in three groups: money to confirm, approved by the rule, and the rest", () => {
+  const groups = knowledgeApi.groupFacts([
+    fact("price", { risk: "money", category: "pricing" }),
+    fact("address", { status: "approved", approvedBy: "auto", autoApprovalRule: "low_risk:contact" }),
+    fact("tone", { risk: "other", category: "brand_voice" }),
+    fact("unsure-phone", { risk: "low" }),
+    // Settled by a person: not listed anywhere.
+    fact("confirmed-price", { risk: "money", status: "approved", approvedBy: "person" }),
+    fact("rejected", { risk: "money", status: "rejected" }),
+    fact("old-approved", { status: "approved", approvedBy: null }),
+  ]);
+  assert.deepEqual(groups.toConfirm.map((entry) => entry.id), ["price"]);
+  assert.deepEqual(groups.auto.map((entry) => entry.id), ["address"]);
+  assert.deepEqual(groups.other.map((entry) => entry.id), ["tone", "unsure-phone"]);
+});
+
+test("each fact action goes to its own route", async () => {
+  const calls = captureFetch({});
+  await knowledgeApi.approveKnowledgeFact("wsp_1", "f1");
+  await knowledgeApi.rejectKnowledgeFact("wsp_1", "f1");
+  await knowledgeApi.undoAutoApproval("wsp_1", "f1");
+  await knowledgeApi.editKnowledgeFact("wsp_1", "f1", "Delivery costs 25 000 UZS");
+  const base = "/api/v1/workspaces/wsp_1/sales-operator/company-knowledge/facts/f1";
+  assert.deepEqual(calls.map((call) => `${call.init.method} ${call.url}`), [`POST ${base}/approve`, `POST ${base}/reject`, `POST ${base}/undo-auto-approval`, `PATCH ${base}`]);
+  assert.deepEqual(JSON.parse(String(calls[3]!.init.body)), { value: "Delivery costs 25 000 UZS" });
+});
+
+test("a fact says what it is about, the topic before the category", () => {
+  assert.equal(knowledgeApi.factGroupKey({ category: "key_fact", topic: "delivery_area" }), "knowledge.group.delivery");
+  assert.equal(knowledgeApi.factGroupKey({ category: "pricing", topic: null }), "knowledge.group.prices");
+  assert.equal(knowledgeApi.factGroupKey({ category: "brand_voice", topic: null }), "knowledge.group.other");
+  assert.equal(knowledgeApi.displayGroupKey("hours_contacts"), "knowledge.group.hours_contacts");
+  assert.equal(knowledgeApi.displayGroupKey("a_group_added_later"), "knowledge.group.other");
+});
 
 test("a file is sent as multipart, without a JSON content type", async () => {
   const calls = captureFetch({ id: "src_1", title: "Prices" });
@@ -187,22 +254,13 @@ test("a file is sent as multipart, without a JSON content type", async () => {
 test("a file the server would refuse is refused before it is uploaded", () => {
   assert.equal(knowledgeApi.knowledgeFileIssue({ name: "Prices.XLSX", size: 2048 }), null);
   assert.equal(knowledgeApi.knowledgeFileIssue({ name: "prices.csv", size: 10 * 1024 * 1024 }), null);
-  assert.match(knowledgeApi.knowledgeFileIssue({ name: "prices.xls", size: 2048 })!, /PDF, DOCX, TXT, CSV or XLSX/);
-  assert.match(knowledgeApi.knowledgeFileIssue({ name: "prices.csv", size: 0 })!, /empty/);
-  assert.match(knowledgeApi.knowledgeFileIssue({ name: "prices.csv", size: 10 * 1024 * 1024 + 1 })!, /10 MB/);
+  assert.equal(knowledgeApi.knowledgeFileIssue({ name: "prices.xls", size: 2048 }), "knowledge.file.type");
+  assert.equal(knowledgeApi.knowledgeFileIssue({ name: "prices.csv", size: 0 }), "knowledge.file.empty");
+  assert.equal(knowledgeApi.knowledgeFileIssue({ name: "prices.csv", size: 10 * 1024 * 1024 + 1 }), "knowledge.file.tooLarge");
 });
 
-test("a column mapping follows the server's three rules", () => {
-  const mapping: KnowledgeTableMapping = { hasHeader: true, name: 0, code: null, price: 1, currency: null, unit: null, description: null };
-  assert.equal(knowledgeApi.tableMappingIssue(mapping, 3), null);
-  assert.equal(knowledgeApi.tableMappingIssue({ ...mapping, name: null, code: 2 }, 3), null);
-  assert.match(knowledgeApi.tableMappingIssue({ ...mapping, name: null }, 3)!, /name or its code/);
-  assert.match(knowledgeApi.tableMappingIssue({ ...mapping, price: 0 }, 3)!, /one thing only/);
-  assert.match(knowledgeApi.tableMappingIssue({ ...mapping, price: 3 }, 3)!, /does not exist/);
-});
-
-test("an uploaded file is titled from its name, sent as a field of its own", async () => {
-  // Found against the real server: it reads multipart file names as Latin-1,
+test("an uploaded file is titled from its name, sent as a field of its own", () => {
+  // Found against the real server: it read multipart file names as Latin-1,
   // so a Cyrillic file name became the source's title as mojibake.
   assert.equal(knowledgeApi.titleFromFileName("Прайс мебель.xlsx"), "Прайс мебель");
   assert.equal(knowledgeApi.titleFromFileName("price.list.v2.csv"), "price.list.v2");
@@ -210,47 +268,69 @@ test("an uploaded file is titled from its name, sent as a field of its own", asy
   assert.equal(knowledgeApi.titleFromFileName("x".repeat(300) + ".pdf").length, 240);
 });
 
-test("only spreadsheets have columns to check", () => {
+test("a column mapping follows the server's three rules", () => {
+  const mapping: KnowledgeTableMapping = { hasHeader: true, name: 0, code: null, price: 1, currency: null, unit: null, description: null };
+  assert.equal(knowledgeApi.tableMappingIssue(mapping, 3), null);
+  assert.equal(knowledgeApi.tableMappingIssue({ ...mapping, name: null, code: 2 }, 3), null);
+  assert.equal(knowledgeApi.tableMappingIssue({ ...mapping, name: null }, 3), "knowledge.table.issue.nameOrCode");
+  assert.equal(knowledgeApi.tableMappingIssue({ ...mapping, price: 0 }, 3), "knowledge.table.issue.twice");
+  assert.equal(knowledgeApi.tableMappingIssue({ ...mapping, price: 3 }, 3), "knowledge.table.issue.missing");
+});
+
+test("a source says what it is and what state it is in", () => {
   assert.equal(knowledgeApi.isTableSource({ sourceFormat: "csv" }), true);
-  assert.equal(knowledgeApi.isTableSource({ sourceFormat: "xlsx" }), true);
   assert.equal(knowledgeApi.isTableSource({ sourceFormat: "pdf" }), false);
+  assert.equal(knowledgeApi.sourceKindKey({ sourceType: "file", sourceFormat: "xlsx" }), "knowledge.kind.spreadsheet");
+  assert.equal(knowledgeApi.sourceKindKey({ sourceType: "qa", sourceFormat: "qa" }), "knowledge.kind.qa");
+  // A type added on the server later shows its own code rather than nothing.
+  assert.equal(knowledgeApi.sourceKindKey({ sourceType: "voice_note", sourceFormat: "ogg" }), null);
 });
 
 test("the follow-up report says what happened to waiting customers, or nothing", () => {
   const report = (overrides: Partial<WaitingCustomersFollowUp> = {}): WaitingCustomersFollowUp => ({
     checked: 0, sent: 0, answered: [], outsideWindow: [], stillWaiting: [], notChecked: 0, jobId: null, ...overrides,
   });
+  const lines = (followUp: WaitingCustomersFollowUp | undefined) => knowledgeApi.followUpLines(followUp).map((line) => ("plural" in line ? tn(line.plural, line.count) : t(line.key, { count: line.count })));
 
   // Nobody was waiting: approving a source must not announce "0 customers".
-  assert.equal(knowledgeApi.followUpSummary(report()), null);
-  assert.equal(knowledgeApi.followUpSummary(undefined), null);
+  assert.deepEqual(lines(report()), []);
+  assert.deepEqual(lines(undefined), []);
+  assert.deepEqual(lines(report({ answered: ["c1"] })), ["Sales Agent answered 1 waiting customer."]);
 
-  assert.equal(knowledgeApi.followUpSummary(report({ answered: ["c1"] })), "Sales Agent answered 1 waiting customer.");
-
-  const full = knowledgeApi.followUpSummary(report({
-    answered: ["c1", "c2"], outsideWindow: ["c3"], stillWaiting: ["c4", "c5"], notChecked: 12, jobId: "job_1",
-  }))!;
-  assert.match(full, /answered 2 waiting customers/);
-  assert.match(full, /1 could not be messaged because the 24-hour window has closed/);
-  assert.match(full, /2 are still waiting/);
-  assert.match(full, /12 more are being checked in the background/);
+  const full = lines(report({ answered: ["c1", "c2"], outsideWindow: ["c3"], stillWaiting: ["c4", "c5"], notChecked: 12, jobId: "job_1" }));
+  assert.equal(full.length, 4);
+  assert.match(full[0]!, /answered 2 waiting customers/);
+  assert.match(full[1]!, /1 could not be messaged because the 24-hour window has closed/);
+  assert.match(full[2]!, /2 are still waiting/);
+  assert.match(full[3]!, /12 more are being checked in the background/);
 });
 
 /* --- Conversations and leads ---------------------------------------------------- */
 
 test("not-spam posts to its own action with the revision", async () => {
-  const calls = captureFetch({ conversation: {} });
+  const calls = captureFetch({});
   await setConversationState("wsp_1", "conv_1", "not-spam", 4);
   assert.equal(calls[0]!.url, "/api/v1/workspaces/wsp_1/sales-operator/conversations/conv_1/not-spam");
   assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), { expectedRevision: 4 });
 });
 
+test("an automatic message is labelled by its purpose, never by reading its text", () => {
+  assert.equal(automaticPurposeKey({ actor: "ai_agent", purpose: "holding_message" }), "conv.purpose.holding_message");
+  assert.equal(automaticPurposeKey({ actor: "ai_agent", purpose: "will_buy_check_in" }), "conv.purpose.will_buy_check_in");
+  assert.equal(automaticPurposeKey({ actor: "ai_agent", purpose: "follow_up" }), "conv.purpose.follow_up");
+  // An ordinary reply is labelled by its author, as is a purpose the console does not know yet.
+  assert.equal(automaticPurposeKey({ actor: "ai_agent", purpose: "agent_reply" }), null);
+  assert.equal(automaticPurposeKey({ actor: "ai_agent", purpose: "a_purpose_added_later" }), null);
+  assert.equal(automaticPurposeKey({ actor: "ai_agent", purpose: null }), null);
+  assert.equal(automaticPurposeKey({ actor: "human_manager", purpose: "holding_message" }), null);
+});
+
 test("only the intents the agent acts on are named", () => {
-  assert.equal(intentLabel("purchase_statement"), "Says they will buy");
-  assert.equal(intentLabel("spam"), "Spam");
+  assert.equal(intentKey("purchase_statement"), "conv.intent.purchase_statement");
+  assert.equal(intentKey("spam"), "conv.intent.spam");
   // Free-text intents can change on the server; they are hidden, not shown raw.
-  assert.equal(intentLabel("pricing_question"), null);
-  assert.equal(intentLabel(null), null);
+  assert.equal(intentKey("pricing_question"), null);
+  assert.equal(intentKey(null), null);
 });
 
 test("ready to buy comes from the agent's tag alone", () => {
@@ -261,13 +341,25 @@ test("ready to buy comes from the agent's tag alone", () => {
 });
 
 test("a lost reason is shown only for a lost lead with a stated reason", () => {
-  assert.equal(lostReasonLabel({ status: "lost", lostReason: "bought_elsewhere" }), "Bought elsewhere");
-  assert.equal(lostReasonLabel({ status: "lost", lostReason: "no_longer_needed" }), "No longer needed");
+  assert.equal(lostReasonKey({ status: "lost", lostReason: "bought_elsewhere" }), "leads.lost.bought_elsewhere");
+  assert.equal(lostReasonKey({ status: "lost", lostReason: "no_longer_needed" }), "leads.lost.no_longer_needed");
   // The agent could not tell why: there is nothing worth printing.
-  assert.equal(lostReasonLabel({ status: "lost", lostReason: "not_stated" }), null);
-  assert.equal(lostReasonLabel({ status: "lost", lostReason: null }), null);
+  assert.equal(lostReasonKey({ status: "lost", lostReason: "not_stated" }), null);
+  assert.equal(lostReasonKey({ status: "lost", lostReason: null }), null);
   // A reason left behind on a lead that was reopened must not follow it.
-  assert.equal(lostReasonLabel({ status: "qualified", lostReason: "bought_elsewhere" }), null);
+  assert.equal(lostReasonKey({ status: "qualified", lostReason: "bought_elsewhere" }), null);
+});
+
+test("lead statuses and the agent's fixed lines have words; anything else keeps its own", () => {
+  for (const status of ["new", "engaged", "qualifying", "qualified", "handed_off", "appointment_booked", "negotiation", "converted", "lost", "spam", "blocked"]) {
+    known(leadStatusKey(status)!);
+  }
+  assert.equal(leadStatusKey("a_status_added_later"), null);
+  assert.equal(nextActionKey({ nextAction: "x", nextActionCode: "customer_complained", nextActionSetBy: "agent" }), "leads.next.complained");
+  // It quotes the customer's own question: translated, it would lose the only part that matters.
+  assert.equal(nextActionKey({ nextAction: "Answer: “Is it washable?”", nextActionCode: "answer_customer_question", nextActionSetBy: "agent" }), null);
+  // A person's own line is never replaced.
+  assert.equal(nextActionKey({ nextAction: "Call on Monday", nextActionCode: "customer_complained", nextActionSetBy: "person" }), null);
 });
 
 /* --- Credits ------------------------------------------------------------------ */
@@ -278,7 +370,7 @@ test("credits are shown to customers only when charged, and in audit to staff al
   // Audit: would-be figures read as a bill. Staff only, on the server's word.
   assert.equal(creditsApi.creditsPanelVisible({ mode: "audit", viewerIsInternal: true }), true);
   assert.equal(creditsApi.creditsPanelVisible({ mode: "audit", viewerIsInternal: false }), false);
-  // The field is absent today, and absent must mean no: an owner is not staff.
+  // A server that does not say is not saying yes: an owner is not staff.
   assert.equal(creditsApi.creditsPanelVisible({ mode: "audit" }), false);
   assert.equal(creditsApi.creditsPanelVisible({ mode: "off", viewerIsInternal: true }), false);
   assert.equal(creditsApi.creditsPanelVisible(null), false);
@@ -301,22 +393,19 @@ test("usage is listed by purpose, largest first, without the unused ones", () =>
   assert.deepEqual(creditsApi.usageByPurpose(null), []);
 });
 
-test("credit purposes and ledger entries read as words", () => {
-  assert.equal(creditsApi.creditPurposeLabel("agent_reply"), "Replies to customers");
-  assert.equal(creditsApi.creditPurposeLabel("some_new_thing"), "Some new thing");
-  assert.equal(creditsApi.creditPurposeLabel(null), "Other");
-  assert.equal(creditsApi.ledgerEntryLabel({ type: "consume", purpose: "operator_talk" }), "Questions to Sales Operator");
-  assert.equal(creditsApi.ledgerEntryLabel({ type: "grant_plan", purpose: null }), "Plan allowance");
+test("credit purposes, ledger entries and warnings have words", () => {
+  assert.equal(t(creditsApi.creditPurposeKey("agent_reply")), "Replies to customers");
+  assert.equal(creditsApi.creditPurposeKey("some_new_thing"), "credits.purpose.other");
+  assert.equal(creditsApi.creditPurposeKey(null), "credits.purpose.other");
+  assert.equal(t(creditsApi.ledgerEntryKey({ type: "consume", purpose: "operator_talk" })), "Questions to Sales Operator");
+  assert.equal(t(creditsApi.ledgerEntryKey({ type: "grant_plan", purpose: null })), "Plan allowance");
+  assert.equal(creditsApi.creditWarningKey(null), null);
+  assert.equal(creditsApi.creditWarningKey({ type: "exhausted", severity: "critical", messageKey: "credits.warning.exhausted" }), "credits.warning.exhausted");
+  assert.equal(creditsApi.creditWarningKey({ type: "unknown_later", severity: "info", messageKey: "x" }), "credits.warning.other");
 });
 
 test("the usage request asks for the grouping it shows", async () => {
   const calls = captureFetch({});
   await creditsApi.getCreditUsage("wsp_1", { groupBy: "purpose" });
   assert.equal(calls[0]!.url, "/api/v1/workspaces/wsp_1/credits/usage?groupBy=purpose");
-});
-
-test("a warning has a sentence; no warning has none", () => {
-  assert.equal(creditsApi.creditWarningText(null), null);
-  assert.match(creditsApi.creditWarningText({ type: "exhausted", severity: "critical", messageKey: "credits.warning.exhausted" })!, /run out/);
-  assert.match(creditsApi.creditWarningText({ type: "unknown_later", severity: "info", messageKey: "x" })!, /running low/);
 });

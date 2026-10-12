@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { en } from "@/src/i18n/dictionaries/en";
 import { readFile } from "node:fs/promises";
 import { afterEach, test } from "node:test";
 import { clearApiAccessToken, YDeckApiError } from "@/src/api/client";
@@ -320,16 +321,21 @@ test("Channels UI covers eligibility, empty state, confirmation, permissions, an
   const selection = await readFile(new URL("../components/sales-operator/InstagramAssetSelection.tsx", import.meta.url), "utf8");
   const card = page;
 
-  assert.match(page, /eligible professional account linked through Meta/);
+  // The words are in the dictionary; the page names them by key.
+  assert.match(page, /t\("channels\.empty\.text"\)/);
+  assert.match(en["channels.empty.text"], /eligible professional account linked through Meta/);
   assert.match(selection, /No eligible Instagram Professional account/);
   assert.match(selection, /automated replies will remain off/i);
   assert.match(selection, /safeError\.remediation/);
-  assert.match(card, /Enable automated replies\?/);
-  assert.match(card, /CRM customers, leads, conversations, messages, and audit history are not deleted/);
+  assert.match(card, /t\("channels\.automation\.title"\)/);
+  assert.equal(en["channels.automation.title"], "Enable automated replies?");
+  assert.match(card, /t\("channels\.disconnect\.text"\)/);
+  assert.match(en["channels.disconnect.text"], /CRM customers, leads, conversations, messages, and audit history are not deleted/);
   // The permission gate must still be explained, but in plain language:
   // internal identifiers never appear in user-facing copy.
   // The permission gate is explained without naming an internal identifier.
-  assert.match(card, /Only owners and admins can connect channels/);
+  assert.match(card, /t\("channels\.reason\.member"\)/);
+  assert.equal(en["channels.reason.member"], "Only owners and admins can connect channels");
   assert.doesNotMatch(card, /sales_operator\.channel\.manage/);
   assert.match(page, /facebookConnections/);
   assert.match(page, /telegramConnections/);

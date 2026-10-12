@@ -5,6 +5,7 @@ import { AccountProvider } from "@/src/providers/account-provider";
 import { AuthProvider } from "@/src/providers/auth-provider";
 import { BillingProvider } from "@/src/providers/billing-provider";
 import { DeviceProvider } from "@/src/providers/device-provider";
+import { I18nProvider } from "@/src/providers/i18n-provider";
 import { SalesOperatorChannelsProvider } from "@/src/providers/sales-operator-channels-provider";
 import { WorkspaceProvider } from "@/src/providers/workspace-provider";
 
@@ -12,6 +13,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <AuthProvider>
       <AccountProvider>
+        {/* Inside the account: the console's language is the person's own, read from their profile. */}
+        <I18nProvider>
         <WorkspaceProvider>
           <BillingProvider>
             <DeviceProvider>
@@ -23,6 +26,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
             </DeviceProvider>
           </BillingProvider>
         </WorkspaceProvider>
+        </I18nProvider>
       </AccountProvider>
     </AuthProvider>
   );

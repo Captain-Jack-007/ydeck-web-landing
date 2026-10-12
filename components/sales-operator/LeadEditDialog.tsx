@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { ConfirmationDialog } from "@/components/account/ui";
 import type { SalesLead } from "@/src/api/sales-operator/leads";
+import type { MessageKey } from "@/src/i18n/keys";
+import { useI18n } from "@/src/providers/i18n-provider";
 
 /**
  * Edit the fields a person owns on a lead.
@@ -20,9 +22,9 @@ export type LeadEdits = {
   nextAction: string | null;
 };
 
-function describeSource(setBy: SalesLead["interestSetBy"]): string | null {
-  if (setBy === "agent") return "Read from the chat by Sales Agent. Clear the box to let it fill this again.";
-  if (setBy === "person") return "Entered by someone on your team.";
+function sourceKey(setBy: SalesLead["interestSetBy"]): MessageKey | null {
+  if (setBy === "agent") return "leadEdit.source.agent";
+  if (setBy === "person") return "leadEdit.source.person";
   return null;
 }
 
@@ -37,12 +39,14 @@ export function LeadEditDialog({
   onCancel: () => void;
   onSave: (edits: LeadEdits) => void;
 }) {
+  const { t } = useI18n();
+  const describeSource = (setBy: SalesLead["interestSetBy"]) => { const key = sourceKey(setBy); return key ? t(key) : null; };
   const [interest, setInterest] = useState("");
   const [city, setCity] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("");
   const [nextAction, setNextAction] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<MessageKey | null>(null);
 
   useEffect(() => {
     setInterest(lead?.interest ?? "");
@@ -63,13 +67,13 @@ export function LeadEditDialog({
     if (trimmedAmount || trimmedCurrency) {
       const parsed = Number(trimmedAmount.replaceAll(/[\s,]/g, ""));
       if (!Number.isFinite(parsed) || parsed < 0) {
-        setError("Enter the value as a number, or leave both boxes empty.");
+        setError("leadEdit.error.number");
         return;
       }
       // ISO 4217 is three letters; the server stores any of them, so the
       // console asks for one rather than assuming the workspace's currency.
       if (!/^[A-Z]{3}$/.test(trimmedCurrency)) {
-        setError("Enter a three-letter currency code, for example UZS or USD.");
+        setError("leadEdit.error.currency");
         return;
       }
       value = { amount: parsed, currency: trimmedCurrency };
@@ -86,48 +90,46 @@ export function LeadEditDialog({
   return (
     <ConfirmationDialog
       open
-      title={`Edit ${lead.customer?.displayName ?? "lead"}`}
-      description="An empty box clears the field and lets Sales Agent fill it again from the conversation."
-      confirmLabel="Save"
+      title={t("leadEdit.title", { name: lead.customer?.displayName ?? t("leadEdit.lead") })}
+      description={t("leadEdit.description")}
+      confirmLabel={t("common.save")}
       confirmVariant="primary"
       loading={busy}
       onCancel={onCancel}
       onConfirm={submit}
     >
       <div className="form">
-        {error ? <p className="muted" style={{ margin: 0, color: "var(--crit)", fontSize: 13 }}>{error}</p> : null}
+        {error ? <p className="muted" style={{ margin: 0, color: "var(--crit)", fontSize: 13 }}>{t(error)}</p> : null}
 
         <div className="field">
-          <label htmlFor="lead-interest">Interest</label>
+          <label htmlFor="lead-interest">{t("leadEdit.interest")}</label>
           <input className="input" id="lead-interest" value={interest} onChange={(e) => setInterest(e.target.value)} />
           {describeSource(lead.interestSetBy) ? <small>{describeSource(lead.interestSetBy)}</small> : null}
         </div>
 
         <div className="field">
-          <label htmlFor="lead-city">City</label>
+          <label htmlFor="lead-city">{t("leadEdit.city")}</label>
           <input className="input" id="lead-city" value={city} onChange={(e) => setCity(e.target.value)} />
           {describeSource(lead.citySetBy) ? <small>{describeSource(lead.citySetBy)}</small> : null}
         </div>
 
         <div className="form-2">
           <div className="field">
-            <label htmlFor="lead-amount">Value</label>
+            <label htmlFor="lead-amount">{t("leadEdit.value")}</label>
             <input className="input" id="lead-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </div>
           <div className="field">
-            <label htmlFor="lead-currency">Currency</label>
+            <label htmlFor="lead-currency">{t("leadEdit.currency")}</label>
             <input className="input" id="lead-currency" maxLength={3} placeholder="UZS" value={currency} onChange={(e) => setCurrency(e.target.value)} />
           </div>
         </div>
         {describeSource(lead.valueSetBy) ? <small className="muted">{describeSource(lead.valueSetBy)}</small> : null}
 
         <div className="field">
-          <label htmlFor="lead-next">Next action</label>
+          <label htmlFor="lead-next">{t("leadEdit.next")}</label>
           <input className="input" id="lead-next" value={nextAction} onChange={(e) => setNextAction(e.target.value)} />
           <small>
-            {lead.nextActionSetBy === "agent"
-              ? "Sales Agent wrote this because the conversation needs a person. Your line replaces it."
-              : "One short line for whoever picks this up."}
+            {t(lead.nextActionSetBy === "agent" ? "leadEdit.next.agent" : "leadEdit.next.hint")}
           </small>
         </div>
       </div>

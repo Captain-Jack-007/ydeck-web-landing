@@ -1,3 +1,4 @@
+import type { MessageKey } from "@/src/i18n/keys";
 import type { AttentionItem } from "@/src/lib/workspace-attention";
 
 /**
@@ -92,11 +93,11 @@ export function parseSalesOperatorOverview(raw: unknown): SalesOperatorOverview 
 }
 
 /** Title per attention type. The server sends an explanation, not a headline. */
-const TITLES: Record<OverviewAttentionType, string> = {
-  PENDING_APPROVAL: "A reply is waiting for approval",
-  HANDOFF_REQUESTED: "A customer is waiting for your team",
-  FAILED_REPLY: "A reply could not be delivered",
-  OVERDUE_FOLLOWUP: "A follow-up is overdue",
+const TITLES: Record<OverviewAttentionType, MessageKey> = {
+  PENDING_APPROVAL: "attention.overview.PENDING_APPROVAL",
+  HANDOFF_REQUESTED: "attention.overview.HANDOFF_REQUESTED",
+  FAILED_REPLY: "attention.overview.FAILED_REPLY",
+  OVERDUE_FOLLOWUP: "attention.overview.OVERDUE_FOLLOWUP",
 };
 
 /**
@@ -126,9 +127,10 @@ export function overviewAttentionItems(
       id: `overview-${item.type}-${item.entityId}`,
       kind: "fault" as const,
       tone: item.severity === "critical" ? ("critical" as const) : ("warning" as const),
-      title: TITLES[item.type],
-      description: item.explanation,
-      actionLabel: toChannels ? "Open channel" : "Review",
+      title: { key: TITLES[item.type] },
+      // The server's own sentence about this one conversation, shown as it was written.
+      description: { text: item.explanation },
+      actionLabel: toChannels ? "attention.action.openChannel" : "attention.action.review",
       href,
     };
   });

@@ -1,4 +1,5 @@
 import { apiRequest } from "@/src/api/client";
+import type { MessageKey } from "@/src/i18n/keys";
 
 /**
  * Sales Operator leads.
@@ -200,29 +201,33 @@ export function formatLeadValue(value: { amount: number; currency: string } | nu
 }
 
 /**
- * The agent's next-action line, translated.
+ * The agent's next-action line, as a dictionary key.
  *
- * `answer_customer_question` keeps the server's text: it quotes the customer's
- * own question, and replacing it would discard the only part that matters.
+ * null when the line is the server's own text and has to be shown as it is: a
+ * person wrote it, or it is `answer_customer_question`, which quotes the
+ * customer's own question, and replacing it would discard the only part that
+ * matters.
  */
-export function nextActionText(lead: Pick<SalesLead, "nextAction" | "nextActionCode" | "nextActionSetBy">): string | null {
-  if (!lead.nextAction) return null;
-  if (lead.nextActionSetBy !== "agent") return lead.nextAction;
-  switch (lead.nextActionCode) {
-    case "customer_asked_for_person": return "Customer asked for a person";
-    case "customer_complained": return "Customer is unhappy — reply personally";
-    default: return lead.nextAction;
-  }
+export function nextActionKey(lead: Pick<SalesLead, "nextAction" | "nextActionCode" | "nextActionSetBy">): MessageKey | null {
+  if (!lead.nextAction || lead.nextActionSetBy !== "agent") return null;
+  if (lead.nextActionCode === "customer_asked_for_person") return "leads.next.asked_for_person";
+  if (lead.nextActionCode === "customer_complained") return "leads.next.complained";
+  return null;
 }
 
 /**
- * A readable label for a status.
+ * The dictionary key for a status, or null for one the console does not know.
  *
  * The console's five-stage grouping (New / Qualified / Negotiating / Won /
  * Lost) is still awaiting product approval — Q4 in the server's
  * open-questions.md — so the server's own status is shown as-is rather than
  * rolled up under a mapping nobody has signed off.
  */
+export function leadStatusKey(status: string): MessageKey | null {
+  return (LEAD_STATUSES as readonly string[]).includes(status) ? (`leads.status.${status}` as MessageKey) : null;
+}
+
+/** A readable label for a status the dictionary has no entry for: its own words. */
 export function leadStatusLabel(status: string): string {
   const words = status.replaceAll("_", " ").trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
@@ -242,17 +247,15 @@ export function isReadyToBuy(lead: { tags?: string[] | null }): boolean {
 }
 
 /**
- * Why a lead was lost, in words. null when there is nothing worth showing:
- * no reason, or the agent could not tell one from what the customer wrote.
+ * Why a lead was lost, as a dictionary key. null when there is nothing worth
+ * showing: no reason, one the agent could not tell from what the customer
+ * wrote, or a reason on a lead that is no longer lost.
  */
-export function lostReasonLabel(lead: { status?: string; lostReason?: string | null }): string | null {
-  if (lead.status !== "lost" || !lead.lostReason) return null;
-  switch (lead.lostReason) {
-    case "bought_elsewhere": return "Bought elsewhere";
-    case "no_longer_needed": return "No longer needed";
-    case "not_stated": return null;
-    default: return leadStatusLabel(lead.lostReason);
-  }
+export function lostReasonKey(lead: { status?: string; lostReason?: string | null }): MessageKey | null {
+  if (lead.status !== "lost") return null;
+  if (lead.lostReason === "bought_elsewhere") return "leads.lost.bought_elsewhere";
+  if (lead.lostReason === "no_longer_needed") return "leads.lost.no_longer_needed";
+  return null;
 }
 
 /** The mock shows fit as five dots; the server scores 0–100. */

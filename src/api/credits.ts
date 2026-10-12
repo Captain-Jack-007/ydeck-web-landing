@@ -1,4 +1,5 @@
 import { apiRequest } from "@/src/api/client";
+import type { MessageKey } from "@/src/i18n/keys";
 
 /**
  * Credits, read-only.
@@ -137,35 +138,18 @@ export function creditsPanelVisible(overview: Pick<CreditsOverview, "mode" | "vi
 
 /* --- Presentation ----------------------------------------------------------- */
 
-const PURPOSE_LABEL: Record<string, string> = {
-  agent_reply: "Replies to customers",
-  agent_draft: "Drafts for review",
-  lead_analysis: "Lead analysis",
-  test_chat: "Test messages",
-  operator_talk: "Questions to Sales Operator",
-  daily_report: "Daily reports",
-};
+const PURPOSES = ["agent_reply", "agent_draft", "lead_analysis", "test_chat", "operator_talk", "daily_report"];
+const LEDGER_TYPES = ["grant_plan", "purchase", "consume", "refund", "expire", "adjust"];
+const WARNINGS = ["exhausted", "low_5", "low_20", "forecast_3_days"];
 
-/** A readable name for what credits were spent on. Unknown purposes keep their own words. */
-export function creditPurposeLabel(purpose: string | null): string {
-  if (!purpose) return "Other";
-  if (PURPOSE_LABEL[purpose]) return PURPOSE_LABEL[purpose];
-  const words = purpose.replaceAll("_", " ").trim();
-  return words.charAt(0).toUpperCase() + words.slice(1);
+/** What credits were spent on. A purpose the console has no word for is filed under "Other". */
+export function creditPurposeKey(purpose: string | null): MessageKey {
+  return purpose && PURPOSES.includes(purpose) ? (`credits.purpose.${purpose}` as MessageKey) : "credits.purpose.other";
 }
 
-const LEDGER_LABEL: Record<string, string> = {
-  grant_plan: "Plan allowance",
-  purchase: "Top-up",
-  consume: "Used",
-  refund: "Refund",
-  expire: "Expired",
-  adjust: "Adjustment",
-};
-
-export function ledgerEntryLabel(item: Pick<CreditLedgerItem, "type" | "purpose">): string {
-  if (item.type === "consume" && item.purpose) return creditPurposeLabel(item.purpose);
-  return LEDGER_LABEL[item.type] ?? creditPurposeLabel(item.type);
+export function ledgerEntryKey(item: Pick<CreditLedgerItem, "type" | "purpose">): MessageKey {
+  if (item.type === "consume" && item.purpose) return creditPurposeKey(item.purpose);
+  return LEDGER_TYPES.includes(item.type) ? (`credits.ledger.${item.type}` as MessageKey) : "credits.purpose.other";
 }
 
 /** Usage by purpose, largest first, without the purposes nothing was spent on. */
@@ -178,13 +162,7 @@ export function usageByPurpose(usage: CreditUsage | null): { purpose: string; cr
 }
 
 /** The owner-facing sentence for a low-balance warning. */
-export function creditWarningText(warning: CreditWarning | null): string | null {
+export function creditWarningKey(warning: CreditWarning | null): MessageKey | null {
   if (!warning) return null;
-  switch (warning.type) {
-    case "exhausted": return "Credits have run out. Sales Agent has stopped replying.";
-    case "low_5": return "Less than 5% of this period's credits are left.";
-    case "low_20": return "Less than 20% of this period's credits are left.";
-    case "forecast_3_days": return "At the current rate, credits run out within 3 days.";
-    default: return "Credits are running low.";
-  }
+  return WARNINGS.includes(warning.type) ? (`credits.warning.${warning.type}` as MessageKey) : "credits.warning.other";
 }

@@ -4,8 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, IconSprite } from "@/components/console/IconSprite";
-import { groupFor, titleFor, visibleNav } from "@/components/console/nav";
+import { groupFor, navLabelKey, titleFor, visibleNav } from "@/components/console/nav";
+import { LOCALES, LOCALE_NAMES } from "@/src/i18n/locales";
 import { useFeatures } from "@/src/providers/features-provider";
+import { useI18n } from "@/src/providers/i18n-provider";
 import { resolveAgentStatus } from "@/src/lib/agent-status";
 import { workspaceDisplayName, workspaceInitials } from "@/src/lib/workspace-name";
 import { useAuth } from "@/src/providers/auth-provider";
@@ -39,6 +41,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { summary } = useBilling();
   const { connections, status: channelsStatus, instagramEnabled, overview } = useSalesOperatorChannels();
   const features = useFeatures();
+  const { t, locale, setLocale } = useI18n();
+  /** A navigation word in the person's language; one the dictionary does not have stays as written. */
+  const word = (label: string | null | undefined) => {
+    const key = navLabelKey(label);
+    return key ? t(key) : label ?? "";
+  };
 
   const agent = resolveAgentStatus({ channels: connections, status: channelsStatus, instagramEnabled });
   // Conversations a person still has to answer, from the overview endpoint.
@@ -68,16 +76,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [sideOpen, wsOpen, meOpen]);
 
   const planName = summary?.subscription.planName ?? summary?.subscription.planKey ?? "Free";
-  const role = workspace?.role === "member" ? "Member" : "Owner";
+  const role = t(workspace?.role === "member" ? "shell.role.member" : "shell.role.owner");
   const email = user?.primaryEmail ?? "";
-  const personName = user?.displayName?.trim() || email || "Your account";
+  const personName = user?.displayName?.trim() || email || t("shell.yourAccount");
   const wsName = workspaceDisplayName(workspace, user);
 
   return (
     <div className={`console${sideOpen ? " side-open" : ""}`}>
       <IconSprite />
 
-      <aside className="side" aria-label="Workspace navigation">
+      <aside className="side" aria-label={t("shell.navigation")}>
         <Link className="brand" href="/workspace" aria-label="ydeck home">
           <svg className="sym" aria-hidden><use href="#sym" /></svg>
           <svg className="wm" viewBox="-12 -40 538 180" aria-hidden><use href="#wm" /></svg>
@@ -94,14 +102,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="ws-av">{workspaceInitials(wsName)}</span>
             <span className="ws-txt">
               <b>{wsName}</b>
-              <small>{planName} plan · {role}</small>
+              <small>{t("shell.plan", { plan: planName, role })}</small>
             </span>
             <Icon name="i-chev" style={{ color: "var(--muted)" }} />
           </button>
 
           {wsOpen ? (
-            <div className="pop" role="menu" aria-label="Workspaces">
-              <div className="ph">Workspaces</div>
+            <div className="pop" role="menu" aria-label={t("shell.workspaces")}>
+              <div className="ph">{t("shell.workspaces")}</div>
               {workspaces.map((item) => {
                 const name = workspaceDisplayName(item, user);
                 return (
@@ -116,14 +124,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <span className="ws-av" style={{ width: 26, height: 26, fontSize: 11 }}>
                       {workspaceInitials(name)}
                     </span>
-                    <span>{name}<small>{item.type === "organization" ? "Business" : "Personal"}</small></span>
+                    <span>{name}<small>{t(item.type === "organization" ? "shell.workspace.business" : "shell.workspace.personal")}</small></span>
                     {item.id === workspace?.id ? <span className="chk"><Icon name="i-check" /></span> : null}
                   </button>
                 );
               })}
               <hr />
               <Link className="pi" href="/settings/access" role="menuitem">
-                <Icon name="i-plus" />Workspace access
+                <Icon name="i-plus" />{t("shell.workspaceAccess")}
               </Link>
             </div>
           ) : null}
@@ -132,15 +140,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav className="nav" aria-label="Main">
           {visibleNav(features, permissions).map((group, index) => (
             <div key={group.label ?? `g${index}`} style={{ display: "contents" }}>
-              {group.label ? <h6>{group.label}</h6> : null}
+              {group.label ? <h6>{word(group.label)}</h6> : null}
               {group.items.map((item) => {
                 const active = item.match ? item.match(pathname) : pathname === item.href;
                 return (
                   <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}>
                     <Icon name={item.icon} />
-                    <span>{item.label}</span>
+                    <span>{word(item.label)}</span>
                     {item.href === "/sales-operator/conversations" && waiting > 0 ? (
-                      <span className="count" aria-label={`${waiting} waiting`}>{waiting}</span>
+                      <span className="count" aria-label={t("nav.waiting", { count: waiting })}>{waiting}</span>
                     ) : null}
                   </Link>
                 );
@@ -150,8 +158,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
 
         <div className="side-foot">
-          <b><span className={`dot ${agent.tone}`} />Sales Agent · {agent.label}</b>
-          {agent.detail}
+          <b><span className={`dot ${agent.tone}`} />{t("status.line", { status: t(agent.label) })}</b>
+          {t(agent.detail)}
         </div>
       </aside>
 
@@ -163,7 +171,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ref={menuRef}
             className="icon-btn menu-btn"
             type="button"
-            aria-label="Open navigation"
+            aria-label={t("shell.openNavigation")}
             aria-expanded={sideOpen}
             onClick={() => setSideOpen((open) => !open)}
           >
@@ -171,8 +179,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
 
           <div>
-            <div className="crumb">{groupFor(pathname)}</div>
-            <h1>{titleFor(pathname)}</h1>
+            <div className="crumb">{word(groupFor(pathname))}</div>
+            <h1>{word(titleFor(pathname))}</h1>
           </div>
 
           <div className="top-end">
@@ -182,22 +190,43 @@ export function AppShell({ children }: { children: ReactNode }) {
                 type="button"
                 aria-haspopup="true"
                 aria-expanded={meOpen}
-                aria-label={`Account menu for ${personName}`}
+                aria-label={t("shell.accountMenu", { name: personName })}
                 onClick={() => setMeOpen((open) => !open)}
               >
                 {workspaceInitials(personName)}
               </button>
 
               {meOpen ? (
-                <div className="pop" role="menu" aria-label="Account">
+                <div className="pop" role="menu" aria-label={t("shell.yourAccount")}>
                   <div className="who"><b>{personName}</b><span>{email}</span></div>
                   <hr />
-                  <Link className="pi" href="/settings/profile" role="menuitem"><Icon name="i-user" />Profile</Link>
-                  <Link className="pi" href="/settings/security" role="menuitem"><Icon name="i-shield" />Security</Link>
-                  <Link className="pi" href="/settings/account" role="menuitem"><Icon name="i-gear" />Account &amp; data</Link>
+                  <Link className="pi" href="/settings/profile" role="menuitem"><Icon name="i-user" />{t("shell.profile")}</Link>
+                  <Link className="pi" href="/settings/security" role="menuitem"><Icon name="i-shield" />{t("shell.security")}</Link>
+                  <Link className="pi" href="/settings/account" role="menuitem"><Icon name="i-gear" />{t("shell.accountData")}</Link>
+                  <hr />
+                  {/* The console's language. Each is named in itself: someone
+                      looking for theirs may not read the one in use. Saved to
+                      the profile, so it follows the person to another device. */}
+                  <div className="ph"><Icon name="i-globe" size={13} /> {t("shell.language")}</div>
+                  <div className="lang-pick" role="group" aria-label={t("shell.language")}>
+                    {LOCALES.map((code) => (
+                      <button
+                        key={code}
+                        className="pi"
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={locale === code}
+                        lang={code}
+                        onClick={() => setLocale(code)}
+                      >
+                        <span>{LOCALE_NAMES[code]}</span>
+                        {locale === code ? <span className="chk"><Icon name="i-check" /></span> : null}
+                      </button>
+                    ))}
+                  </div>
                   <hr />
                   <button className="pi" type="button" onClick={() => void signOut()}>
-                    <Icon name="i-out" />Sign out
+                    <Icon name="i-out" />{t("shell.signOut")}
                   </button>
                 </div>
               ) : null}

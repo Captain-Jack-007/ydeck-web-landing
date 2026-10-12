@@ -19,10 +19,13 @@ import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 import { overviewAttentionItems } from "@/src/lib/sales-operator-overview";
 import { workspaceDisplayName } from "@/src/lib/workspace-name";
 import { resolveAttentionItems } from "@/src/lib/workspace-attention";
+import type { MessageKey } from "@/src/i18n/keys";
+import { INTL_LOCALE } from "@/src/i18n/locales";
 import { useAccount } from "@/src/providers/account-provider";
 import { useAuth } from "@/src/providers/auth-provider";
 import { useBilling } from "@/src/providers/billing-provider";
 import { useDevices } from "@/src/providers/device-provider";
+import { useI18n } from "@/src/providers/i18n-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
@@ -40,10 +43,10 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
  * the preview flag, so nothing is invented and nothing fake ships.
  */
 
-function greetingFor(hour: number) {
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+function greetingFor(hour: number): MessageKey {
+  if (hour < 12) return "home.greeting.morning";
+  if (hour < 18) return "home.greeting.afternoon";
+  return "home.greeting.evening";
 }
 
 /** Member count for the "Invite a teammate" step; null while unknown. */
@@ -61,6 +64,8 @@ function useMemberCount(workspaceId: string | null) {
 }
 
 function Meter({ label, used, limit, zero }: { label: string; used: number; limit: number | null; zero?: string }) {
+  const { locale } = useI18n();
+  const number = (value: number) => value.toLocaleString(INTL_LOCALE[locale]);
   if (!limit) {
     return (
       <div className="usage-row">
@@ -74,7 +79,7 @@ function Meter({ label, used, limit, zero }: { label: string; used: number; limi
     <div className="usage-row">
       <div className="l">
         <span>{label}</span>
-        <span>{used.toLocaleString("en-US")} / {limit.toLocaleString("en-US")}</span>
+        <span>{number(used)} / {number(limit)}</span>
       </div>
       <div
         className={`meter${percent >= 90 ? " warn" : ""}`}
@@ -98,7 +103,10 @@ export function HomeView() {
   const { devices, status: devicesStatus } = useDevices();
   const { connections, status: channelsStatus, error: channelsError, instagramEnabled, overview } = useSalesOperatorChannels();
 
-  const [greeting, setGreeting] = useState("Welcome back");
+  const { t, tn, tm, locale } = useI18n();
+  const number = (value: number) => value.toLocaleString(INTL_LOCALE[locale]);
+
+  const [greeting, setGreeting] = useState<MessageKey>("home.greeting.back");
   useEffect(() => { setGreeting(greetingFor(new Date().getHours())); }, []);
 
   const memberCount = useMemberCount(workspace?.id ?? null);
@@ -150,6 +158,7 @@ export function HomeView() {
   const slides = meters.find((meter) => meter.id === "slides");
   const firstName = user?.displayName?.trim().split(/\s+/)[0] ?? null;
   const olderPairings = grouped.pairingCount - grouped.computerCount;
+  const autoReplies = resolveAutoReplies(connections);
 
   /* --- The two side cards, identical in both branches ---------------------- */
 
@@ -161,21 +170,21 @@ export function HomeView() {
             <span className="prod-ic"><svg aria-hidden><use href="#yw" /></svg></span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <b>Sales Agent</b>
-              <div className="muted" style={{ fontSize: 13 }}>Customer conversations on connected channels</div>
+              <div className="muted" style={{ fontSize: 13 }}>{t("home.agent.text")}</div>
             </div>
-            <span className={`pill ${agent.tone}`}>{agent.label}</span>
+            <span className={`pill ${agent.tone}`}>{t(agent.label)}</span>
           </div>
           <dl>
-            <div><dt>Channels</dt><dd>{connectedChannels}</dd></div>
-            <div><dt>Auto-replies</dt><dd>{resolveAutoReplies(connections)}</dd></div>
-            <div><dt>Waiting</dt><dd>{waiting ?? "—"}</dd></div>
+            <div><dt>{t("home.agent.channels")}</dt><dd>{connectedChannels}</dd></div>
+            <div><dt>{t("home.agent.autoReplies")}</dt><dd>{autoReplies ? t(autoReplies === "on" ? "home.on" : "home.off") : "—"}</dd></div>
+            <div><dt>{t("home.agent.waiting")}</dt><dd>{waiting ?? "—"}</dd></div>
           </dl>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <Link className={connectedChannels ? "btn sm" : "btn primary sm"} href="/sales-operator/channels">
-              {connectedChannels ? "Channels" : "Connect a channel"}
+              {connectedChannels ? t("nav.channels") : t("home.connect")}
             </Link>
             {conversationsEnabled && waiting !== null && waiting > 0 ? (
-              <Link className="btn sm" href="/sales-operator/conversations">Conversations</Link>
+              <Link className="btn sm" href="/sales-operator/conversations">{t("nav.conversations")}</Link>
             ) : null}
           </div>
         </div>
@@ -187,33 +196,33 @@ export function HomeView() {
             <span className="prod-ic dk"><Icon name="i-desktop" /></span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <b>YDeck Desktop</b>
-              <div className="muted" style={{ fontSize: 13 }}>Documents into editable presentations</div>
+              <div className="muted" style={{ fontSize: 13 }}>{t("home.desktop.text")}</div>
             </div>
             <span className={`pill ${grouped.computerCount ? "ok" : "idle"}`}>
-              {grouped.computerCount ? "Connected" : "Not paired"}
+              {t(grouped.computerCount ? "home.desktop.connected" : "home.desktop.notPaired")}
             </span>
           </div>
           <dl>
-            <div><dt>Computers</dt><dd>{grouped.computerCount}</dd></div>
-            <div><dt>Pairings</dt><dd>{grouped.pairingCount}</dd></div>
+            <div><dt>{t("home.desktop.computers")}</dt><dd>{grouped.computerCount}</dd></div>
+            <div><dt>{t("home.desktop.pairings")}</dt><dd>{grouped.pairingCount}</dd></div>
             <div>
-              <dt>Slides</dt>
+              <dt>{t("home.desktop.slides")}</dt>
               <dd className="tnum">
-                {(slides?.used ?? 0).toLocaleString("en-US")}
+                {number(slides?.used ?? 0)}
                 {slides?.limit
-                  ? <span className="muted" style={{ fontWeight: 500, fontSize: 12.5 }}> / {slides.limit.toLocaleString("en-US")}</span>
+                  ? <span className="muted" style={{ fontWeight: 500, fontSize: 12.5 }}> / {number(slides.limit)}</span>
                   : null}
               </dd>
             </div>
           </dl>
           {olderPairings > 0 ? (
             <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-              {olderPairings} older pairing{olderPairings > 1 ? "s" : ""} for the same computer can be tidied up.
+              {tn("home.desktop.older", olderPairings)}
             </p>
           ) : null}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Link className="btn sm" href="/settings/devices">Devices</Link>
-            <Link className="btn sm" href="/desktop-portal">Desktop overview</Link>
+            <Link className="btn sm" href="/settings/devices">{t("home.desktop.devices")}</Link>
+            <Link className="btn sm" href="/desktop-portal">{t("home.desktop.overview")}</Link>
           </div>
         </div>
       </div>
@@ -223,18 +232,18 @@ export function HomeView() {
   const planCard = (
     <div className="card">
       <div className="card-h">
-        <h2>Plan and usage</h2>
+        <h2>{t("home.plan.title")}</h2>
         <div className="end">
-          <Link className="link" href="/settings/billing">Billing <Icon name="i-arrow" size={14} /></Link>
+          <Link className="link" href="/settings/billing">{t("home.plan.billing")} <Icon name="i-arrow" size={14} /></Link>
         </div>
       </div>
       <div className="card-b usage">
         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-          <b style={{ fontSize: 18 }}>{resolvePlanName(summary, billingStatus)}</b>
-          <span className="muted" style={{ fontSize: 13 }}>{resolvePlanRenewal(summary)}</span>
+          <b style={{ fontSize: 18 }}>{tm(resolvePlanName(summary, billingStatus))}</b>
+          <span className="muted" style={{ fontSize: 13 }}>{tm(resolvePlanRenewal(summary, locale))}</span>
         </div>
         {meters.map((meter) => (
-          <Meter key={meter.id} label={meter.label} used={meter.used} limit={meter.limit} zero={meter.zeroLabel} />
+          <Meter key={meter.id} label={t(meter.label)} used={meter.used} limit={meter.limit} zero={meter.zeroLabel ? t(meter.zeroLabel) : undefined} />
         ))}
       </div>
     </div>
@@ -243,13 +252,13 @@ export function HomeView() {
   const greet = (
     <div className="hello">
       <div>
-        <h2>{firstName ? `${greeting}, ${firstName}` : greeting}</h2>
-        <p>{subtitle}</p>
+        <h2>{firstName ? t("home.greeting.named", { greeting: t(greeting), name: firstName }) : t(greeting)}</h2>
+        <p>{tm(subtitle)}</p>
       </div>
       {!setupComplete ? (
         <div className="end">
           <Link className="btn primary" href="/sales-operator/channels">
-            <Icon name="i-chan" /> Connect a channel
+            <Icon name="i-chan" /> {t("home.connect")}
           </Link>
         </div>
       ) : null}
@@ -266,9 +275,9 @@ export function HomeView() {
           <div className="stack">
             <div className="card">
               <div className="card-h">
-                <h2>Get your workspace ready</h2>
+                <h2>{t("home.setup.title")}</h2>
                 <div className="end">
-                  <span className="mono muted" style={{ fontSize: 12.5 }}>{done} of {steps.length} done</span>
+                  <span className="mono muted" style={{ fontSize: 12.5 }}>{t("home.setup.done", { done, total: steps.length })}</span>
                 </div>
               </div>
               <div className="card-b" style={{ paddingBottom: 4 }}>
@@ -279,7 +288,7 @@ export function HomeView() {
                     aria-valuenow={done}
                     aria-valuemin={0}
                     aria-valuemax={steps.length}
-                    aria-label="Setup progress"
+                    aria-label={t("home.setup.progress")}
                   >
                     <i style={{ width: `${(done / steps.length) * 100}%` }} />
                   </div>
@@ -289,20 +298,20 @@ export function HomeView() {
                 {steps.map((step) => (
                   <li key={step.id} className={step.done ? "done" : ""}>
                     <span className="ck">{step.done ? <Icon name="i-check" size={14} /> : null}</span>
-                    <div><b>{step.title}</b><p>{step.text}</p></div>
-                    {step.done ? null : <Link className="btn sm" href={step.href}>{step.action}</Link>}
+                    <div><b>{t(step.title)}</b><p>{tm(step.text)}</p></div>
+                    {step.done ? null : <Link className="btn sm" href={step.href}>{t(step.action)}</Link>}
                   </li>
                 ))}
               </ul>
             </div>
 
             <div className="card">
-              <div className="card-h"><h2>Agent activity</h2></div>
+              <div className="card-h"><h2>{t("home.activity.title")}</h2></div>
               <div className="empty">
                 <div className="empty-mark"><Icon name="i-activity" /></div>
-                <b>Nothing to supervise yet</b>
-                <p>Once Sales Agent is answering on a channel, every reply, escalation and handoff appears here.</p>
-                <Link className="btn primary" href="/sales-operator/channels">Connect a channel</Link>
+                <b>{t("home.activity.empty.title")}</b>
+                <p>{t("home.activity.empty.text")}</p>
+                <Link className="btn primary" href="/sales-operator/channels">{t("home.connect")}</Link>
               </div>
             </div>
           </div>
@@ -324,15 +333,15 @@ export function HomeView() {
         <div className="stack">
           <div className="card">
             <div className="card-h">
-              <h2>Needs attention</h2>
+              <h2>{t("home.attention.title")}</h2>
               <div className="end">
                 {attention.length
                   ? (
                     <span className={`pill ${critical ? "crit" : "warn"}`}>
-                      {attention.length} item{attention.length > 1 ? "s" : ""}
+                      {tn("home.attention.count", attention.length)}
                     </span>
                   )
-                  : <span className="pill ok">All clear</span>}
+                  : <span className="pill ok">{t("home.attention.clear")}</span>}
               </div>
             </div>
             {attention.length ? (
@@ -343,18 +352,18 @@ export function HomeView() {
                       <Icon name={item.tone === "info" ? "i-info" : "i-alert"} />
                     </span>
                     <div style={{ minWidth: 0 }}>
-                      <b>{item.title}</b>
-                      <p>{item.description}</p>
+                      <b>{tm(item.title)}</b>
+                      <p>{tm(item.description)}</p>
                     </div>
-                    {item.href ? <Link className="btn sm" href={item.href}>{item.actionLabel}</Link> : null}
+                    {item.href ? <Link className="btn sm" href={item.href}>{t(item.actionLabel)}</Link> : null}
                   </li>
                 ))}
               </ul>
             ) : (
               <div className="empty">
                 <div className="empty-mark"><Icon name="i-check" /></div>
-                <b>Nothing needs you right now</b>
-                <p>Escalations, channel problems and setup steps show up here.</p>
+                <b>{t("home.attention.empty.title")}</b>
+                <p>{t("home.attention.empty.text")}</p>
               </div>
             )}
           </div>
@@ -366,21 +375,21 @@ export function HomeView() {
             <>
               <div data-mask="kpis">
                 <div className="sec-h">
-                  <h3>Sales Agent results</h3>
-                  <span className="tag-next">Next</span>
-                  <span className="muted" style={{ fontSize: 13 }}>Needs conversation data from the API</span>
+                  <h3>{t("home.results.title")}</h3>
+                  <span className="tag-next">{t("home.next")}</span>
+                  <span className="muted" style={{ fontSize: 13 }}>{t("home.results.note")}</span>
                 </div>
                 <div className="kpis">
                   {([
-                    ["Conversations", "last 14 days"],
-                    ["Handled by agent", "of all conversations"],
-                    ["Leads qualified", "last 14 days"],
-                    ["Median first reply", "no comparison yet"],
-                  ] as [string, string][]).map(([label, note]) => (
+                    ["home.kpi.conversations", "home.kpi.last14"],
+                    ["home.kpi.handled", "home.kpi.ofAll"],
+                    ["home.kpi.qualified", "home.kpi.last14"],
+                    ["home.kpi.firstReply", "home.kpi.noComparison"],
+                  ] as [MessageKey, MessageKey][]).map(([label, note]) => (
                     <div className="card kpi" key={label}>
-                      <span className="lbl">{label}</span>
+                      <span className="lbl">{t(label)}</span>
                       <span className="val">—</span>
-                      <span className="delta">{note}</span>
+                      <span className="delta">{t(note)}</span>
                     </div>
                   ))}
                 </div>
@@ -388,14 +397,14 @@ export function HomeView() {
 
               <div className="card" data-mask="chart">
                 <div className="card-h">
-                  <h2>Conversations per day</h2>
-                  <span className="tag-next">Next</span>
-                  <span className="sub">Last 14 days</span>
+                  <h2>{t("home.chart.title")}</h2>
+                  <span className="tag-next">{t("home.next")}</span>
+                  <span className="sub">{t("home.chart.sub")}</span>
                 </div>
                 <div className="empty">
                   <div className="empty-mark"><Icon name="i-activity" /></div>
-                  <b>No conversation history yet</b>
-                  <p>This chart needs a conversation endpoint, which the API does not expose yet.</p>
+                  <b>{t("home.chart.empty.title")}</b>
+                  <p>{t("home.chart.empty.text")}</p>
                 </div>
               </div>
             </>

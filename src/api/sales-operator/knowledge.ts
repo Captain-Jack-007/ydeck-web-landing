@@ -1,4 +1,5 @@
 import { apiRequest } from "@/src/api/client";
+import type { MessageKey, PluralKey } from "@/src/i18n/keys";
 
 /**
  * Company Knowledge.
@@ -81,6 +82,9 @@ export type KnowledgeTableView = {
   /** Who chose the mapping last. An owner's choice is never replaced by a proposal. */
   mappingBy: "rules" | "model" | "owner";
 };
+
+/** On the answer to a create or an upload whose content is already a source: nothing was created. */
+export type CreatedKnowledgeSource = KnowledgeSource & { duplicate?: true };
 
 export type KnowledgeSourceDetail = KnowledgeSource & {
   text?: string | null;
@@ -188,7 +192,7 @@ export function uploadKnowledgeFile(workspaceId: string, input: { file: File; ti
   const body = new FormData();
   body.append("file", input.file);
   if (input.title?.trim()) body.append("title", input.title.trim());
-  return apiRequest<KnowledgeSource>(`${basePath(workspaceId)}/upload`, { method: "POST", body });
+  return apiRequest<CreatedKnowledgeSource>(`${basePath(workspaceId)}/upload`, { method: "POST", body });
 }
 
 /**
@@ -240,6 +244,121 @@ export function deleteKnowledgeSource(workspaceId: string, sourceId: string) {
   );
 }
 
+/* --- Facts ------------------------------------------------------------------- */
+
+/**
+ * What the agent learned from a source, one statement at a time.
+ *
+ * `risk` decides who approves it. `money` (prices, discounts, delivery, payment,
+ * returns, stock, anything with an amount in it) is always the owner's to
+ * confirm. `low` may have been approved by the rule: `approvedBy: "auto"`.
+ */
+export type FactRisk = "money" | "low" | "other";
+
+export type KnowledgeFact = {
+  id: string;
+  sourceId: string | null;
+  sourceType: string;
+  category: string;
+  key: string;
+  value: string;
+  confidence: number;
+  status: "proposed" | "approved" | "rejected" | "disabled" | string;
+  topic: string | null;
+  risk: FactRisk;
+  approvedBy: "auto" | "person" | null;
+  autoApprovalRule: string | null;
+  approvedAt: string | null;
+  updatedAt: string | null;
+};
+
+const factsPath = (workspaceId: string) =>
+  `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/sales-operator/company-knowledge/facts`;
+
+export function listKnowledgeFacts(workspaceId: string, signal?: AbortSignal) {
+  return apiRequest<{ facts: KnowledgeFact[] }>(factsPath(workspaceId), { signal }).then((response) => response.facts ?? []);
+}
+
+type FactResult = KnowledgeFact & { followUp?: WaitingCustomersFollowUp };
+
+/** Confirm (approve) a fact. The agent then answers whoever was waiting for it. */
+export function approveKnowledgeFact(workspaceId: string, factId: string) {
+  return apiRequest<FactResult>(`${factsPath(workspaceId)}/${encodeURIComponent(factId)}/approve`, { method: "POST", body: {} });
+}
+
+export function rejectKnowledgeFact(workspaceId: string, factId: string) {
+  return apiRequest<FactResult>(`${factsPath(workspaceId)}/${encodeURIComponent(factId)}/reject`, { method: "POST", body: {} });
+}
+
+/** An automatically approved fact goes back to waiting, and is never auto-approved again. */
+export function undoAutoApproval(workspaceId: string, factId: string) {
+  return apiRequest<FactResult>(`${factsPath(workspaceId)}/${encodeURIComponent(factId)}/undo-auto-approval`, { method: "POST", body: {} });
+}
+
+/** Rewrite a fact. Saving it is a person's approval: the agent uses this wording from then on. */
+export function editKnowledgeFact(workspaceId: string, factId: string, value: string) {
+  return apiRequest<FactResult>(`${factsPath(workspaceId)}/${encodeURIComponent(factId)}`, { method: "PATCH", body: { value } });
+}
+
+/**
+ * The facts the knowledge card shows, in its three groups.
+ *
+ *   toConfirm  proposed and about money: the owner's, shown first
+ *   auto       approved by the low-risk rule: can be undone
+ *   other      proposed and not about money: also waiting, less urgent
+ *
+ * Facts a person approved, rejected or switched off are not listed: they are
+ * settled, and the sources below say where they came from.
+ */
+export function groupFacts(facts: readonly KnowledgeFact[]): { toConfirm: KnowledgeFact[]; auto: KnowledgeFact[]; other: KnowledgeFact[] } {
+  return {
+    toConfirm: facts.filter((fact) => fact.status === "proposed" && fact.risk === "money"),
+    auto: facts.filter((fact) => fact.status === "approved" && fact.approvedBy === "auto"),
+    other: facts.filter((fact) => fact.status === "proposed" && fact.risk !== "money"),
+  };
+}
+
+const TOPIC_GROUP: Record<string, MessageKey> = {
+  prices: "knowledge.group.prices",
+  delivery_area: "knowledge.group.delivery",
+  payment: "knowledge.group.payment",
+  returns_guarantee: "knowledge.group.returns",
+  hours: "knowledge.group.hours_contacts",
+  contacts: "knowledge.group.hours_contacts",
+  products_services: "knowledge.group.products",
+};
+
+const CATEGORY_GROUP: Record<string, MessageKey> = {
+  pricing: "knowledge.group.prices",
+  promotion: "knowledge.group.prices",
+  product: "knowledge.group.products",
+  service: "knowledge.group.products",
+  contact: "knowledge.group.hours_contacts",
+  website: "knowledge.group.hours_contacts",
+  social_profile: "knowledge.group.hours_contacts",
+};
+
+/** The short word beside a fact: what it is about. The topic says more than the category. */
+export function factGroupKey(fact: Pick<KnowledgeFact, "category" | "topic">): MessageKey {
+  return (fact.topic && TOPIC_GROUP[fact.topic]) || CATEGORY_GROUP[fact.category] || "knowledge.group.other";
+}
+
+const DISPLAY_GROUP: Record<string, MessageKey> = {
+  products: "knowledge.group.products",
+  prices: "knowledge.group.prices",
+  delivery: "knowledge.group.delivery",
+  payment: "knowledge.group.payment",
+  returns: "knowledge.group.returns",
+  hours_contacts: "knowledge.group.hours_contacts",
+  policies: "knowledge.group.policies",
+  other: "knowledge.group.other",
+};
+
+/** The server's own display group of a fact used in a test reply. */
+export function displayGroupKey(group: string): MessageKey {
+  return DISPLAY_GROUP[group] ?? "knowledge.group.other";
+}
+
 /* --- Derived state the UI needs --------------------------------------------- */
 
 /**
@@ -256,18 +375,33 @@ export function isUsableByAgent(source: KnowledgeSource): boolean {
     && source.state === "ready";
 }
 
-/** A short status label and tone for a source, from the guide's state table. */
-export function sourceStatus(source: KnowledgeSource): { label: string; tone: "ok" | "warn" | "crit" | "idle" } {
+/** A short status and tone for a source, from the guide's state table. */
+export function sourceStatus(source: KnowledgeSource): { label: MessageKey; tone: "ok" | "warn" | "crit" | "idle" } {
   if (source.state === "failed" || source.extractionStatus === "failed") {
-    return { label: "Could not be read", tone: "crit" };
+    return { label: "knowledge.status.failed", tone: "crit" };
   }
-  if (source.activeState !== "active") return { label: "Disabled", tone: "idle" };
+  if (source.activeState !== "active") return { label: "knowledge.status.disabled", tone: "idle" };
   if (source.extractionStatus === "processing" || source.state === "processing") {
-    return { label: "Processing", tone: "idle" };
+    return { label: "knowledge.status.processing", tone: "idle" };
   }
-  if (source.approvalStatus === "approved") return { label: "In use", tone: "ok" };
-  if (source.approvalStatus === "pending_review") return { label: "Needs review", tone: "warn" };
-  return { label: "Draft", tone: "idle" };
+  if (source.approvalStatus === "approved") return { label: "knowledge.status.inUse", tone: "ok" };
+  if (source.approvalStatus === "pending_review") return { label: "knowledge.status.needsReview", tone: "warn" };
+  return { label: "knowledge.status.draft", tone: "idle" };
+}
+
+const SOURCE_KIND: Record<string, MessageKey> = {
+  qa: "knowledge.kind.qa",
+  text: "knowledge.kind.text",
+  file: "knowledge.kind.file",
+  company_text: "knowledge.kind.company_text",
+  website: "knowledge.kind.website",
+  instagram: "knowledge.kind.instagram",
+};
+
+/** What a source is, in a word or two. null for a type the console has no name for: its own code is shown. */
+export function sourceKindKey(source: Pick<KnowledgeSource, "sourceType" | "sourceFormat">): MessageKey | null {
+  if (isTableSource(source)) return "knowledge.kind.spreadsheet";
+  return SOURCE_KIND[source.sourceType] ?? null;
 }
 
 /** A source title from a file name: the name without its extension, within the server's 240 characters. */
@@ -282,46 +416,39 @@ export function isTableSource(source: Pick<KnowledgeSource, "sourceFormat">): bo
 }
 
 /** Why a file cannot be uploaded, or null when it can. Checked before sending 10 MB to be refused. */
-export function knowledgeFileIssue(file: { name: string; size: number }): string | null {
+export function knowledgeFileIssue(file: { name: string; size: number }): MessageKey | null {
   const name = file.name.toLowerCase();
-  if (!KNOWLEDGE_FILE_EXTENSIONS.some((extension) => name.endsWith(extension))) {
-    return "Choose a PDF, DOCX, TXT, CSV or XLSX file.";
-  }
-  if (file.size === 0) return "This file is empty.";
-  if (file.size > KNOWLEDGE_FILE_MAX_BYTES) return "This file is larger than 10 MB.";
+  if (!KNOWLEDGE_FILE_EXTENSIONS.some((extension) => name.endsWith(extension))) return "knowledge.file.type";
+  if (file.size === 0) return "knowledge.file.empty";
+  if (file.size > KNOWLEDGE_FILE_MAX_BYTES) return "knowledge.file.tooLarge";
   return null;
 }
 
 /** Why a column mapping cannot be saved, or null when it can. The server applies the same rules. */
-export function tableMappingIssue(mapping: KnowledgeTableMapping, columnCount: number): string | null {
+export function tableMappingIssue(mapping: KnowledgeTableMapping, columnCount: number): MessageKey | null {
   const roles: TableColumnRole[] = ["name", "code", "price", "currency", "unit", "description"];
   const used = roles.map((role) => mapping[role]).filter((index): index is number => index !== null);
-  if (mapping.name === null && mapping.code === null) return "Choose the column with the product name or its code.";
-  if (used.some((index) => index < 0 || index >= columnCount)) return "A chosen column does not exist in this table.";
-  if (new Set(used).size !== used.length) return "A column can be used for one thing only.";
+  if (mapping.name === null && mapping.code === null) return "knowledge.table.issue.nameOrCode";
+  if (used.some((index) => index < 0 || index >= columnCount)) return "knowledge.table.issue.missing";
+  if (new Set(used).size !== used.length) return "knowledge.table.issue.twice";
   return null;
 }
 
-/**
- * One or two sentences for the owner about the customers who were waiting.
- *
- * Returns null when nobody was waiting, so approving a source on a quiet
- * workspace does not announce "0 customers answered".
- */
-export function followUpSummary(followUp: WaitingCustomersFollowUp | null | undefined): string | null {
-  if (!followUp) return null;
-  const answered = followUp.answered.length;
-  const outside = followUp.outsideWindow.length;
-  const waiting = followUp.stillWaiting.length;
-  if (answered + outside + waiting + followUp.notChecked === 0) return null;
+/** One sentence of the follow-up report: a plural with its count, or a plain key with one. */
+export type FollowUpLine = { plural: PluralKey; count: number } | { key: MessageKey; count: number };
 
-  const people = (count: number) => `${count} waiting customer${count === 1 ? "" : "s"}`;
-  const parts: string[] = [];
-  if (answered) parts.push(`Sales Agent answered ${people(answered)}.`);
-  if (outside) {
-    parts.push(`${outside} could not be messaged because the 24-hour window has closed; they get the answer when they next write.`);
-  }
-  if (waiting) parts.push(`${waiting} ${waiting === 1 ? "is" : "are"} still waiting: this does not answer their question.`);
-  if (followUp.notChecked) parts.push(`${followUp.notChecked} more ${followUp.notChecked === 1 ? "is" : "are"} being checked in the background.`);
-  return parts.join(" ");
+/**
+ * What happened to the customers who were waiting, as the sentences to show.
+ *
+ * Empty when nobody was waiting, so approving something on a quiet workspace
+ * does not announce "0 customers answered".
+ */
+export function followUpLines(followUp: WaitingCustomersFollowUp | null | undefined): FollowUpLine[] {
+  if (!followUp) return [];
+  const lines: FollowUpLine[] = [];
+  if (followUp.answered.length) lines.push({ plural: "knowledge.followUp.answered", count: followUp.answered.length });
+  if (followUp.outsideWindow.length) lines.push({ key: "knowledge.followUp.outside", count: followUp.outsideWindow.length });
+  if (followUp.stillWaiting.length) lines.push({ plural: "knowledge.followUp.waiting", count: followUp.stillWaiting.length });
+  if (followUp.notChecked) lines.push({ plural: "knowledge.followUp.background", count: followUp.notChecked });
+  return lines;
 }
