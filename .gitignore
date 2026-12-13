@@ -8,4 +8,9 @@ out/
 *.log
 .DS_Store
 .agents/
-.claude/
+.claude/*
+# YDeck team skills are shared; personal Claude settings and other skills stay local
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/ydeck-*/
+!.claude/skills/web-*/
