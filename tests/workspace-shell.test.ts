@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { en } from "@/src/i18n/dictionaries/en";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { legalCopy } from "@/components/ydeck/data/legalPages";
@@ -54,15 +55,19 @@ test("authentication submissions expose visible in-progress labels", async () =>
   assert.match(source, /Updating password…/);
 });
 
-test("Desktop portal fails closed without hardcoded release data", async () => {
-  const portal = await readFile(new URL("../components/workspace/DesktopPortalHome.tsx", import.meta.url), "utf8");
-  const components = await readFile(new URL("../components/workspace/DesktopPortalComponents.tsx", import.meta.url), "utf8");
-  assert.equal(/https?:\/\//.test(portal), false);
-  assert.match(portal, /ReleaseStatusMessage platform="macOS"/);
-  assert.match(portal, /ReleaseStatusMessage platform="Windows"/);
-  assert.match(components, /disabled aria-disabled="true"/);
-  assert.match(components, /Explore the workflow/);
-  assert.doesNotMatch(`${portal}\n${components}`, /Coming soon|placeholder|fake/i);
+test("Desktop overview fails closed without hardcoded release data", async () => {
+  const desktop = await readFile(new URL("../components/workspace/DesktopView.tsx", import.meta.url), "utf8");
+
+  // A download URL may only come from the release endpoint. A link written into
+  // the page would survive a withdrawn build and keep serving it.
+  assert.equal(/https?:\/\/[^"'\s)]*\.(dmg|exe|msi|pkg|zip)/i.test(desktop), false);
+  assert.doesNotMatch(desktop, /href="https?:\/\//);
+
+  // With no build published, both rows are disabled and say so once.
+  assert.match(desktop, /href=\{null\}/);
+  assert.match(desktop, /<button className="dl-btn" type="button" disabled>/);
+  assert.match(desktop, /t\("desktop\.dl\.windows\.detail"\)/);
+  assert.equal(en["desktop.dl.windows.detail"], "Not released yet");
 });
 
 test("Desktop pairing UI preserves the browser-only security boundary", async () => {
@@ -134,17 +139,30 @@ test("agent catalogue never presents unbuilt agents as usable", async () => {
   }
 });
 
-test("settings shell avoids duplicate product navigation", async () => {
+test("settings brings no navigation of its own", async () => {
   const settingsUi = await readFile(new URL("../components/account/ui.tsx", import.meta.url), "utf8");
-  // Settings mounts no top bar of its own; it inherits the one ConsoleShell owns.
-  assert.match(settingsUi, /ConsoleShell/);
+
+  // Settings is one section of the console. It renders the shared shell and
+  // nothing else: no sidebar, no workspace switcher, no top bar, no mobile
+  // drawer. Any of those reappearing is Settings becoming its own product again.
+  assert.match(settingsUi, /AppShell/);
   assert.doesNotMatch(settingsUi, /<ProductTopBar \/>/);
   assert.doesNotMatch(settingsUi, /Account Center|YDeck account controls|Back to YDeck|settings-back-link/);
-  assert.doesNotMatch(settingsUi, /className="settings-account"/);
-  assert.doesNotMatch(settingsUi, /No workspace available/);
-  assert.match(settingsUi, /WorkspaceSwitcher/);
-  assert.match(settingsUi, /href: "\/settings\/access"/);
+  assert.doesNotMatch(settingsUi, /WorkspaceSwitcher|settings-workspace-card/);
+  assert.doesNotMatch(settingsUi, /settings-sidebar|settings-mobile-close/);
   assert.doesNotMatch(settingsUi, /<select[^>]*value=\{workspace\?\.id/);
+});
+
+test("settings primitives render the design system rather than a parallel one", async () => {
+  const settingsUi = await readFile(new URL("../components/account/ui.tsx", import.meta.url), "utf8");
+
+  // Settings had its own button, card, badge and empty state. Those shapes are
+  // what made one product look like three, so the primitives must stay
+  // wrappers over @/components/ui instead of growing a second implementation.
+  assert.match(settingsUi, /from "@\/components\/ui"/);
+  for (const legacy of ["account-button", "account-panel", "account-badge", "account-empty", "account-alert", "account-dialog"]) {
+    assert.doesNotMatch(settingsUi, new RegExp(legacy), `${legacy} is a parallel implementation`);
+  }
 });
 
 test("settings pages present product language instead of raw backend data", async () => {
@@ -162,7 +180,9 @@ test("settings pages present product language instead of raw backend data", asyn
   assert.match(devices, /Approve and return/);
   assert.doesNotMatch(devices, /<span>4<\/span>|<span>5<\/span>/);
   assert.match(security, /security-posture/);
-  assert.match(security, /visibleSessions/);
+  // Sessions are grouped per browser, not listed per sign-in.
+  assert.match(security, /visibleGroups/);
+  assert.match(security, /groupSessions/);
   assert.doesNotMatch(security, /<StatusSummary>|Show password fields/);
   assert.match(layout, /settings-production\.css/);
   assert.match(account, /searchParams\.get\("action"\) !== "delete-account"/);
@@ -233,58 +253,74 @@ test("Desktop pairing and session revocation require deliberate actions", async 
   assert.match(accountApi, /\/sessions\/revoke-others/);
 });
 
-test("authenticated workspace keeps the account bar without side navigation", async () => {
-  const portal = await readFile(new URL("../components/workspace/DesktopPortalHome.tsx", import.meta.url), "utf8");
-  const portalComponents = await readFile(new URL("../components/workspace/DesktopPortalComponents.tsx", import.meta.url), "utf8");
-  const workspace = await readFile(new URL("../components/workspace/ProductWorkspace.tsx", import.meta.url), "utf8");
+test("every signed-in screen uses one shell with the same navigation", async () => {
+  const shell = await readFile(new URL("../components/console/AppShell.tsx", import.meta.url), "utf8");
+  const nav = await readFile(new URL("../components/console/nav.ts", import.meta.url), "utf8");
   const workspaceRoute = await readFile(new URL("../app/workspace/page.tsx", import.meta.url), "utf8");
-  const topBar = await readFile(new URL("../components/workspace/ProductTopBar.tsx", import.meta.url), "utf8");
-  assert.match(workspaceRoute, /ProductWorkspace/);
-  // The workspace renders inside the shared shell but passes no sidebar: the
-  // Desktop portal stays chrome-light. Global nav lives in the shell top bar.
-  assert.match(workspace, /ConsoleShell/);
-  assert.doesNotMatch(workspace, /ProductRail|AppNavigationDrawer|sidebar=/);
-  // The avatar menu is account-scoped. Product destinations belong to
-  // ConsoleNav and the section sidebars, not to a second navigation system.
-  assert.match(topBar, /ConsoleNav/);
-  assert.match(topBar, /Profile/);
-  assert.match(topBar, /Upgrade plan/);
-  assert.match(topBar, /settings\/billing/);
-  assert.match(topBar, /Sign out/);
-  // Settings is reachable from the account menu so it does not compete with
-  // the product nav, but its individual pages are not relisted here.
-  assert.match(topBar, /settings\/account/);
-  assert.doesNotMatch(topBar, /settings\/security/);
-  assert.doesNotMatch(topBar, /settings\/devices/);
-  assert.doesNotMatch(topBar, /Sales Operator channels/);
-  assert.doesNotMatch(topBar, /Language|Appearance/);
-  assert.match(portalComponents, /Manage devices/);
-  assert.match(portalComponents, /Billing and plan/);
+  const consoleShell = await readFile(new URL("../components/console/ConsoleShell.tsx", import.meta.url), "utf8");
+
+  // The approved mock puts a sidebar on every signed-in screen, Home included.
+  assert.match(workspaceRoute, /AppShell/);
+  // Ported from the mock: its own class names, not a parallel set.
+  assert.match(shell, /className="side"/);
+  assert.match(shell, /className="nav"/);
+  assert.match(shell, /className="side-foot"/);
+
+  // /workspace must guard like every other route. Guarding itself lost the
+  // returnTo param and crashed the router before it was initialised.
+  assert.match(workspaceRoute, /RequireAuth/);
+
+  // Sections no longer bring their own chrome.
+  assert.match(consoleShell, /AppShell/);
+
+  // Sidebar carries the workspace switcher and the live agent status.
+  assert.match(shell, /selectWorkspace/);
+  assert.match(shell, /resolveAgentStatus/);
+
+  // Nav groups follow the mock.
+  for (const label of ["Sales Agent", "Desktop", "Workspace"]) {
+    assert.ok(nav.includes(label), `expected nav group ${label}`);
+  }
+
+  // Pages still being rolled out are hidden by their own flag.
+  assert.match(nav, /features\[item\.feature\]/);
+
+  // No internal identifiers in navigation copy.
+  assert.doesNotMatch(nav, /ydeck\.sales-operator|sales\.operator\.v1|instagram_enabled|channel\.manage/);
 });
 
 test("main workspace leads with workspace state, not the Desktop product", async () => {
-  const portal = await readFile(new URL("../components/workspace/DesktopPortalHome.tsx", import.meta.url), "utf8");
-  const portalComponents = await readFile(new URL("../components/workspace/DesktopPortalComponents.tsx", import.meta.url), "utf8");
+  const portal = await readFile(new URL("../components/workspace/DesktopView.tsx", import.meta.url), "utf8");
   const workspace = await readFile(new URL("../components/workspace/ProductWorkspace.tsx", import.meta.url), "utf8");
   const portalRoute = await readFile(new URL("../app/desktop-portal/page.tsx", import.meta.url), "utf8");
-  const portalSource = `${portal}\n${portalComponents}`;
+  const portalSource = portal;
 
   // Home is the workspace dashboard; the Desktop product moved to its own route.
-  assert.match(workspace, /WorkspaceDashboard/);
-  assert.doesNotMatch(workspace, /DesktopPortalHome/);
-  assert.match(portalRoute, /DesktopPortalHome/);
+  assert.match(workspace, /HomeView/);
+  assert.doesNotMatch(workspace, /DesktopView/);
+  assert.match(portalRoute, /DesktopView/);
 
-  // Desktop capabilities must survive the move intact.
-  assert.match(portalSource, /YDeck Desktop Beta/);
-  assert.match(portalSource, /Download for macOS/);
-  assert.match(portalSource, /Download for Windows/);
+  // The mock's Desktop overview: Beta pill, both download rows, the four-step
+  // path and the two summary cards. The old marketing hero, walkthrough video
+  // and six-icon capability grid are not in the mock and must not come back.
+  assert.match(portalSource, /pill info">\{t\("desktop\.beta"\)\}/);
+  assert.match(portalSource, /label=\{t\("desktop\.dl\.mac"\)\}/);
+  assert.match(portalSource, /label=\{t\("desktop\.dl\.windows"\)\}/);
+  assert.match(portalSource, /t\("desktop\.steps\.title"\)/);
+  assert.match(portalSource, /t\("desktop\.caps\.title"\)/);
+  assert.deepEqual(
+    [en["desktop.beta"], en["desktop.dl.mac"], en["desktop.dl.windows"], en["desktop.steps.title"], en["desktop.caps.title"]],
+    ["Beta", "Download for macOS", "Windows", "From source to deck", "What Desktop does"],
+  );
+  const rendered = portalSource.slice(portalSource.indexOf("export function DesktopView"));
+  assert.doesNotMatch(rendered, /<video|poster=|Core capabilities|Desktop access/i);
 
   assert.doesNotMatch(workspace, /GenerationComposer|TemplateDirectionCarousel|RecentPresentations/);
   assert.doesNotMatch(portalSource, /Cloud Mode|Create a presentation|Recent presentations|Starting prompts/);
 });
 
-test("workspace dashboard reports real state and never invents activity", async () => {
-  const dashboard = await readFile(new URL("../components/workspace/WorkspaceDashboard.tsx", import.meta.url), "utf8");
+test("Home reports real state and never invents activity", async () => {
+  const dashboard = await readFile(new URL("../components/workspace/HomeView.tsx", import.meta.url), "utf8");
   const attention = await readFile(new URL("../src/lib/workspace-attention.ts", import.meta.url), "utf8");
 
   // Figures come from providers, not literals.
@@ -293,7 +329,8 @@ test("workspace dashboard reports real state and never invents activity", async 
   assert.match(dashboard, /useBilling/);
 
   // No activity endpoint exists, so the section must be an empty state.
-  assert.match(dashboard, /EmptyState/);
+  assert.match(dashboard, /t\("home\.activity\.empty\.title"\)/);
+  assert.equal(en["home.activity.empty.title"], "Nothing to supervise yet");
   assert.doesNotMatch(dashboard, /\b\d{2,}\s*(runs|conversations|tokens|messages)\b/i);
   assert.doesNotMatch(dashboard, /1\.8M|142 runs/);
 
@@ -323,9 +360,15 @@ test("public landing navigation exposes authentication and the working Sales Ope
   );
 
   assert.match(landing, /href="\/auth\/sign-in"/);
-  assert.match(landing, /href="\/sales-operator\/channels"/);
-  assert.match(landing, /tryYDeck: "Try YDeck"/);
-  assert.match(landing, /primary: "Try Sales Agent"/);
+  assert.match(landing, /"\/sales-operator\/channels"/);
+  const landingCopy = await readFile(
+    new URL("../components/ydeck/landingCopy.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(landingCopy, /try: "Try Sales Agent"/);
+  // Availability wording must stay bound to verified product state.
+  assert.match(landingCopy, /beta: "Beta available"/);
+  assert.doesNotMatch(landingCopy, /Telegram[^}]*live: true/);
 });
 
 test("waitlist intake stays focused and fixes the initial locale before hydration", async () => {
@@ -519,4 +562,143 @@ test("Russian landing, waitlist, metadata, and legal copy avoid mixed English fa
   assert.doesNotMatch(russianMetadataSource, /приватный AI/);
   assert.doesNotMatch(russianMetadataSource, /report packs, исходные данные/);
   assert.doesNotMatch(russianMetadataSource, /reporting skills/);
+});
+
+
+
+test("status pills show labels, never raw API identifiers", async () => {
+  // "active", "owner", "past_due" are backend vocabulary. Rendering them
+  // directly put lowercase identifiers on screen beside sentence-case copy.
+  for (const page of ["access", "devices", "invoices"]) {
+    const source = await readFile(new URL(`../app/settings/${page}/page.tsx`, import.meta.url), "utf8");
+    assert.doesNotMatch(
+      source,
+      /<StatusBadge[^>]*>\{(?:\w+\??\.)+(?:status|role)\s*(?:\?\?|\})/,
+      `${page} renders a raw status or role into a pill`,
+    );
+  }
+});
+
+test("no route renders a console inside another console", async () => {
+  // A page that mounts AppShell under a layout that already mounts one renders
+  // two sidebars and offsets the content by a full sidebar width. It is
+  // invisible in a quick look and wrecks any pixel comparison.
+  const { readdir } = await import("node:fs/promises");
+  const appDir = new URL("../app/", import.meta.url);
+
+  async function walk(dir: URL, segments: string[] = []): Promise<void> {
+    const entries = await readdir(dir, { withFileTypes: true });
+    const names = entries.map((entry) => entry.name);
+
+    if (names.includes("page.tsx")) {
+      const page = await readFile(new URL("page.tsx", dir), "utf8");
+      const pageHasShell = /\b(AppShell|ConsoleShell)\b/.test(page);
+      if (pageHasShell) {
+        // Walk up for an ancestor layout that also mounts a shell.
+        for (let depth = segments.length; depth >= 0; depth -= 1) {
+          const layoutUrl = new URL(`${segments.slice(0, depth).join("/")}${depth ? "/" : ""}layout.tsx`, appDir);
+          const layout = await readFile(layoutUrl, "utf8").catch(() => null);
+          if (layout && /\b(AppShell|ConsoleShell)\b/.test(layout)) {
+            assert.fail(`/${segments.join("/")} mounts a shell under a layout that already does`);
+          }
+        }
+      }
+    }
+
+    for (const entry of entries) {
+      if (entry.isDirectory()) await walk(new URL(`${entry.name}/`, dir), [...segments, entry.name]);
+    }
+  }
+
+  await walk(appDir);
+});
+
+
+test("a flagged page carries no Next tag, because it is a real page", async () => {
+  const shell = await readFile(new URL("../components/console/AppShell.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(shell, /className="nx"/);
+  const nav = await readFile(new URL("../components/console/nav.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(nav, /planned/);
+  assert.match(nav, /feature: "conversations"/);
+});
+
+
+test("the Sales pages are gated by the server-only flags, not by the page alone", async () => {
+  // Resolution rules and the end-to-end 404 live in
+  // tests/visual/feature-flags.test.ts, which runs against a real build. This
+  // only checks the wiring: the middleware is the gate and the page is a
+  // backstop, and neither reads a NEXT_PUBLIC value.
+  const middleware = await readFile(new URL("../middleware.ts", import.meta.url), "utf8");
+  assert.match(middleware, /featureForPath/);
+  assert.match(middleware, /resolveFeatures/);
+
+  const page = await readFile(new URL("../app/sales-operator/conversations/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /if \(!resolveFeatures\(\)\.conversations\) notFound\(\);/);
+  assert.match(page, /force-dynamic/);
+
+  for (const file of ["../components/console/nav.ts", "../components/console/AppShell.tsx", "../components/workspace/HomeView.tsx"]) {
+    const source = await readFile(new URL(file, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /NEXT_PUBLIC_FEATURE/, `${file} must not read a flag in the browser`);
+  }
+});
+
+test("the sidebar never links to a page that does not exist", async () => {
+  // The rollout flag governs when a page appears, not whether it was built. In
+  // development every flag is on, so an unbuilt page showed in the sidebar and
+  // led to a 404.
+  const { readdir } = await import("node:fs/promises");
+  const nav = await readFile(new URL("../components/console/nav.ts", import.meta.url), "utf8");
+
+  for (const [, href] of nav.matchAll(/href: "(\/[^"]+)"/g)) {
+    if (href.startsWith("/settings") || href === "/workspace") continue;
+    const marked = new RegExp(`href: "${href}"[^}]*built: false`).test(nav);
+    const segments = href.replace(/^\//, "").split("/");
+    const exists = await readdir(new URL(`../app/${segments.join("/")}`, import.meta.url))
+      .then((entries) => entries.includes("page.tsx"))
+      .catch(() => false);
+
+    assert.equal(
+      exists, !marked,
+      exists
+        ? `${href} exists but is marked built: false`
+        : `${href} has no page.tsx and must be marked built: false`,
+    );
+  }
+});
+
+test("viewers cannot reach Conversations, by nav or by URL", async () => {
+  // The brief said viewers have no access. Hiding the nav item alone is not
+  // enough: the URL is typed, pasted and bookmarked.
+  const nav = await readFile(new URL("../components/console/nav.ts", import.meta.url), "utf8");
+  assert.match(nav, /permission: "sales_operator\.conversation\.read"/);
+  assert.match(nav, /!item\.permission \|\| permissions\.includes\(item\.permission\)/);
+
+  const view = await readFile(new URL("../components/sales-operator/ConversationsView.tsx", import.meta.url), "utf8");
+  assert.match(view, /hasPermission\("sales_operator\.conversation\.read"\)/);
+  assert.match(view, /notFound\(\);/);
+
+  // notFound() throws, so it must sit below every hook: throwing above a
+  // useState leaves the render with fewer hooks than the one before it.
+  const lastHook = Math.max(
+    view.lastIndexOf("useState("),
+    view.lastIndexOf("useEffect("),
+    view.lastIndexOf("useCallback("),
+    view.lastIndexOf("useMemo("),
+  );
+  assert.ok(view.indexOf("notFound();") > lastHook, "the permission guard must come after every hook");
+});
+
+test("the reply window is shown before someone types, not after a send fails", async () => {
+  const view = await readFile(new URL("../components/sales-operator/ConversationsView.tsx", import.meta.url), "utf8");
+  assert.match(view, /const windowClosed = replyWindow \? replyWindow\.isOpen === false : false;/);
+  // Absent is unknown, not closed — Telegram has no window at all.
+  assert.doesNotMatch(view, /!replyWindow\?\.isOpen/);
+  assert.match(view, /disabled=\{!heldByMe \|\| windowClosed/);
+});
+
+test("opening a conversation marks it read for this person", async () => {
+  const view = await readFile(new URL("../components/sales-operator/ConversationsView.tsx", import.meta.url), "utf8");
+  assert.match(view, /markConversationRead\(workspaceId, currentId\)/);
+  const api = await readFile(new URL("../src/api/sales-operator/conversations.ts", import.meta.url), "utf8");
+  assert.match(api, /\/read`/);
 });

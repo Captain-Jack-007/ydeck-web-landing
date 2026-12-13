@@ -17,13 +17,16 @@ import {
   StatusBadge,
   TextInput,
 } from "@/components/account/ui";
+import { AccountTabs } from "@/components/console/SectionTabs";
 import { cancelAccountDeletion, requestAccountDeletion } from "@/src/api/account";
 import { getHumanErrorMessage } from "@/src/api/client";
 import { formatDateTime } from "@/src/lib/format";
 import { useAccount } from "@/src/providers/account-provider";
+import { useAuth } from "@/src/providers/auth-provider";
 
 export default function AccountPage() {
   const { profile, security, profileStatus, securityStatus, profileError, refreshAccount } = useAccount();
+  const { reloadUser } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [currentPassword, setCurrentPassword] = useState("");
@@ -79,7 +82,7 @@ export default function AccountPage() {
       setCurrentPassword("");
       setDeleteConfirm("");
       setDeleteDialogOpen(false);
-      await refreshAccount();
+      await Promise.all([refreshAccount(), reloadUser()]);
       setFeedback({ tone: "success", message: "Account deletion is scheduled. You can cancel it before processing begins." });
     } catch (error) {
       setFeedback({ tone: "danger", message: getHumanErrorMessage(error) });
@@ -93,7 +96,7 @@ export default function AccountPage() {
     setFeedback(null);
     try {
       await cancelAccountDeletion();
-      await refreshAccount();
+      await Promise.all([refreshAccount(), reloadUser()]);
       setFeedback({ tone: "success", message: "Account deletion was canceled." });
     } catch (error) {
       setFeedback({ tone: "danger", message: getHumanErrorMessage(error) });
@@ -105,10 +108,10 @@ export default function AccountPage() {
   return (
     <>
       <SettingsHeader
-        title="Account and data"
-        description="Review your personal account status and manage the YDeck account lifecycle."
-        scope="Account"
+        title="Your account"
+        description="These settings apply to you in every workspace."
       />
+      <AccountTabs />
       {feedback ? <Alert tone={feedback.tone}>{feedback.message}</Alert> : null}
 
       <Panel title="Personal account" description="This status belongs to you and is separate from workspace access or billing.">

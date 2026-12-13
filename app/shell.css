@@ -1,0 +1,817 @@
+/* =============================================================================
+   AppShell — the one layout behind every signed-in screen.
+   Geometry and values follow docs/redesign/ydeck-console.html.
+   ========================================================================== */
+
+.ap {
+  background: var(--yd-bg);
+  color: var(--yd-ink);
+  display: grid;
+  font-family: var(--yd-font-ui);
+  /* 14.5px, scoped to the console so the public site keeps its own scale. */
+  font-size: var(--yd-text-md);
+  line-height: var(--yd-leading-normal);
+  grid-template-columns: var(--yd-sidebar-width) minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* --- Sidebar ------------------------------------------------------------- */
+
+.ap-side {
+  background: var(--yd-sidebar);
+  border-right: 1px solid var(--yd-line);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 12px;
+}
+
+.ap-brand {
+  padding: 4px 8px;
+  text-decoration: none;
+  width: fit-content;
+}
+
+/* --- Workspace switcher --------------------------------------------------- */
+
+.ap-ws-wrap {
+  position: relative;
+}
+
+.ap-ws {
+  align-items: center;
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-line);
+  border-radius: var(--yd-radius-lg);
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  padding: 9px 10px;
+  text-align: left;
+  width: 100%;
+}
+
+.ap-ws:hover {
+  border-color: var(--yd-line-strong);
+}
+
+.ap-ws:focus-visible,
+.ap-acct:focus-visible,
+.ap-burger:focus-visible {
+  outline: 2px solid var(--yd-focus);
+  outline-offset: 2px;
+}
+
+.ap-ws__av {
+  align-items: center;
+  background: var(--yd-ink);
+  border-radius: var(--yd-radius-sm);
+  color: var(--yd-bg);
+  display: grid;
+  flex: none;
+  font-size: 13px;
+  font-weight: var(--yd-weight-black);
+  height: 30px;
+  justify-content: center;
+  place-items: center;
+  width: 30px;
+}
+
+.ap-ws__av--sm {
+  height: 26px;
+  width: 26px;
+  font-size: 12px;
+}
+
+.ap-ws__txt {
+  flex: 1;
+  min-width: 0;
+}
+
+.ap-ws__txt b {
+  display: block;
+  font-size: 13.5px;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-ws__txt small {
+  color: var(--yd-muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+
+/* --- Popovers -------------------------------------------------------------- */
+
+.ap-pop {
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-line);
+  border-radius: var(--yd-radius-lg);
+  box-shadow: var(--yd-shadow-pop);
+  display: grid;
+  gap: 2px;
+  left: 0;
+  padding: 6px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: var(--yd-z-dropdown);
+}
+
+.ap-pop--right {
+  left: auto;
+  min-width: 240px;
+  right: 0;
+}
+
+.ap-pop button,
+.ap-pop a {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--yd-radius-sm);
+  color: var(--yd-ink);
+  cursor: pointer;
+  display: flex;
+  font-size: var(--yd-text-md);
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 9px;
+  text-align: left;
+  text-decoration: none;
+  width: 100%;
+}
+
+.ap-pop button:hover,
+.ap-pop a:hover {
+  background: var(--yd-surface-subtle);
+}
+
+.ap-pop b {
+  display: block;
+  font-size: 13.5px;
+}
+
+.ap-pop small {
+  color: var(--yd-muted);
+  display: block;
+  font-size: 12px;
+}
+
+.ap-pop__id {
+  border-bottom: 1px solid var(--yd-line);
+  margin-bottom: 4px;
+  padding: 8px 9px 10px;
+}
+
+.ap-pop__foot {
+  border-top: 1px solid var(--yd-line);
+  color: var(--yd-accent-strong) !important;
+  margin-top: 4px;
+}
+
+.ap-pop__out {
+  border-top: 1px solid var(--yd-line);
+  color: var(--yd-crit) !important;
+  margin-top: 4px;
+}
+
+/* --- Nav -------------------------------------------------------------------- */
+
+.ap-nav {
+  display: grid;
+  gap: 1px;
+}
+
+.ap-nav h6 {
+  color: var(--yd-faint);
+  font-family: var(--yd-font-mono);
+  font-size: 11px;
+  font-weight: var(--yd-weight-medium);
+  letter-spacing: var(--yd-tracking-label);
+  margin: 12px 10px 4px;
+  text-transform: uppercase;
+}
+
+.ap-nav a {
+  align-items: center;
+  border-radius: var(--yd-radius-sm);
+  color: var(--yd-muted);
+  display: flex;
+  font-size: var(--yd-text-md);
+  font-weight: var(--yd-weight-medium);
+  gap: 10px;
+  padding: 8px 10px;
+  text-decoration: none;
+}
+
+.ap-nav a:hover {
+  background: var(--yd-surface-subtle);
+  color: var(--yd-ink);
+}
+
+.ap-nav a[aria-current="page"] {
+  background: var(--yd-surface-sunken);
+  color: var(--yd-ink);
+  font-weight: var(--yd-weight-plus);
+}
+
+.ap-nav a:focus-visible {
+  outline: 2px solid var(--yd-focus);
+  outline-offset: -2px;
+}
+
+.ap-nx {
+  border: 1px solid var(--yd-line);
+  border-radius: 5px;
+  color: var(--yd-faint);
+  font-family: var(--yd-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  margin-left: auto;
+  padding: 1px 5px;
+}
+
+/* --- Sidebar footer ---------------------------------------------------------- */
+
+.ap-foot {
+  background: var(--yd-surface-subtle);
+  border-radius: var(--yd-radius-lg);
+  color: var(--yd-muted);
+  display: grid;
+  font-size: 12.5px;
+  gap: 4px;
+  margin-top: auto;
+  padding: 12px;
+}
+
+.ap-foot b {
+  align-items: center;
+  color: var(--yd-ink);
+  display: flex;
+  font-size: 13px;
+  font-weight: var(--yd-weight-plus);
+  gap: 7px;
+}
+
+.ap-foot p {
+  margin: 0;
+}
+
+/* A rounded square, not a circle: the brand mark is a tile grid, and the status
+   dot echoing it keeps the sidebar visually of a piece. */
+.ap-dot {
+  border-radius: 2px;
+  flex: none;
+  height: 8px;
+  width: 8px;
+}
+
+.ap-dot--ok { background: var(--yd-ok); }
+.ap-dot--warn { background: var(--yd-warn); }
+.ap-dot--crit { background: var(--yd-crit); }
+.ap-dot--idle { background: var(--yd-faint); }
+.ap-dot--info { background: var(--yd-info); }
+
+/* --- Main column -------------------------------------------------------------- */
+
+.ap-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.ap-top {
+  align-items: center;
+  background: var(--yd-surface);
+  border-bottom: 1px solid var(--yd-line);
+  display: flex;
+  gap: 14px;
+  min-height: var(--yd-topbar-height);
+  padding: 12px 28px;
+}
+
+.ap-crumb {
+  color: var(--yd-muted);
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+
+.ap-top h1 {
+  font-size: 19px;
+  font-weight: var(--yd-weight-heading);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.ap-top__end {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+  position: relative;
+}
+
+/* A plain circular avatar, as in the mock: at this size a border and chevron
+   add chrome without adding meaning, and the menu is discoverable anyway. */
+.ap-acct {
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  padding: 0;
+}
+
+.ap-acct:hover .ap-acct__av {
+  background: var(--yd-accent);
+}
+
+.ap-acct__av {
+  align-items: center;
+  background: var(--yd-ink);
+  border-radius: 50%;
+  color: var(--yd-bg);
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: var(--yd-weight-bold);
+  height: 36px;
+  justify-content: center;
+  transition: background var(--yd-duration) var(--yd-ease);
+  width: 36px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-acct__av {
+    transition: none;
+  }
+}
+
+.ap-content {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 28px 64px;
+}
+
+/* Left-aligned against the sidebar rather than centred in the viewport: on a
+   wide screen a centred column opens a gutter between the nav and the content
+   it belongs to, which reads as two unrelated panels. */
+.ap-content > * {
+  margin-inline: 0;
+  max-width: var(--yd-content-max);
+}
+
+.ap-burger {
+  align-items: center;
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-line);
+  border-radius: var(--yd-radius-sm);
+  color: inherit;
+  cursor: pointer;
+  display: none;
+  height: 38px;
+  justify-content: center;
+  width: 38px;
+}
+
+/* --- Mobile ---------------------------------------------------------------------
+   The sidebar becomes a drawer with a scrim; the grid collapses to one column
+   so the content keeps the full width rather than being squeezed. */
+
+@media (max-width: 960px) {
+  .ap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ap-side {
+    bottom: 0;
+    box-shadow: var(--yd-shadow-pop);
+    left: 0;
+    position: fixed;
+    top: 0;
+    transform: translateX(-100%);
+    transition: transform var(--yd-duration-slow) var(--yd-ease);
+    width: 280px;
+    z-index: var(--yd-z-modal);
+  }
+
+  .ap--drawer .ap-side {
+    transform: none;
+  }
+
+  .ap-scrim {
+    background: rgba(10, 16, 41, 0.45);
+    inset: 0;
+    position: fixed;
+    z-index: var(--yd-z-backdrop);
+  }
+
+  .ap-burger {
+    display: inline-flex;
+  }
+
+  .ap-top {
+    padding: 10px 16px;
+  }
+
+  .ap-content {
+    padding: 18px 16px 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-side {
+    transition: none;
+  }
+}
+/* --- Home --------------------------------------------------------------------
+   Rebuilt to match docs/redesign/ydeck-console.html#home. Every section is a
+   card with its title in the card header; the uppercase mono labels that used
+   to float above each group are gone, because a heading outside the box it
+   describes reads as a page section rather than part of the card. */
+
+.hm-hello {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.hm-hello h2 {
+  font-size: var(--yd-text-greet);
+  font-weight: var(--yd-weight-heading);
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.hm-hello p {
+  color: var(--yd-muted);
+  margin: 2px 0 0;
+}
+
+.hm-hello__end {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.hm-main {
+  align-items: start;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+}
+
+.hm-stack {
+  align-content: start;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* No left column: the product cards use the whole width instead of leaving a
+   blank half-page beside them. */
+.hm-main--wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.hm-main--wide .hm-stack {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+
+/* --- Shared meter ----------------------------------------------------------- */
+
+.hm-meter {
+  background: var(--yd-surface-sunken);
+  border-radius: var(--yd-radius-full);
+  height: 7px;
+  overflow: hidden;
+}
+
+.hm-meter > i {
+  background: var(--yd-accent);
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+  transition: width var(--yd-duration-slow) var(--yd-ease);
+}
+
+.hm-meter--warn > i {
+  background: var(--yd-warn);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-meter > i {
+    transition: none;
+  }
+}
+
+/* --- Needs attention -------------------------------------------------------- */
+
+.hm-attn {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+}
+
+.hm-attn li {
+  align-items: center;
+  border-radius: var(--yd-radius-md);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 10px 12px;
+}
+
+.hm-attn li:hover {
+  background: var(--yd-surface-subtle);
+}
+
+.hm-attn__ic {
+  align-items: center;
+  border-radius: 9px;
+  display: grid;
+  height: 32px;
+  place-items: center;
+  width: 32px;
+}
+
+.hm-attn__ic--warn {
+  background: var(--yd-warn-bg);
+  color: var(--yd-warn);
+}
+
+.hm-attn__ic--info {
+  background: var(--yd-info-bg);
+  color: var(--yd-info);
+}
+
+.hm-attn b {
+  font-weight: var(--yd-weight-plus);
+}
+
+.hm-attn p {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+  margin: 0;
+}
+
+/* --- Setup checklist -------------------------------------------------------- */
+
+.hm-count {
+  color: var(--yd-muted);
+  font-size: 12.5px;
+}
+
+.hm-progress-row {
+  padding: 16px 18px 4px;
+}
+
+.hm-check {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+}
+
+.hm-check li {
+  align-items: center;
+  border-radius: var(--yd-radius-md);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 12px;
+}
+
+.hm-check li:hover {
+  background: var(--yd-surface-subtle);
+}
+
+.hm-check__box {
+  align-items: center;
+  border: 2px solid var(--yd-line-control);
+  border-radius: 7px;
+  color: #fff;
+  display: grid;
+  height: 24px;
+  place-items: center;
+  width: 24px;
+}
+
+.hm-check li[data-done="true"] .hm-check__box {
+  background: var(--yd-ok);
+  border-color: var(--yd-ok);
+}
+
+.hm-check b {
+  font-weight: var(--yd-weight-plus);
+}
+
+/* A finished step is recognisable without being read: struck through and
+   de-emphasised, with no button and no redundant "done" pill. */
+.hm-check li[data-done="true"] b {
+  color: var(--yd-muted);
+  font-weight: var(--yd-weight-medium);
+  text-decoration: line-through;
+}
+
+.hm-check p {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+  margin: 0;
+}
+
+/* --- Empty state ------------------------------------------------------------ */
+
+.hm-empty {
+  color: var(--yd-muted);
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  padding: 36px 24px;
+  text-align: center;
+}
+
+.hm-empty b {
+  color: var(--yd-ink);
+  font-size: 16px;
+}
+
+.hm-empty p {
+  margin: 0 0 8px;
+  max-width: 46ch;
+}
+
+.hm-empty__mark {
+  align-items: center;
+  background: var(--yd-surface-sunken);
+  border-radius: var(--yd-radius-lg);
+  color: var(--yd-accent-strong);
+  display: grid;
+  height: 44px;
+  margin-bottom: 4px;
+  place-items: center;
+  width: 44px;
+}
+
+/* --- Product cards ---------------------------------------------------------- */
+
+.hm-prod {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+}
+
+.hm-prod__top {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+}
+
+.hm-prod__top > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.hm-prod__top b {
+  display: block;
+  font-weight: var(--yd-weight-plus);
+}
+
+.hm-prod__top small {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+}
+
+.hm-prod__ic {
+  align-items: center;
+  background: var(--yd-accent);
+  border-radius: 11px;
+  color: #fff;
+  display: grid;
+  flex: none;
+  height: 40px;
+  place-items: center;
+  width: 40px;
+}
+
+.hm-prod__ic--ink {
+  background: var(--yd-ink);
+  color: var(--yd-bg);
+}
+
+.hm-prod dl {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.hm-prod dt {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-xs);
+}
+
+.hm-prod dd {
+  font-size: var(--yd-text-lg);
+  font-weight: var(--yd-weight-bold);
+  margin: 0;
+}
+
+.hm-prod dd span {
+  color: var(--yd-muted);
+  font-size: 12.5px;
+  font-weight: var(--yd-weight-medium);
+}
+
+.hm-prod__note {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+  margin: 0;
+}
+
+.hm-prod__act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* --- Plan and usage --------------------------------------------------------- */
+
+.hm-usage {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px;
+}
+
+.hm-usage__plan {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hm-usage__plan b {
+  font-size: 18px;
+  font-weight: var(--yd-weight-bold);
+}
+
+.hm-usage__plan span {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+}
+
+.hm-usage__row {
+  display: grid;
+  gap: 6px;
+}
+
+.hm-usage__l {
+  display: flex;
+  font-size: 13.5px;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.hm-usage__l span:last-child {
+  color: var(--yd-muted);
+  font-family: var(--yd-font-mono);
+  font-size: 12.5px;
+}
+
+/* --- Responsive -------------------------------------------------------------
+   One column below 1200px: at the narrower width the 1fr side column is too
+   tight for a three-figure row without the numbers wrapping. */
+
+@media (max-width: 1200px) {
+  .hm-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Below 680px the three figures are too narrow to read side by side, so they
+   wrap to two columns — matching the mock's own breakpoint. */
+@media (max-width: 680px) {
+  .hm-prod dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import {
+  apiDownload,
   apiRequest,
   clearApiAccessToken,
   getApiAccessToken,
@@ -12,6 +13,7 @@ import {
   setAccessTokenRefreshedHandler,
   setApiAccessToken,
   setUnauthorizedHandler,
+  YDeckApiError,
 } from "@/src/api/client";
 
 const originalApiBaseUrl = process.env.NEXT_PUBLIC_YDECK_API_BASE_URL;
@@ -278,4 +280,108 @@ test("refreshWebAccessToken does not invalidate auth on transient server errors"
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("a wrong current password (401 CURRENT_PASSWORD_INVALID) is not treated as an expired session", async () => {
+  const calls: string[] = [];
+  let signedOut = false;
+  setUnauthorizedHandler(() => { signedOut = true; });
+  setApiAccessToken("valid-token");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    calls.push(url);
+    return new Response(JSON.stringify({ error: { code: "CURRENT_PASSWORD_INVALID", message: "Authentication failed" } }), {
+      status: 401,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof fetch;
+
+  try {
+    await assert.rejects(
+      apiRequest("/api/v1/auth/email/change-password", { method: "POST", body: { currentPassword: "typo", newPassword: "x" } }),
+      (error: unknown) => (error as { code?: string }).code === "CURRENT_PASSWORD_INVALID",
+    );
+    assert.equal(calls.length, 1, "sent once, no refresh, no resend");
+    assert.equal(signedOut, false);
+    assert.equal(getApiAccessToken(), "valid-token");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("refresh takes a browser-wide lock so two tabs never send the same rotated cookie", async () => {
+  const lockNames: string[] = [];
+  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: {
+      locks: {
+        request: async (name: string, _options: unknown, callback: () => Promise<unknown>) => {
+          lockNames.push(name);
+          return callback();
+        },
+      },
+    },
+  });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({ accessToken: "locked-token" }), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  })) as typeof fetch;
+
+  try {
+    assert.equal(await refreshWebAccessToken({ notify: false }), "locked-token");
+    assert.deepEqual(lockNames, ["ydeck-auth-refresh"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalNavigator) Object.defineProperty(globalThis, "navigator", originalNavigator);
+  }
+});
+
+test("apiDownload sends the bearer token, keeps the bytes (BOM included) and retries once after refresh", async () => {
+  const calls: Array<{ url: string; authorization: string | null }> = [];
+  setApiAccessToken("expired-token");
+  const csv = new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode("name\nАлишер\n")]);
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({ url, authorization: new Headers(init?.headers).get("authorization") });
+    if (url.endsWith("/api/v1/auth/refresh")) {
+      return new Response(JSON.stringify({ accessToken: "fresh-token" }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (calls.filter((call) => call.url.endsWith("export.csv")).length === 1) {
+      return new Response(JSON.stringify({ error: { code: "AUTH_REQUIRED", message: "reauth" } }), { status: 401, headers: { "content-type": "application/json" } });
+    }
+    return new Response(csv, { status: 200, headers: { "content-type": "text/csv", "content-disposition": 'attachment; filename="leads-ws-20261024.csv"' } });
+  }) as typeof fetch;
+
+  try {
+    const result = await apiDownload("/api/v1/workspaces/ws/sales-operator/leads/export.csv");
+    const exports = calls.filter((call) => call.url.endsWith("export.csv"));
+    assert.deepEqual(exports.map((call) => call.authorization), ["Bearer expired-token", "Bearer fresh-token"]);
+    assert.equal(result.filename, "leads-ws-20261024.csv");
+    assert.deepEqual(new Uint8Array(await result.blob.arrayBuffer()), csv);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("unmapped 4xx errors show Cloud's specific message, generic ones get console copy", () => {
+  const error = (status: number, code: string, message: string) =>
+    new YDeckApiError({ status, code, message, requestId: null });
+  assert.equal(
+    getHumanErrorMessage(error(409, "CONFLICT", "User is already a member")),
+    "User is already a member.",
+  );
+  assert.equal(
+    getHumanErrorMessage(error(400, "PASSWORD_POLICY_FAILED", "The new password must differ from the current password")),
+    "The new password must differ from the current password.",
+  );
+  assert.match(getHumanErrorMessage(error(403, "FORBIDDEN", "Forbidden")), /permission/);
+  assert.match(getHumanErrorMessage(error(400, "BAD_REQUEST", "Validation failed")), /weren't accepted/);
+  assert.match(getHumanErrorMessage(error(429, "HTTP_429", "The request failed.")), /Too many attempts/);
+  assert.match(getHumanErrorMessage(error(403, "ACCOUNT_DELETION_PENDING", "Account deletion is pending")), /Cancel the deletion/);
+  // 5xx text can describe internals and is never shown.
+  assert.equal(getHumanErrorMessage(error(500, "SOMETHING_ODD", "Mongo pool exhausted on shard 3")), "Something went wrong. Please try again.");
 });

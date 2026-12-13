@@ -1,0 +1,1203 @@
+<title>ydeck Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one app shell for every signed-in screen. Persistent left sidebar (brand, workspace switcher, grouped nav), slim top bar (title, search, account menu), one scrolling view. Summary before detail; state as pills; planned screens tagged "Next". */
+:root {
+  --blue: #2140C9; --blue-hover: #1A33A6; --blue-ink: #1A33A6; --s1: #2140C9; --s2: #E0761A;
+  --bg: #F4F6FB; --surface: #FFFFFF; --side: #FFFFFF; --fg: #0E1630; --muted: #5A6382; --faint: #8A92AE;
+  --line: #E3E7F4; --line-strong: #CBD2E6; --hover: #F1F4FC; --sel: #EAEFFD; --tile-off: #DCE1F7; --grid: #EDF0F7;
+  --ok: #137A50; --ok-bg: #E2F4EB; --warn: #9A5A00; --warn-bg: #FFF1DA; --crit: #B42318; --crit-bg: #FDE8E6; --idle: #5A6382; --idle-bg: #EEF0F6; --info: #1A33A6; --info-bg: #EAEFFD;
+  --shadow: 0 1px 2px rgba(14,22,48,.05), 0 8px 24px -12px rgba(14,22,48,.14);
+  --pop: 0 12px 36px -8px rgba(14,22,48,.28);
+  --ui: 'Figtree', 'Helvetica Neue', Arial, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --side-w: 252px; --mark-on: #2140C9;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --s1: #6680F5; --s2: #C8722A; --blue-ink: #9DB0FF; --mark-on: #FFFFFF;
+  --bg: #0A1029; --surface: #111A3E; --side: #0D1535; --fg: #E8EBF7; --muted: #9AA3C4; --faint: #6F799C;
+  --line: #1F2A52; --line-strong: #2C3A6B; --hover: #16214C; --sel: #1B2A62; --tile-off: #1E2A55; --grid: #1A2449;
+  --ok: #55D49E; --ok-bg: #123528; --warn: #F2B35B; --warn-bg: #3A2A12; --crit: #FF8A80; --crit-bg: #3D1717; --idle: #9AA3C4; --idle-bg: #1A2450; --info: #9DB0FF; --info-bg: #1B2A62;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px -14px rgba(0,0,0,.6); --pop: 0 16px 40px -8px rgba(0,0,0,.7); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --s1: #6680F5; --s2: #C8722A; --blue-ink: #9DB0FF; --mark-on: #FFFFFF;
+  --bg: #0A1029; --surface: #111A3E; --side: #0D1535; --fg: #E8EBF7; --muted: #9AA3C4; --faint: #6F799C;
+  --line: #1F2A52; --line-strong: #2C3A6B; --hover: #16214C; --sel: #1B2A62; --tile-off: #1E2A55; --grid: #1A2449;
+  --ok: #55D49E; --ok-bg: #123528; --warn: #F2B35B; --warn-bg: #3A2A12; --crit: #FF8A80; --crit-bg: #3D1717; --idle: #9AA3C4; --idle-bg: #1A2450; --info: #9DB0FF; --info-bg: #1B2A62;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px -14px rgba(0,0,0,.6); --pop: 0 16px 40px -8px rgba(0,0,0,.7); color-scheme: dark }
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--ui); font-size: 14.5px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--blue-ink); }
+.ic { width: 18px; height: 18px; flex: none; }
+.mono { font-family: var(--mono); }
+.tnum { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Shell */
+.app { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); height: 100%; }
+.side { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 16px 12px; gap: 14px; min-height: 0; overflow-y: auto; z-index: 30; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px; color: var(--fg); text-decoration: none; }
+.brand .sym { width: 26px; height: 26px; flex: none; }
+.brand .wm { height: 21px; width: auto; color: var(--fg); }
+.ws-wrap { position: relative; }
+.ws { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: left; cursor: pointer; width: 100%; }
+.ws:hover { border-color: var(--line-strong); }
+.ws-av { width: 30px; height: 30px; border-radius: 8px; background: var(--fg); color: var(--bg); display: grid; place-items: center; font-weight: 800; font-size: 12px; flex: none; }
+.ws-txt { min-width: 0; flex: 1; }
+.ws b { display: block; font-size: 13.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws small { color: var(--muted); font-size: 12px; }
+.nav { display: grid; gap: 1px; }
+.nav h6 { margin: 12px 10px 4px; font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+.nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; color: var(--muted); font-weight: 500; text-decoration: none; }
+.nav a:hover { background: var(--hover); color: var(--fg); }
+.nav a[aria-current="page"] { background: var(--sel); color: var(--fg); font-weight: 650; }
+.nav .count { margin-left: auto; font: 500 11px var(--mono); padding: 1px 7px; border-radius: 999px; background: var(--crit-bg); color: var(--crit); }
+.nav .nx { margin-left: auto; font: 500 10px var(--mono); letter-spacing: .04em; color: var(--faint); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; text-transform: uppercase; }
+.nav .count + .nx { margin-left: 6px; }
+.side-foot { margin-top: auto; padding: 12px; border-radius: 12px; background: var(--hover); font-size: 12.5px; color: var(--muted); display: grid; gap: 4px; }
+.side-foot b { color: var(--fg); font-size: 13px; display: flex; align-items: center; gap: 7px; }
+.dot { width: 8px; height: 8px; border-radius: 2px; flex: none; background: var(--ok); }
+.dot.warn { background: var(--warn); } .dot.crit { background: var(--crit); } .dot.idle { background: var(--faint); }
+.scrim { display: none; }
+
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.top { display: flex; align-items: center; gap: 14px; padding: 12px 28px; border-bottom: 1px solid var(--line); background: var(--surface); min-height: 64px; }
+.top h1 { margin: 0; font-size: 19px; font-weight: 750; letter-spacing: -0.015em; line-height: 1.2; }
+.crumb { color: var(--muted); font-size: 12.5px; line-height: 1.2; }
+.top-end { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; color: var(--faint); background: var(--bg); width: 240px; }
+.search input { border: 0; background: transparent; outline: none; color: var(--fg); width: 100%; min-width: 0; }
+.search kbd { font: 500 11px var(--mono); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; }
+.icon-btn { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; cursor: pointer; }
+.menu-btn { display: none; }
+.um-wrap { position: relative; }
+.me { width: 36px; height: 36px; border-radius: 50%; background: #F0C9A8; color: #5B2E0E; display: grid; place-items: center; font-weight: 700; font-size: 13px; border: 0; cursor: pointer; }
+.view { flex: 1; overflow-y: auto; padding: 24px 28px 64px; }
+.view-in { max-width: 1240px; margin: 0 auto; }
+
+/* Popovers */
+.pop { position: absolute; z-index: 50; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--pop); padding: 6px; min-width: 240px; }
+.pop[hidden] { display: none; }
+.ws-wrap .pop { left: 0; right: 0; top: calc(100% + 6px); }
+.um-wrap .pop { right: 0; top: calc(100% + 8px); width: 270px; }
+.pop .pi { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--fg); text-decoration: none; font-size: 14px; }
+.pop .pi:hover { background: var(--hover); }
+.pop .pi small { color: var(--muted); display: block; font-size: 12px; }
+.pop .pi .chk { margin-left: auto; color: var(--blue-ink); }
+.pop hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+.pop .ph { padding: 8px 10px 4px; font: 500 11px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
+.pop .who { padding: 10px; display: grid; gap: 1px; }
+.pop .who b { font-size: 14px; } .pop .who span { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+
+/* Primitives */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); min-width: 0; }
+.card-h { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.card-h h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.card-h .sub { color: var(--muted); font-size: 13px; }
+.card-h .end { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.card-b { padding: 16px 18px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font: 500 11.5px/1 var(--mono); padding: 5px 8px; border-radius: 999px; white-space: nowrap; }
+.pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pill.ok { color: var(--ok); background: var(--ok-bg); } .pill.warn { color: var(--warn); background: var(--warn-bg); }
+.pill.crit { color: var(--crit); background: var(--crit-bg); } .pill.idle { color: var(--idle); background: var(--idle-bg); } .pill.info { color: var(--info); background: var(--info-bg); }
+.pill.idle::before { background: transparent; border: 1.5px solid currentColor; width: 4px; height: 4px; }
+.tag-next { font: 500 10.5px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--blue-ink); border: 1px dashed var(--blue-ink); border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--line-strong); background: var(--surface); padding: 7px 12px; border-radius: 9px; font-weight: 600; font-size: 13.5px; cursor: pointer; white-space: nowrap; text-decoration: none; color: var(--fg); }
+.btn:hover:not(:disabled) { border-color: var(--faint); }
+.btn .ic { width: 16px; height: 16px; }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn.primary:hover:not(:disabled) { background: var(--blue-hover); border-color: var(--blue-hover); }
+.btn.danger { color: var(--crit); border-color: color-mix(in srgb, var(--crit) 40%, var(--line)); }
+.btn.danger.solid { background: var(--crit); color: #fff; border-color: var(--crit); }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.ghost:hover:not(:disabled) { background: var(--hover); }
+.btn.sm { padding: 5px 9px; font-size: 12.5px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.link { background: none; border: 0; padding: 0; color: var(--blue-ink); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+.link:hover { text-decoration: underline; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; padding: 3px; background: var(--bg); }
+.seg button { border: 0; background: transparent; padding: 5px 10px; border-radius: 7px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgba(14,22,48,.12); }
+.av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12.5px; flex: none; background: var(--sel); color: var(--blue-ink); }
+.empty { padding: 36px 24px; text-align: center; display: grid; justify-items: center; gap: 6px; color: var(--muted); }
+.empty b { color: var(--fg); font-size: 16px; }
+.empty p { margin: 0 0 8px; max-width: 46ch; }
+.empty-mark { width: 44px; height: 44px; border-radius: 12px; background: var(--sel); color: var(--blue-ink); display: grid; place-items: center; margin-bottom: 4px; }
+.empty-mark .ic { width: 22px; height: 22px; }
+.alert { display: flex; gap: 12px; padding: 13px 16px; border-radius: 12px; border: 1px solid; margin-bottom: 16px; align-items: flex-start; }
+.alert .ic { margin-top: 2px; }
+.alert b { display: block; }
+.alert p { margin: 2px 0 0; color: var(--muted); }
+.alert.warn { background: var(--warn-bg); border-color: color-mix(in srgb, var(--warn) 30%, transparent); } .alert.warn .ic { color: var(--warn); }
+.alert.info { background: var(--info-bg); border-color: color-mix(in srgb, var(--info) 25%, transparent); } .alert.info .ic { color: var(--info); }
+.alert.crit { background: var(--crit-bg); border-color: color-mix(in srgb, var(--crit) 30%, transparent); } .alert.crit .ic { color: var(--crit); }
+.alert .end { margin-left: auto; align-self: center; }
+.banner-next { display: flex; gap: 12px; align-items: center; padding: 11px 16px; border: 1px dashed var(--blue-ink); background: color-mix(in srgb, var(--blue) 5%, var(--surface)); border-radius: 12px; margin-bottom: 18px; font-size: 13.5px; color: var(--muted); }
+.banner-next b { color: var(--fg); }
+.banner-next .ic { color: var(--blue-ink); }
+.page-h { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+.page-h h2 { margin: 0; font-size: 24px; letter-spacing: -0.02em; font-weight: 750; line-height: 1.2; }
+.page-h p { margin: 4px 0 0; color: var(--muted); max-width: 70ch; }
+.page-h .end { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 20px; overflow-x: auto; }
+.tabs a { padding: 10px 14px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; text-decoration: none; white-space: nowrap; }
+.tabs a:hover { color: var(--fg); }
+.tabs a[aria-current="page"] { color: var(--fg); border-color: var(--blue); }
+.meter { height: 8px; border-radius: 999px; background: var(--tile-off); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--blue); border-radius: 999px; }
+.meter.warn i { background: var(--warn); }
+.usage { display: grid; gap: 14px; }
+.usage-row { display: grid; gap: 6px; }
+.usage-row .l { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+.usage-row .l span:last-child { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+.grid-main { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.stack { display: grid; gap: 16px; min-width: 0; align-content: start; }
+.cards-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.cards-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.field { display: grid; gap: 6px; }
+.field label, .field .lbl { font-weight: 600; font-size: 13.5px; }
+.field small { color: var(--muted); font-size: 12.5px; }
+.input, select.input, textarea.input { width: 100%; border: 1px solid var(--line-strong); border-radius: 10px; padding: 9px 12px; background: var(--surface); color: var(--fg); }
+textarea.input { resize: vertical; min-height: 80px; }
+.input:focus { outline: 2px solid var(--blue); outline-offset: 0; border-color: var(--blue); }
+.form { display: grid; gap: 14px; }
+.form-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.row-end { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { text-align: left; font: 500 11.5px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--faint); padding: 10px 18px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 11px 18px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: var(--hover); }
+.tbl-wrap { overflow-x: auto; }
+.tbl-wrap table { min-width: 640px; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.cell-p { display: flex; align-items: center; gap: 10px; }
+.cell-p small { display: block; color: var(--muted); font-size: 12px; }
+.score { display: inline-flex; gap: 3px; } .score i { width: 8px; height: 8px; border-radius: 2px; background: var(--tile-off); } .score i.on { background: var(--blue); }
+
+/* Switch */
+.sw { position: relative; width: 42px; height: 24px; flex: none; display: inline-block; }
+.sw input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.sw input:disabled { cursor: not-allowed; }
+.sw span { position: absolute; inset: 0; border-radius: 999px; background: var(--line-strong); transition: background .2s; }
+.sw span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
+.sw input:checked + span { background: var(--blue); }
+.sw input:checked + span::after { transform: translateX(18px); }
+.sw input:disabled + span { opacity: .5; }
+.sw input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.set-row:last-child { border-bottom: 0; }
+.set-row small { display: block; color: var(--muted); font-size: 12.5px; }
+.set-row .link, .set-row .pill { white-space: nowrap; flex: none; }
+
+/* Home */
+.hello { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+.hello h2 { margin: 0; font-size: 25px; letter-spacing: -0.02em; font-weight: 750; }
+.hello p { margin: 2px 0 0; color: var(--muted); }
+.hello .end { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.attn { list-style: none; margin: 0; padding: 6px; display: grid; gap: 2px; }
+.attn li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 10px; }
+.attn li:hover { background: var(--hover); }
+.attn .ai { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; }
+.attn .ai.crit { background: var(--crit-bg); color: var(--crit); } .attn .ai.warn { background: var(--warn-bg); color: var(--warn); } .attn .ai.info { background: var(--info-bg); color: var(--info); }
+.attn b { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-weight: 650; }
+.attn p { margin: 0; color: var(--muted); font-size: 13px; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.kpi { padding: 14px 16px; display: grid; gap: 3px; }
+.kpi .lbl { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.kpi .val { font-size: 26px; font-weight: 750; letter-spacing: -0.02em; line-height: 1.15; }
+.kpi .val small { font-size: 14px; color: var(--muted); font-weight: 600; margin-left: 2px; }
+.kpi .delta { font: 500 12px var(--mono); color: var(--muted); }
+.kpi .delta.up { color: var(--ok); }
+.spark { height: 26px; width: 100%; margin-top: 4px; }
+.sec-h { display: flex; align-items: center; gap: 10px; margin: 22px 0 10px; }
+.sec-h h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.sec-h .end { margin-left: auto; }
+.legend { display: flex; gap: 16px; padding: 12px 18px 0; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; }
+.chart-wrap { padding: 8px 18px 14px; position: relative; }
+#chart { width: 100%; height: 230px; display: block; }
+#chart .gl { stroke: var(--grid); stroke-width: 1; }
+#chart .ax { fill: var(--muted); font: 500 11px var(--mono); }
+#chart .hit { fill: transparent; cursor: pointer; }
+#chart .colhl { fill: var(--hover); }
+.tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); border-radius: 10px; padding: 9px 11px; font-size: 12.5px; line-height: 1.45; box-shadow: var(--shadow); min-width: 170px; transform: translate(-50%, -100%); z-index: 5; }
+.tip b { display: block; font-size: 12px; opacity: .75; font-weight: 600; margin-bottom: 4px; }
+.tip .r { display: flex; align-items: center; gap: 8px; } .tip .r span:last-child { margin-left: auto; font-family: var(--mono); }
+.tip i { width: 8px; height: 8px; border-radius: 2px; }
+details.tablev { padding: 0 18px 14px; }
+details.tablev summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.prod { padding: 16px 18px; display: grid; gap: 12px; }
+.prod-top { display: flex; align-items: center; gap: 12px; }
+.prod-ic { width: 40px; height: 40px; border-radius: 11px; background: var(--blue); display: grid; place-items: center; flex: none; color: #fff; }
+.prod-ic svg { width: 24px; height: 24px; }
+.prod-ic.dk { background: var(--fg); color: var(--bg); }
+.prod-ic.dk .ic { width: 20px; height: 20px; }
+.prod dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.prod dt { color: var(--muted); font-size: 12px; } .prod dd { margin: 0; font-weight: 700; font-size: 15px; }
+.checklist { list-style: none; margin: 0; padding: 6px; }
+.checklist li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px; border-radius: 10px; }
+.checklist li:hover { background: var(--hover); }
+.checklist .ck { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--line-strong); display: grid; place-items: center; color: #fff; }
+.checklist li.done .ck { background: var(--ok); border-color: var(--ok); }
+.checklist li.done b { color: var(--muted); text-decoration: line-through; font-weight: 500; }
+.checklist b { font-weight: 650; display: block; } .checklist p { margin: 0; color: var(--muted); font-size: 13px; }
+.progress { display: flex; align-items: center; gap: 12px; }
+.progress .meter { flex: 1; }
+
+/* Channels */
+.ch-card { padding: 18px; display: grid; gap: 14px; }
+.ch-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.ch-av { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: #fff; flex: none; background: linear-gradient(135deg, #F9A43A, #E1306C 55%, #7A3BD2); }
+.ch-av svg { width: 24px; height: 24px; }
+.ch-top h3 { margin: 0; font-size: 16px; }
+.ch-top small { color: var(--muted); }
+.ch-top .end { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.facts div { background: var(--surface); padding: 10px 12px; }
+.facts span { display: block; color: var(--muted); font-size: 12px; } .facts b { font-weight: 600; font-size: 13.5px; }
+.ch-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ch-actions .auto { display: flex; align-items: center; gap: 10px; margin-right: auto; font-weight: 600; }
+.ch-actions .auto small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; }
+.soon-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.soon { border: 1px dashed var(--line-strong); border-radius: 12px; padding: 14px; display: flex; align-items: center; gap: 12px; color: var(--muted); }
+.soon .s-ic { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: #fff; opacity: .55; }
+.soon b { color: var(--fg); display: block; font-weight: 600; }
+details.err-d { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+details.err-d summary { cursor: pointer; }
+details.err-d dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 8px 0 0; font-family: var(--mono); }
+
+/* Conversations */
+.inbox { display: grid; grid-template-columns: 290px minmax(0, 1fr) 270px; height: calc(100vh - 200px); min-height: 520px; overflow: hidden; }
+.inbox > * { min-height: 0; min-width: 0; }
+.list { border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+.list .filters { padding: 12px; border-bottom: 1px solid var(--line); }
+.list ul { list-style: none; margin: 0; padding: 6px; overflow-y: auto; flex: 1; }
+.row-btn { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; width: 100%; text-align: left; border: 0; background: transparent; padding: 10px; border-radius: 10px; cursor: pointer; align-items: start; }
+.row-btn:hover { background: var(--hover); }
+.row-btn[aria-current="true"] { background: var(--sel); }
+.row-btn .n { font-weight: 650; display: flex; gap: 6px; align-items: center; }
+.row-btn .p { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.row-btn .t { font: 500 11px var(--mono); color: var(--faint); }
+.flag { width: 7px; height: 7px; border-radius: 50%; background: var(--crit); }
+.thread { display: flex; flex-direction: column; }
+.th-h { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.th-h .end { margin-left: auto; display: flex; gap: 8px; }
+.msgs { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
+.m { max-width: 74%; padding: 9px 12px; border-radius: 14px; font-size: 14px; }
+.m .meta { display: block; font: 500 10.5px var(--mono); opacity: .7; margin-top: 4px; }
+.m.in { background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 4px; align-self: flex-start; }
+.m.agent { background: var(--blue); color: #fff; border-bottom-right-radius: 4px; align-self: flex-end; }
+.m.human { background: var(--fg); color: var(--bg); border-bottom-right-radius: 4px; align-self: flex-end; }
+.m.sys { align-self: center; font: 500 11.5px var(--mono); color: var(--muted); background: transparent; padding: 2px; text-align: center; }
+.m.draft { align-self: flex-end; background: var(--surface); border: 1.5px dashed var(--blue); border-bottom-right-radius: 4px; }
+.m.draft .acts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.composer { border-top: 1px solid var(--line); padding: 12px 18px; display: flex; gap: 10px; align-items: center; background: var(--surface); }
+.composer input { flex: 1; min-width: 0; }
+.lead-panel { border-left: 1px solid var(--line); overflow-y: auto; padding: 16px; display: grid; gap: 16px; align-content: start; }
+.lead-panel h3 { margin: 0 0 8px; font: 500 11.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.kv { display: grid; gap: 8px; font-size: 13.5px; }
+.kv div { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.kv span { color: var(--muted); } .kv b { font-weight: 600; text-align: right; }
+.trail { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.trail li { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 8px; color: var(--muted); }
+.trail li::before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: var(--blue); margin-top: 6px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.chip b { font-family: var(--mono); font-weight: 500; margin-left: 4px; opacity: .8; }
+
+/* Agents */
+.ag { padding: 18px; display: grid; gap: 10px; align-content: start; }
+.ag.live { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue), var(--shadow); }
+.ag .hd { display: flex; align-items: center; justify-content: space-between; }
+.ag .mini { width: 40px; height: 40px; }
+.ag h3 { margin: 0; font-size: 16px; }
+.ag p { margin: 0; color: var(--muted); font-size: 13.5px; }
+.ag .meta { font-size: 13px; color: var(--muted); }
+
+/* Desktop */
+.dk-hero { padding: 22px; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; align-items: center; }
+.dk-hero h2 { margin: 6px 0 8px; font-size: 24px; letter-spacing: -0.02em; line-height: 1.2; }
+.dk-hero p { margin: 0; color: var(--muted); }
+.dl { display: grid; gap: 10px; }
+.dl-btn { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); text-align: left; cursor: pointer; width: 100%; }
+.dl-btn.rec { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+.dl-btn:disabled { cursor: not-allowed; opacity: .6; }
+.dl-btn b { display: block; } .dl-btn small { color: var(--muted); }
+.dl-btn .pill { margin-left: auto; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; counter-reset: s; }
+.steps li { border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 6px; background: var(--surface); counter-increment: s; }
+.steps li::before { content: counter(s); width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font: 600 13px var(--mono); background: var(--tile-off); color: var(--blue-ink); }
+.steps li.done::before { content: '✓'; background: var(--ok); color: #fff; }
+.steps li.cur { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+.steps li.cur::before { background: var(--blue); color: #fff; }
+.steps b { font-size: 14px; } .steps p { margin: 0; color: var(--muted); font-size: 13px; }
+.caps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); }
+.caps div { background: var(--surface); padding: 14px 16px; }
+.caps b { display: block; font-size: 14px; } .caps span { color: var(--muted); font-size: 13px; }
+.dev-row { display: grid; grid-template-columns: auto minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.dev-row:last-child { border-bottom: 0; }
+.dev-ic { width: 38px; height: 38px; border-radius: 10px; background: var(--sel); color: var(--blue-ink); display: grid; place-items: center; }
+.dev-row b { display: block; overflow-wrap: anywhere; } .dev-row small, .dev-row .k { color: var(--muted); font-size: 12.5px; display: block; }
+.dev-acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.pairings { background: var(--bg); border-bottom: 1px solid var(--line); padding: 4px 18px 10px 70px; }
+.pairings table { min-width: 0; }
+.pairings td, .pairings th { padding: 8px 10px; }
+.pair-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.pair-steps div { display: grid; gap: 4px; font-size: 13.5px; }
+.pair-steps b::before { content: attr(data-n); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--tile-off); color: var(--blue-ink); font: 600 12px var(--mono); margin-right: 8px; }
+.pair-steps span { color: var(--muted); padding-left: 30px; }
+
+/* Activity */
+.tl { list-style: none; margin: 0; padding: 4px 18px 8px; }
+.tl .day { font: 500 11.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding: 14px 0 6px; }
+.tl .ev { display: grid; grid-template-columns: 56px auto minmax(0, 1fr); gap: 12px; align-items: start; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.tl time { font: 500 12px var(--mono); color: var(--faint); padding-top: 6px; }
+.tl .who { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; }
+.tl .who.agent { background: var(--blue); color: #fff; } .tl .who.person { background: var(--sel); color: var(--blue-ink); font-weight: 700; font-size: 11px; } .tl .who.system { background: var(--idle-bg); color: var(--idle); }
+.tl .who svg { width: 16px; height: 16px; }
+.tl .tx { font-size: 14px; padding-top: 3px; } .tl .tx small { display: block; color: var(--muted); font-size: 12.5px; }
+
+/* Billing */
+.plan-card { padding: 20px; display: grid; gap: 12px; align-content: start; }
+.plan-card.cur { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue), var(--shadow); }
+.plan-card h3 { margin: 0; font-size: 18px; }
+.plan-card .price { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; } .plan-card .price small { font-size: 14px; color: var(--muted); font-weight: 500; }
+.plan-card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 14px; }
+.plan-card li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; }
+.plan-card li::before { content: ''; width: 9px; height: 9px; border-radius: 2px; background: var(--blue); margin-top: 6px; }
+.plan-card .btn { justify-self: stretch; }
+.note { font: 500 12px var(--mono); color: var(--faint); }
+
+/* Security */
+.sec-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); }
+.sec-sum > div { background: var(--surface); padding: 16px 18px; display: grid; gap: 4px; align-content: start; }
+.sec-sum .k { color: var(--muted); font-size: 12.5px; }
+.sec-sum b { font-size: 15px; display: flex; gap: 8px; align-items: center; }
+.sec-sum p { margin: 0; color: var(--muted); font-size: 13px; }
+.danger { border-color: color-mix(in srgb, var(--crit) 35%, var(--line)); }
+
+/* Modal */
+.modal-root { position: fixed; inset: 0; background: rgba(10,16,41,.5); display: grid; place-items: center; z-index: 80; padding: 16px; }
+.modal-root[hidden] { display: none; }
+.modal { background: var(--surface); border-radius: 16px; box-shadow: var(--pop); width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; border: 1px solid var(--line); }
+.modal.wide { width: min(640px, 100%); }
+.modal-h { padding: 20px 22px 4px; display: flex; gap: 12px; align-items: flex-start; }
+.modal-h h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
+.modal-h p { margin: 4px 0 0; color: var(--muted); }
+.modal-h .x { margin-left: auto; }
+.modal-b { padding: 14px 22px; display: grid; gap: 14px; }
+.modal-f { padding: 14px 22px 20px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.pick { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.pick:has(input:checked) { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+.pick:has(input:disabled) { opacity: .6; cursor: not-allowed; }
+.pick input { width: 18px; height: 18px; accent-color: var(--blue); }
+.pick b { display: block; } .pick small { color: var(--muted); }
+.code-in { font: 600 22px var(--mono); letter-spacing: .25em; text-align: center; text-transform: uppercase; }
+ul.ticks { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+ul.ticks li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; color: var(--muted); }
+ul.ticks li::before { content: '✓'; color: var(--ok); font-weight: 700; }
+
+/* Sign in */
+.signin { position: fixed; inset: 0; background: var(--bg); display: grid; place-items: center; padding: 24px 16px; z-index: 90; overflow-y: auto; }
+.signin[hidden] { display: none; }
+.si-card { width: min(960px, 100%); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-radius: 20px; overflow: hidden; border: 1px solid var(--line); box-shadow: var(--pop); background: var(--surface); }
+.si-art { background: #0E1630; color: #fff; padding: 40px; display: grid; align-content: space-between; gap: 32px; }
+.si-art .wm { height: 24px; color: #fff; }
+.si-art h2 { margin: 0; font-size: 34px; line-height: 1.08; letter-spacing: -0.025em; font-weight: 800; }
+.si-art p { margin: 12px 0 0; color: #B9C1DF; }
+.si-art .tiles { width: 140px; }
+.si-form { padding: 40px; display: grid; gap: 14px; align-content: center; }
+.si-form h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+.si-form .or { display: flex; align-items: center; gap: 10px; color: var(--faint); font-size: 12.5px; }
+.si-form .or::before, .si-form .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+
+/* Mock controls */
+.mock-btn { position: fixed; right: 16px; bottom: 16px; z-index: 70; display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; border: 1px dashed var(--blue-ink); background: var(--surface); color: var(--blue-ink); font: 600 12.5px var(--ui); cursor: pointer; box-shadow: var(--shadow); }
+.mock-panel { position: fixed; right: 16px; bottom: 60px; z-index: 70; width: 300px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--pop); padding: 14px; display: grid; gap: 12px; }
+.mock-panel[hidden] { display: none; }
+.mock-panel h4 { margin: 0; font-size: 14px; }
+.mock-panel p { margin: 0; color: var(--muted); font-size: 12.5px; }
+.mock-panel .grp { display: grid; gap: 6px; }
+.mock-panel .grp > span { font: 500 11px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
+.mock-panel .seg { flex-wrap: wrap; }
+.toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(16px); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-weight: 600; font-size: 13.5px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 100; max-width: calc(100vw - 32px); text-align: center; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 1200px) {
+  .grid-main { grid-template-columns: 1fr; }
+  .inbox { grid-template-columns: 260px minmax(0, 1fr); }
+  .lead-panel { display: none; }
+  .sec-sum, .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 960px) {
+  .app { grid-template-columns: 1fr; }
+  .side { position: fixed; inset: 0 auto 0 0; width: 280px; transform: translateX(-100%); transition: transform .2s; box-shadow: var(--pop); padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
+  .app.side-open .side { transform: none; }
+  .app.side-open .scrim { display: block; position: fixed; inset: 0; background: rgba(10,16,41,.45); z-index: 25; }
+  .menu-btn { display: grid; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cards-3, .steps, .caps, .soon-grid, .pair-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dk-hero, .si-card { grid-template-columns: 1fr; }
+  .si-art { padding: 28px; } .si-art .tiles { display: none; }
+  .dev-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .dev-row .dev-c3, .dev-row .dev-c4 { display: none; }
+  .pairings { padding-left: 18px; }
+}
+@media (max-width: 680px) {
+  .top { padding: 10px 16px; }
+  .search { display: none; }
+  .view { padding: 16px 16px 72px; }
+  .cards-2, .cards-3, .form-2, .steps, .caps, .soon-grid, .pair-steps, .sec-sum, .facts { grid-template-columns: 1fr; }
+  .inbox { grid-template-columns: 1fr; height: auto; }
+  .list { border-right: 0; border-bottom: 1px solid var(--line); max-height: 240px; }
+  .thread { min-height: 480px; }
+  .prod dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .si-form { padding: 28px 22px; }
+  .tl .ev { grid-template-columns: 44px auto minmax(0, 1fr); }
+  .dev-row { grid-template-columns: auto minmax(0, 1fr); }
+  .dev-acts { grid-column: 1 / -1; justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) { .toast, .sw span, .sw span::after, .side { transition: none; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="sym" viewBox="48 48 416 416">
+      <g style="fill:var(--tile-off)"><rect x="134" y="48" width="72" height="72" rx="16"/><rect x="220" y="48" width="72" height="72" rx="16"/><rect x="306" y="48" width="72" height="72" rx="16"/><rect x="48" y="134" width="72" height="72" rx="16"/><rect x="220" y="134" width="72" height="72" rx="16"/><rect x="392" y="134" width="72" height="72" rx="16"/><rect x="48" y="220" width="72" height="72" rx="16"/><rect x="134" y="220" width="72" height="72" rx="16"/><rect x="306" y="220" width="72" height="72" rx="16"/><rect x="392" y="220" width="72" height="72" rx="16"/><rect x="48" y="306" width="72" height="72" rx="16"/><rect x="134" y="306" width="72" height="72" rx="16"/><rect x="306" y="306" width="72" height="72" rx="16"/><rect x="392" y="306" width="72" height="72" rx="16"/><rect x="48" y="392" width="72" height="72" rx="16"/><rect x="134" y="392" width="72" height="72" rx="16"/><rect x="306" y="392" width="72" height="72" rx="16"/><rect x="392" y="392" width="72" height="72" rx="16"/></g>
+      <g style="fill:var(--mark-on)"><rect x="48" y="48" width="72" height="72" rx="16"/><rect x="392" y="48" width="72" height="72" rx="16"/><rect x="134" y="134" width="72" height="72" rx="16"/><rect x="306" y="134" width="72" height="72" rx="16"/><rect x="220" y="220" width="72" height="72" rx="16"/><rect x="220" y="306" width="72" height="72" rx="16"/><rect x="220" y="392" width="72" height="72" rx="16"/></g>
+    </symbol>
+    <symbol id="yw" viewBox="48 48 416 416"><g fill="currentColor"><rect x="48" y="48" width="72" height="72" rx="16"/><rect x="392" y="48" width="72" height="72" rx="16"/><rect x="134" y="134" width="72" height="72" rx="16"/><rect x="306" y="134" width="72" height="72" rx="16"/><rect x="220" y="220" width="72" height="72" rx="16"/><rect x="220" y="306" width="72" height="72" rx="16"/><rect x="220" y="392" width="72" height="72" rx="16"/></g></symbol>
+    <symbol id="wm" viewBox="-12 -40 538 180"><clipPath id="ma"><rect x="-20" y="0" width="120" height="140"/></clipPath><clipPath id="mk"><rect x="400" y="-40" width="140" height="140"/></clipPath><g fill="none" stroke="currentColor" stroke-width="22" stroke-linejoin="miter" stroke-linecap="butt"><path d="M2 -20 L48 82 M80 -20 L22 152" clip-path="url(#ma)"/><path d="M105 50 A39 39 0 1 0 183 50 A39 39 0 1 0 105 50 Z M183 -40 V100"/><path d="M219 50 H297 A39 39 0 1 0 287.88 75.07"/><path d="M401.88 24.93 A39 39 0 1 0 401.88 75.07"/><path d="M440 -40 V100 M512 -10 L444 62 M462 44 L520 112" clip-path="url(#mk)"/></g></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></g></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-lead" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8" fill="currentColor"/></g></symbol>
+    <symbol id="i-chan" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 15a4 4 0 0 1 0-6M15 9a4 4 0 0 1 0 6M6 18a8.5 8.5 0 0 1 0-12M18 6a8.5 8.5 0 0 1 0 12"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></g></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></g></symbol>
+    <symbol id="i-desktop" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></g></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 19h19l-2-4h-15z"/></g></symbol>
+    <symbol id="i-agent" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12.5h.01M15 12.5h.01" stroke-linecap="round" stroke-width="2.4"/></g></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 5 12 2.5-6h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-members" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.8-3.5 3.2-5 6-5s5.2 1.5 6 5M16 5.5a3.5 3.5 0 0 1 0 6.5M18.5 15c1.3.8 2.2 2.4 2.5 5"/></g></symbol>
+    <symbol id="i-billing" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4" stroke-linecap="round"/></g></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></g></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></g></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></g></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17"/></g></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></g></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M13 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-5L4 8M4 4v4h4M4 13a8 8 0 0 0 14 5l2-2M20 20v-4h-4"/></g></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3 2.5 20h19z" stroke-linejoin="round"/><path d="M12 10v4M12 17h.01" stroke-width="2.2"/></g></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01" stroke-width="2.2"/></g></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></g></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke-linecap="round"/></g></symbol>
+    <symbol id="i-ig" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></g></symbol>
+    <symbol id="i-tg" viewBox="0 0 24 24"><path fill="currentColor" d="M21 4 2.8 11.1c-.9.4-.9 1.4 0 1.7l4.6 1.4 1.8 5.5c.2.7 1 .9 1.5.4l2.6-2.4 4.7 3.5c.7.5 1.6.1 1.8-.7L23 5.4C23.3 4.3 22.2 3.6 21 4Z"/></symbol>
+    <symbol id="i-wa" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Z"/></symbol>
+    <symbol id="i-ms" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2C6.4 2 2 6.1 2 11.6c0 2.9 1.2 5.4 3.1 7.1V22l2.9-1.6c1.2.3 2.5.5 3.9.5 5.6 0 10-4.1 10-9.4S17.6 2 12 2Z"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.5 3.5-5.5 7-5.5s6.2 2 7 5.5"/></g></symbol>
+  </defs>
+</svg>
+
+<div class="app" id="app">
+  <aside class="side" id="side" aria-label="Workspace navigation">
+    <a class="brand" href="#home" aria-label="ydeck home"><svg class="sym"><use href="#sym"/></svg><svg class="wm" viewBox="-12 -40 538 180"><use href="#wm"/></svg></a>
+    <div class="ws-wrap">
+      <button class="ws" type="button" data-act="togglePop" data-pop="wsPop" aria-haspopup="true" aria-expanded="false" id="wsBtn"></button>
+      <div class="pop" id="wsPop" hidden></div>
+    </div>
+    <nav class="nav" id="nav" aria-label="Main"></nav>
+    <div class="side-foot" id="sideFoot"></div>
+  </aside>
+  <div class="scrim" data-act="closeSide"></div>
+  <div class="main">
+    <header class="top">
+      <button class="icon-btn menu-btn" type="button" data-act="openSide" aria-label="Open navigation"><svg class="ic"><use href="#i-menu"/></svg></button>
+      <div><div class="crumb" id="crumb"></div><h1 id="title"></h1></div>
+      <div class="top-end">
+        <label class="search"><svg class="ic" style="width:15px;height:15px"><use href="#i-search"/></svg><input id="q" type="search" placeholder="Search customers, leads" aria-label="Search"><kbd>/</kbd></label>
+        <div class="um-wrap">
+          <button class="me" type="button" data-act="togglePop" data-pop="userPop" aria-haspopup="true" aria-expanded="false" id="meBtn" aria-label="Account menu">SS</button>
+          <div class="pop" id="userPop" hidden></div>
+        </div>
+      </div>
+    </header>
+    <main class="view" id="view" tabindex="-1"></main>
+  </div>
+</div>
+
+<section class="signin" id="signin" hidden aria-label="Sign in">
+  <div class="si-card">
+    <div class="si-art">
+      <svg class="wm" viewBox="-12 -40 538 180" aria-label="ydeck"><use href="#wm"/></svg>
+      <div><h2>AI agents that work with your team.</h2><p>Supervise your agents, channels and Desktop computers from one workspace.</p></div>
+      <svg class="tiles" viewBox="48 48 416 416" aria-hidden="true" style="color:#fff"><g fill="#2A3770"><rect x="134" y="48" width="72" height="72" rx="16"/><rect x="220" y="48" width="72" height="72" rx="16"/><rect x="306" y="48" width="72" height="72" rx="16"/><rect x="48" y="134" width="72" height="72" rx="16"/><rect x="220" y="134" width="72" height="72" rx="16"/><rect x="392" y="134" width="72" height="72" rx="16"/><rect x="48" y="220" width="72" height="72" rx="16"/><rect x="134" y="220" width="72" height="72" rx="16"/><rect x="306" y="220" width="72" height="72" rx="16"/><rect x="392" y="220" width="72" height="72" rx="16"/><rect x="48" y="306" width="72" height="72" rx="16"/><rect x="134" y="306" width="72" height="72" rx="16"/><rect x="306" y="306" width="72" height="72" rx="16"/><rect x="392" y="306" width="72" height="72" rx="16"/><rect x="48" y="392" width="72" height="72" rx="16"/><rect x="134" y="392" width="72" height="72" rx="16"/><rect x="306" y="392" width="72" height="72" rx="16"/><rect x="392" y="392" width="72" height="72" rx="16"/></g><use href="#yw"/></svg>
+    </div>
+    <form class="si-form" id="siForm" novalidate>
+      <h1>Sign in to ydeck</h1>
+      <p class="muted" style="margin:-6px 0 4px">Continue to your workspace.</p>
+      <div class="field"><label for="siEmail">Email</label><input class="input" id="siEmail" type="email" autocomplete="email" value="serdarbusinessinvestors@gmail.com"></div>
+      <div class="field"><label for="siPass">Password</label><input class="input" id="siPass" type="password" autocomplete="current-password" value="example-pass"></div>
+      <button class="btn primary" type="submit" style="padding:11px">Sign in</button>
+      <div class="or">or</div>
+      <button class="btn" type="button" data-act="signinDone" style="padding:11px">Continue with Google</button>
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13.5px"><button class="link" type="button" data-act="toast" data-msg="Reset code flow: /auth/forgot-password">Forgot password?</button><span class="muted">New here? <button class="link" type="button" data-act="toast" data-msg="Sign-up flow: /auth/sign-up">Create an account</button></span></div>
+    </form>
+  </div>
+</section>
+
+<div class="modal-root" id="modalRoot" hidden data-act="modalBg"><div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></div></div>
+
+<button class="mock-btn" type="button" data-act="togglePop" data-pop="mockPanel" aria-expanded="false"><svg class="ic" style="width:15px;height:15px"><use href="#i-sliders"/></svg>Mock states</button>
+<div class="mock-panel" id="mockPanel" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const ico = (id, st = '') => `<svg class="ic" aria-hidden="true"${st ? ` style="${st}"` : ''}><use href="#${id}"/></svg>`;
+const pill = (t, x) => `<span class="pill ${t}">${x}</span>`;
+const NEXT = '<span class="tag-next" title="Planned: needs data the API does not provide yet">Next</span>';
+const initials = (n) => n.split(/\s+/).map((w) => w[0]).join('').replace(/\W/g, '').slice(0, 2).toUpperCase();
+let clock = 24; const now = () => `14:${String(clock++).padStart(2, '0')}`;
+function btn(label, o = {}) {
+  const attrs = [o.act ? `data-act="${o.act}"` : '', o.data || '', o.dis ? 'disabled' : '', o.title ? `title="${esc(o.title)}"` : '', o.href ? '' : 'type="button"'].join(' ');
+  const inner = `${o.icon ? ico(o.icon) : ''}${label}`;
+  return o.href ? `<a class="btn ${o.v || ''}" href="${o.href}">${inner}</a>` : `<button class="btn ${o.v || ''}" ${attrs}>${inner}</button>`;
+}
+const cardH = (title, o = {}) => `<div class="card-h"><h2>${title}</h2>${o.next ? NEXT : ''}${o.sub ? `<span class="sub">${o.sub}</span>` : ''}${o.end ? `<div class="end">${o.end}</div>` : ''}</div>`;
+const empty = (icon, title, text, action = '') => `<div class="empty"><div class="empty-mark">${ico(icon)}</div><b>${title}</b><p>${text}</p>${action}</div>`;
+const nextBanner = (what) => `<div class="banner-next">${ico('i-info')}<div><b>Planned screen.</b> ${what}</div></div>`;
+const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('show'), 2600); };
+const P = (i) => 48 + i * 86;
+const LIT = ['0,0', '0,4', '1,1', '1,3', '2,2', '3,2', '4,2'];
+
+// ---------------- Data ----------------
+const people = { dk: ['Dilnoza K.', 'Samarkand'], tm: ['Timur M.', 'Tashkent'], sa: ['Sevara A.', 'Bukhara'], jb: ['Jasur B.', 'Tashkent'], ml: ['Malika L.', 'Namangan'], rn: ['Rustam N.', 'Tashkent'] };
+const CONVS = [
+  { id: 'tm', state: 'human', why: 'Asks for a 15% discount, above policy', t: '14:21', msgs: [['in', 'Hi, I want the Bergen dining set for my restaurant, 6 sets. Can you do 15% off?'], ['agent', 'Thanks, Timur! The Bergen set is in stock in oak. For 6 sets I can connect you with our manager about volume pricing.'], ['sys', 'Escalated · discount above policy (max 5%)'], ['in', 'Ok, please quickly, I need to decide today']] },
+  { id: 'sa', state: 'human', why: 'Complaint: delivery is 3 days late', t: '14:08', msgs: [['in', 'My order #4471 was supposed to arrive Monday. Still nothing. This is the second time I write.'], ['agent', 'I am sorry, Sevara. I can see order #4471. I am bringing in our delivery team now so a person can sort this out.'], ['sys', 'Escalated · complaint, customer asked twice']] },
+  { id: 'jb', state: 'human', why: 'Asked to talk to a person', t: '13:52', msgs: [['in', 'Can I speak to a real person please?'], ['agent', 'Of course. I have let the team know; someone will reply here shortly.'], ['sys', 'Handoff requested by customer']] },
+  { id: 'dk', state: 'agent', why: 'Qualified · Oslo sofa', t: '14:03', draft: 'Yes, you can pay in 6 or 12 monthly installments. The Oslo sofa with delivery to Samarkand is 8,400,000 UZS. Shall I reserve one in grey?', msgs: [['in', 'Hi! Is the 3-seat Oslo sofa available in grey? And do you deliver to Samarkand?'], ['agent', 'Yes, the Oslo comes in grey and it is in stock. We deliver to Samarkand in 2–3 days. Would you like the price with delivery?'], ['in', 'Yes please, and can I pay in installments?']] },
+  { id: 'ml', state: 'agent', why: 'Asked about opening hours', t: '13:40', msgs: [['in', 'Are you open on Sunday?'], ['agent', 'Yes, our Namangan showroom is open Sunday 10:00–18:00.'], ['in', 'Great thanks!']] },
+  { id: 'rn', state: 'agent', why: 'Qualified · Nordic bed 160', t: '13:15', msgs: [['in', 'Do you have the Nordic bed in 160x200?'], ['agent', 'Yes, the Nordic 160×200 is in stock in white and walnut. Want me to send photos of both?'], ['in', 'Walnut please']] },
+];
+const LEADS = [
+  { p: 'dk', i: 'Oslo sofa, grey', st: 'Qualified', fit: 4, own: 'Agent', v: 8400000 },
+  { p: 'tm', i: 'Bergen dining set ×6', st: 'Negotiating', fit: 5, own: 'Aziza R.', v: 52800000 },
+  { p: 'rn', i: 'Nordic bed 160, walnut', st: 'Qualified', fit: 3, own: 'Agent', v: 6100000 },
+  { p: 'sa', i: 'Order #4471 (existing)', st: 'Won', fit: 4, own: 'Bekzod T.', v: 11250000 },
+  { p: 'ml', i: 'Showroom visit', st: 'New', fit: 2, own: 'Agent', v: 0 },
+  { p: 'jb', i: 'Office chairs ×12', st: 'New', fit: 3, own: 'Unassigned', v: 14400000 },
+  { n: 'Kamola S.', city: 'Tashkent', i: 'Kids bunk bed', st: 'Qualified', fit: 4, own: 'Agent', v: 4900000 },
+  { n: 'Otabek Y.', city: 'Andijan', i: 'Corner sofa, beige', st: 'Lost', fit: 2, own: 'Bekzod T.', v: 0 },
+];
+const PLANS = {
+  free: { name: 'Free', price: '$0', per: '', slides: 50, members: 1, ch: 1, feats: ['50 slides a month in YDeck Desktop', '1 team member', 'Sales Agent beta with 1 channel', 'Editable PPTX export'] },
+  pro: { name: 'Pro', price: '$29', per: '/ month', slides: 500, members: 3, ch: 1, feats: ['500 slides a month', '3 team members', 'Sales Agent with 1 channel', 'PPTX and HTML export'] },
+  business: { name: 'Business', price: '$149', per: '/ month', slides: 2000, members: 10, ch: 3, feats: ['2,000 slides a month', '10 team members', 'Sales Agent with 3 channels', 'Visual QA and premium themes'] },
+};
+const DATA = {
+  sample: {
+    user: { name: 'Sardorbek S.', first: 'Sardorbek', email: 'serdarbusinessinvestors@gmail.com', verified: true, hasPassword: true, lang: 'English', tz: 'Asia/Tashkent (UTC+5)', deletion: null },
+    ws: { name: 'Oslo Furniture', short: 'OF', plan: 'business', renew: '1 Nov 2026' },
+    channels: [{ id: 'ig1', name: 'Oslo Furniture', handle: '@oslo.furniture.uz', auto: true, paused: false, connected: '27 Sep 2026', lastIn: '2 minutes ago', expires: '22 Nov 2026' }],
+    convs: CONVS, leads: LEADS,
+    devices: [
+      { name: 'Azizas-MacBook-Pro.local', os: 'macOS · Apple silicon', owner: 'Aziza R.', pairings: [{ id: 'p1', ver: '0.11.1', approved: '18 Aug 2026', last: 'Today, 14:02' }] },
+      { name: 'BEKZOD-PC', os: 'Windows · x64', owner: 'Bekzod T.', pairings: [{ id: 'p2', ver: '0.11.0', approved: '2 Sep 2026', last: 'Yesterday, 18:40' }] },
+      { name: 'MacBook-Air.local', os: 'macOS · Apple silicon', owner: 'Sardorbek S.', stale: true, pairings: [{ id: 'p3', ver: '0.10.4', approved: '9 Jul 2026', last: '10 Sep 2026' }] },
+    ],
+    members: [
+      { n: 'Sardorbek S.', e: 'serdarbusinessinvestors@gmail.com', role: 'Owner', st: 'Active', last: 'Now', me: true },
+      { n: 'Aziza R.', e: 'aziza@oslofurniture.uz', role: 'Admin', st: 'Active', last: 'Today' },
+      { n: 'Bekzod T.', e: 'bekzod@oslofurniture.uz', role: 'Member', st: 'Active', last: 'Yesterday' },
+      { n: 'Kamola S.', e: 'kamola@oslofurniture.uz', role: 'Member', st: 'Invited', last: '—' },
+    ],
+    usage: { slides: 412 },
+    invoices: [['INV-0012', '1 Oct 2026', '$149.00', 'Paid'], ['INV-0011', '1 Sep 2026', '$149.00', 'Paid'], ['INV-0010', '1 Aug 2026', '$29.00', 'Paid']],
+    sessions: [{ label: 'This browser', sub: 'Chrome on macOS · Tashkent', count: 1, last: 'Now', current: true }, { label: 'Safari on iPhone', sub: 'Tashkent', count: 1, last: 'Today, 09:12' }, { label: 'Chrome on Windows', sub: 'Samarkand', count: 1, last: '28 Sep 2026' }],
+    activity: [
+      ['Today', [['14:21', 'agent', 'Sales Agent escalated Timur M.', 'Discount above policy (max 5%)'], ['14:08', 'agent', 'Sales Agent escalated Sevara A.', 'Complaint, customer asked twice'], ['14:03', 'agent', 'Sales Agent qualified a lead', 'Dilnoza K. · Oslo sofa, grey · 8,400,000 UZS'], ['13:52', 'agent', 'Sales Agent stopped for Jasur B.', 'Customer asked for a person'], ['09:30', 'person', 'Aziza R. turned on automated replies', 'Instagram · @oslo.furniture.uz']]],
+      ['Yesterday', [['18:10', 'person', 'Bekzod T. revoked a Desktop pairing', 'OLD-LAPTOP · Windows'], ['11:00', 'system', 'Instagram authorization refreshed', 'Valid until 22 Nov 2026']]],
+      ['29 Sep 2026', [['16:45', 'person', 'Bekzod T. added 6 approved answers', 'Delivery times and installment plans'], ['10:02', 'person', 'Sardorbek S. changed the plan to Business', 'From Pro']]],
+    ],
+  },
+  new: {
+    user: { name: 'Sardorbek', first: 'Sardorbek', email: 'serdarbusinessinvestors@gmail.com', verified: false, hasPassword: false, lang: 'English', tz: 'Asia/Tashkent (UTC+5)', deletion: null },
+    ws: { name: "Sardorbek's workspace", short: 'S', plan: 'free', renew: null },
+    channels: [], convs: [], leads: [],
+    devices: [{ name: 'MacBook-Pro-2.local', os: 'macOS · arm64', owner: 'Sardorbek', pairings: [
+      { id: 'n1', ver: '0.11.1', approved: '18 Aug 2026', last: '22 Sep 2026, 00:41' }, { id: 'n2', ver: '0.11.1', approved: '17 Aug 2026', last: '18 Aug 2026, 12:22' },
+      { id: 'n3', ver: '0.11.1', approved: '16 Aug 2026', last: '17 Aug 2026, 12:39' }, { id: 'n4', ver: '0.11.1', approved: '17 Jul 2026', last: '16 Aug 2026, 03:10' },
+      { id: 'n5', ver: '0.11.1', approved: '10 Aug 2026', last: '10 Aug 2026, 21:21' }, { id: 'n6', ver: '0.11.1', approved: '5 Aug 2026', last: '7 Aug 2026, 12:03' },
+      { id: 'n7', ver: '0.10.9', approved: '1 Aug 2026', last: '2 Aug 2026, 10:15' }] }],
+    members: [{ n: 'Sardorbek', e: 'serdarbusinessinvestors@gmail.com', role: 'Owner', st: 'Active', last: 'Now', me: true }],
+    usage: { slides: 0 }, invoices: [],
+    sessions: [{ label: 'This browser', sub: 'Chrome on macOS · Tashkent', count: 1, last: 'Now', current: true }, { label: 'Chrome on macOS', sub: 'Same computer, older sign-ins that were never ended', count: 76, last: '1 Oct 2026, 17:48' }, { label: 'Safari on iPhone', sub: 'Tashkent', count: 2, last: '28 Sep 2026' }],
+    activity: [],
+  },
+};
+const ROUTES = {
+  home: ['Home', 'Overview'], conversations: ['Conversations', 'Sales Agent'], leads: ['Leads', 'Sales Agent'], channels: ['Channels', 'Sales Agent'], setup: ['Agent setup', 'Sales Agent'],
+  desktop: ['Desktop', 'Desktop'], devices: ['Devices', 'Desktop'], agents: ['Agents', 'Workspace'], activity: ['Activity log', 'Workspace'], members: ['Members', 'Workspace'],
+  billing: ['Billing', 'Workspace'], 'billing/plans': ['Billing', 'Workspace'], 'billing/invoices': ['Billing', 'Workspace'],
+  profile: ['Profile', 'Your account'], security: ['Security', 'Your account'], account: ['Account & data', 'Your account'],
+};
+const S = { wsKey: 'sample', role: 'owner', ch: 'healthy', route: 'home', d: clone(DATA.sample), range: 14, cur: 'tm', cf: 'all', stage: 'All', af: 'all', open: {}, q: '' };
+const can = () => S.role !== 'member';
+const plan = () => PLANS[S.d.ws.plan];
+const waiting = () => S.d.convs.filter((c) => c.state === 'human').length;
+const pairCount = () => S.d.devices.reduce((a, g) => a + g.pairings.length, 0);
+const pname = (l) => l.n || people[l.p][0], pcity = (l) => l.city || people[l.p][1];
+const fmt = (v) => (v ? v.toLocaleString('en-US') : '—');
+const stagePill = { New: 'idle', Qualified: 'ok', Negotiating: 'warn', Won: 'ok', Lost: 'crit' };
+const fitDots = (n) => `<span class="score" aria-label="Fit ${n} of 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+const sessionsTotal = () => S.d.sessions.reduce((a, s) => a + s.count, 0);
+
+// Channel health from the mock state
+function chHealth() {
+  if (S.ch === 'unreachable') return 'unknown';
+  if (!S.d.channels.length) return 'none';
+  const c = S.d.channels[0];
+  if (c.paused) return 'paused';
+  return S.ch === 'expiring' ? 'expiring' : S.ch === 'error' ? 'error' : 'ok';
+}
+function agentStatus() {
+  const h = chHealth();
+  if (S.ch === 'gated' && !S.d.channels.length) return ['idle', 'Not enabled'];
+  return { none: ['idle', 'Needs a channel'], ok: ['ok', 'On shift'], paused: ['warn', 'Paused'], expiring: ['warn', 'Needs attention'], error: ['crit', 'Not receiving messages'], unknown: ['idle', 'Status unavailable'] }[h];
+}
+
+// ---------------- Shell ----------------
+const NAV = [
+  { items: [['home', 'Home', 'i-home']] },
+  { label: 'Sales Agent', items: [['conversations', 'Conversations', 'i-chat', 0, 'count'], ['leads', 'Leads', 'i-lead'], ['channels', 'Channels', 'i-chan'], ['setup', 'Agent setup', 'i-sliders']] },
+  { label: 'Desktop', items: [['desktop', 'Overview', 'i-desktop'], ['devices', 'Devices', 'i-laptop']] },
+  { label: 'Workspace', items: [['agents', 'Agents', 'i-agent'], ['activity', 'Activity log', 'i-activity'], ['members', 'Members', 'i-members'], ['billing', 'Billing', 'i-billing']] },
+];
+function renderShell() {
+  const base = S.route.split('/')[0];
+  $('#nav').innerHTML = NAV.map((g) => `${g.label ? `<h6>${g.label}</h6>` : ''}${g.items.map(([r, l, i, nx, cnt]) => {
+    const n = cnt && waiting();
+    return `<a href="#${r}" ${base === r ? 'aria-current="page"' : ''}>${ico(i)}<span>${l}</span>${n ? `<span class="count" aria-label="${n} waiting">${n}</span>` : ''}${nx ? '<span class="nx">Next</span>' : ''}</a>`;
+  }).join('')}`).join('');
+  const [t, x] = agentStatus();
+  $('#sideFoot').innerHTML = `<b><span class="dot ${t}"></span>Sales Agent · ${x}</b>${{ ok: 'Answering Instagram with approved answers. Every handoff comes to your team.', idle: S.ch === 'gated' ? 'Instagram is not enabled for this workspace yet.' : 'Connect a customer channel to put the agent to work.', warn: 'Open Channels to see what needs a check.', crit: 'Open Channels and test the connection.' }[t] || ''}`;
+  $('#wsBtn').innerHTML = `<span class="ws-av">${S.d.ws.short}</span><span class="ws-txt"><b>${esc(S.d.ws.name)}</b><small>${plan().name} plan · ${S.role === 'member' ? 'Member' : 'Owner'}</small></span>${ico('i-chev', 'color:var(--muted)')}`;
+  $('#wsPop').innerHTML = `<div class="ph">Workspaces</div>${[['sample', 'Oslo Furniture', 'Business · sample data'], ['new', "Sardorbek's workspace", 'Free · your current state']].map(([k, n, s]) => `<button class="pi" type="button" data-act="setWs" data-k="${k}"><span class="ws-av" style="width:26px;height:26px;font-size:11px">${k === 'sample' ? 'OF' : 'S'}</span><span>${n}<small>${s}</small></span>${S.wsKey === k ? `<span class="chk">${ico('i-check')}</span>` : ''}</button>`).join('')}<hr><button class="pi" type="button" data-act="createWs">${ico('i-plus')}Create workspace</button>`;
+  $('#meBtn').textContent = initials(S.d.user.name);
+  $('#userPop').innerHTML = `<div class="who"><b>${esc(S.d.user.name)}</b><span>${esc(S.d.user.email)}</span></div><hr>
+    <a class="pi" href="#profile">${ico('i-user')}Profile</a><a class="pi" href="#security">${ico('i-shield')}Security${!S.d.user.verified || !S.d.user.hasPassword ? '<span class="chk">' + pill('warn', '2 steps') + '</span>' : ''}</a><a class="pi" href="#account">${ico('i-gear')}Account &amp; data</a><hr>
+    <div class="ph">Language</div><div style="padding:4px 10px 8px"><div class="seg" role="group" aria-label="Language">${['EN', 'RU', 'UZ'].map((l) => `<button type="button" data-act="lang" data-l="${l}" aria-pressed="${l === 'EN'}">${l}</button>`).join('')}</div></div><hr>
+    <button class="pi" type="button" data-act="signout">${ico('i-out')}Sign out</button>`;
+  const [title, crumb] = ROUTES[S.route] || ROUTES.home;
+  $('#title').textContent = title; $('#crumb').textContent = crumb;
+  document.title = `${title} · ydeck`;
+}
+function renderMock() {
+  const g = (label, key, opts) => `<div class="grp"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button type="button" data-act="mock" data-k="${key}" data-v="${v}" aria-pressed="${S[key] === v}">${t}</button>`).join('')}</div></div>`;
+  $('#mockPanel').innerHTML = `<h4>Mock states</h4><p>Switch data and edge cases to review every screen. Not part of the product.</p>
+    ${g('Workspace data', 'wsKey', [['sample', 'Sample company'], ['new', 'Your current state']])}
+    ${g('Your role', 'role', [['owner', 'Owner'], ['member', 'Member']])}
+    ${g('Instagram', 'ch', [['healthy', 'Healthy'], ['expiring', 'Auth expiring'], ['error', 'Error'], ['gated', 'Not enabled'], ['unreachable', "Can't load"]])}`;
+}
+
+// ---------------- Views ----------------
+const V = {};
+
+V.home = () => {
+  const u = S.d.user, h = chHealth(), first = u.first;
+  const greet = `<div class="hello"><div><h2>Good afternoon, ${esc(first)}</h2><p>${S.wsKey === 'new' ? `Finish setting up ${esc(S.d.ws.name)} to put Sales Agent to work.` : (waiting() ? `${waiting()} customer${waiting() > 1 ? 's are' : ' is'} waiting for your team. Sales Agent is handling the rest.` : 'Nobody is waiting. Sales Agent is handling every conversation.')}</p></div>
+    <div class="end">${S.wsKey === 'new' ? btn('Connect a channel', { v: 'primary', href: '#channels', icon: 'i-chan' }) : `<div class="seg" role="group" aria-label="Range">${[[1, 'Today'], [7, '7 days'], [14, '14 days']].map(([r, t]) => `<button type="button" data-act="range" data-r="${r}" aria-pressed="${S.range === r}">${t}</button>`).join('')}</div>`}</div></div>`;
+  if (S.wsKey === 'new') {
+    const steps = [
+      [S.d.devices.length > 0, 'Pair YDeck Desktop', S.d.devices.length ? `${S.d.devices.length} computer${S.d.devices.length > 1 ? 's' : ''} paired` : 'Install Desktop and pair it with this account.', 'devices', 'Pair'],
+      [u.verified, 'Verify your email', 'Needed for account recovery.', 'security', 'Verify'],
+      [!!S.d.channels.length, 'Connect a customer channel', 'Instagram business account. Sales Agent starts with replies off.', 'channels', 'Connect'],
+      [u.hasPassword, 'Set a password', 'You signed up with Google; a password is a backup sign-in.', 'security', 'Set password'],
+      [S.d.members.length > 1, 'Invite a teammate', 'Supervision works best with your sales team in the workspace.', 'members', 'Invite'],
+    ];
+    const done = steps.filter((s) => s[0]).length;
+    return greet + `<div class="grid-main"><div class="stack">
+      <div class="card">${cardH('Get your workspace ready', { end: `<span class="mono muted" style="font-size:12.5px">${done} of ${steps.length} done</span>` })}
+        <div class="card-b" style="padding-bottom:4px"><div class="progress"><div class="meter"><i style="width:${(done / steps.length) * 100}%"></i></div></div></div>
+        <ul class="checklist">${steps.map(([ok, t, d, r, b]) => `<li class="${ok ? 'done' : ''}"><span class="ck">${ok ? ico('i-check', 'width:14px;height:14px') : ''}</span><div><b>${t}</b><p>${d}</p></div>${ok ? '' : btn(b, { href: '#' + r, v: 'sm' })}</li>`).join('')}</ul></div>
+      <div class="card">${cardH('Agent activity')}${empty('i-activity', 'Nothing to supervise yet', 'Once Sales Agent is answering on a channel, every reply, escalation and handoff appears here.', btn('Connect a channel', { href: '#channels', v: 'primary' }))}</div>
+    </div><div class="stack">${productCards()}${planCard()}</div></div>`;
+  }
+  // Sample workspace
+  const items = [];
+  if (S.ch === 'unreachable') items.push(['info', 'i-info', 'Channel status is unavailable', "We couldn't reach YDeck Cloud. Your connections haven't changed.", 'channels', 'Open Channels']);
+  if (h === 'error') items.push(['crit', 'i-alert', 'Instagram messages are not arriving', 'Last message received at 13:40. Test the connection.', 'channels', 'Fix now']);
+  if (h === 'expiring') items.push(['warn', 'i-clock', 'Instagram authorization expires in 3 days', 'Refresh it to avoid interrupted messages.', 'channels', 'Refresh']);
+  if (h === 'paused') items.push(['warn', 'i-clock', 'Instagram is paused', 'New messages wait for your team until you resume it.', 'channels', 'Open']);
+  S.d.convs.filter((c) => c.state === 'human').forEach((c) => items.push(['crit', 'i-person', `${people[c.id][0]} is waiting`, c.why, null, 'Take over', c.id]));
+  if (S.d.devices.some((g) => g.stale)) items.push(['info', 'i-laptop', "A Desktop computer hasn't been used in 3 weeks", 'MacBook-Air.local. Revoke it if it is no longer in use.', 'devices', 'Review']);
+  const attn = `<div class="card">${cardH('Needs attention', { end: items.length ? pill(items.some((i) => i[0] === 'crit') ? 'crit' : 'warn', `${items.length} item${items.length > 1 ? 's' : ''}`) : pill('ok', 'All clear') })}
+    ${items.length ? `<ul class="attn">${items.map(([t, i, a, b, r, l, take]) => `<li><span class="ai ${t}">${ico(i)}</span><div style="min-width:0"><b>${a}${take ? NEXT : ''}</b><p>${b}</p></div>${take ? btn(l, { v: 'primary sm', act: 'take', data: `data-id="${take}"` }) : btn(l, { v: 'sm', href: '#' + r })}</li>`).join('')}</ul>` : empty('i-check', 'Nothing needs you right now', 'Escalations, channel problems and setup steps show up here.')}</div>`;
+  return greet + `<div class="grid-main"><div class="stack">${attn}
+      <div><div class="sec-h"><h3>Sales Agent results</h3>${NEXT}<span class="muted" style="font-size:13px">Needs conversation data from the API</span></div><div class="kpis" id="kpis"></div></div>
+      <div class="card">${cardH('Conversations per day', { next: true, sub: `<span id="chartSub">Last ${S.range} days</span>` })}
+        <div class="legend"><span><i style="background:var(--s1)"></i>Resolved by Sales Agent</span><span><i style="background:var(--s2)"></i>Handed to your team</span></div>
+        <div class="chart-wrap"><svg id="chart" role="img" aria-label="Daily conversations split by resolved by agent and handed to team"></svg><div class="tip" id="tip" hidden></div></div>
+        <details class="tablev"><summary>Show as table</summary><div class="tbl-wrap"><table id="chartTable"></table></div></details></div>
+    </div><div class="stack">${productCards()}${planCard()}</div></div>`;
+};
+function productCards() {
+  const [t, x] = agentStatus(), c = S.d.channels[0], slides = S.d.usage.slides, lim = plan().slides;
+  const sales = `<div class="card"><div class="prod"><div class="prod-top"><span class="prod-ic"><svg><use href="#yw"/></svg></span><div style="flex:1;min-width:0"><b>Sales Agent</b><div class="muted" style="font-size:13px">Customer conversations on connected channels</div></div>${pill(t, x)}</div>
+    <dl><div><dt>Channels</dt><dd>${S.d.channels.length}</dd></div><div><dt>Auto-replies</dt><dd>${c ? (c.auto ? 'On' : 'Off') : '—'}</dd></div><div><dt>Waiting</dt><dd>${S.d.convs.length ? waiting() : '—'}</dd></div></dl>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${btn(S.d.channels.length ? 'Channels' : 'Connect a channel', { href: '#channels', v: S.d.channels.length ? 'sm' : 'primary sm' })}${S.d.convs.length ? btn('Conversations', { href: '#conversations', v: 'sm' }) : ''}</div></div></div>`;
+  const pc = pairCount(), comps = S.d.devices.length;
+  const desk = `<div class="card"><div class="prod"><div class="prod-top"><span class="prod-ic dk">${ico('i-desktop')}</span><div style="flex:1;min-width:0"><b>YDeck Desktop</b><div class="muted" style="font-size:13px">Documents into editable presentations</div></div>${pill(comps ? 'ok' : 'idle', comps ? 'Connected' : 'Not paired')}</div>
+    <dl><div><dt>Computers</dt><dd>${comps}</dd></div><div><dt>Pairings</dt><dd>${pc}</dd></div><div><dt>Slides</dt><dd class="tnum">${slides}<span class="muted" style="font-weight:500;font-size:12.5px"> / ${lim.toLocaleString()}</span></dd></div></dl>
+    ${pc > comps ? `<p class="muted" style="margin:0;font-size:13px">${pc - comps} older pairing${pc - comps > 1 ? 's' : ''} for the same computer can be tidied up.</p>` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${btn('Devices', { href: '#devices', v: 'sm' })}${btn('Desktop overview', { href: '#desktop', v: 'sm ghost' })}</div></div></div>`;
+  return sales + desk;
+}
+function planCard() {
+  const p = plan(), u = S.d.usage, m = S.d.members.length;
+  return `<div class="card">${cardH('Plan and usage', { end: `<a class="link" href="#billing">Billing ${ico('i-arrow', 'width:14px;height:14px')}</a>` })}<div class="card-b usage">
+    <div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:18px">${p.name}</b><span class="muted" style="font-size:13px">${S.d.ws.renew ? `Renews ${S.d.ws.renew}` : 'No payment method'}</span></div>
+    ${meter('Slides this month', u.slides, p.slides)}${meter('Team members', m, p.members)}${meter('Sales Agent channels', S.d.channels.length, p.ch, 'Not in plan')}</div></div>`;
+}
+function meter(label, used, lim, zero = '') {
+  if (!lim) return `<div class="usage-row"><div class="l"><span>${label}</span><span>${zero || '—'}</span></div><div class="meter"><i style="width:0"></i></div></div>`;
+  const pct = Math.min(100, (used / lim) * 100);
+  return `<div class="usage-row"><div class="l"><span>${label}</span><span>${used.toLocaleString()} / ${lim.toLocaleString()}</span></div><div class="meter ${pct >= 90 ? 'warn' : ''}" role="meter" aria-valuenow="${used}" aria-valuemax="${lim}" aria-label="${label}"><i style="width:${pct}%"></i></div></div>`;
+}
+
+// KPIs + chart (Next)
+const days = ['Sep 18', 'Sep 19', 'Sep 20', 'Sep 21', 'Sep 22', 'Sep 23', 'Sep 24', 'Sep 25', 'Sep 26', 'Sep 27', 'Sep 28', 'Sep 29', 'Sep 30', 'Oct 1'];
+const agentRes = [61, 68, 74, 52, 48, 79, 83, 88, 91, 70, 63, 94, 99, 104], handed = [19, 21, 17, 14, 12, 22, 20, 21, 19, 16, 15, 23, 22, 24], leadsQ = [11, 13, 14, 9, 8, 15, 17, 18, 19, 13, 12, 21, 24, 34], reply = [22, 21, 19, 20, 18, 17, 16, 16, 15, 15, 15, 14, 14, 14];
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+function spark(arr) {
+  const w = 120, h = 26, mx = Math.max(...arr), mn = Math.min(...arr);
+  const pts = arr.map((v, i) => `${(i / (arr.length - 1)) * w},${h - 3 - ((v - mn) / (mx - mn || 1)) * (h - 6)}`).join(' ');
+  const last = pts.split(' ').pop().split(',');
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--s1)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="3" fill="var(--s1)"/></svg>`;
+}
+function renderKpis() {
+  const el = $('#kpis'); if (!el) return;
+  const r = S.range, s = (a) => a.slice(-r), p = (a) => (2 * r <= a.length ? a.slice(-2 * r, -r) : []);
+  const conv = sum(s(agentRes)) + sum(s(handed)), convP = sum(p(agentRes)) + sum(p(handed)), pct = Math.round((sum(s(agentRes)) / conv) * 100);
+  const lq = sum(s(leadsQ)), lqP = sum(p(leadsQ)), d = (a, b) => (b ? Math.round(((a - b) / b) * 100) : null);
+  const delta = (x) => (x === null || r === 1 ? `<span class="delta">${r === 1 ? 'today' : `last ${r} days`}</span>` : `<span class="delta ${x >= 0 ? 'up' : ''}">${x >= 0 ? '▲' : '▼'} ${Math.abs(x)}% vs prev. ${r} days</span>`);
+  el.innerHTML = [
+    ['Conversations', conv.toLocaleString(), '', delta(d(conv, convP)), s(agentRes).map((v, i) => v + s(handed)[i])],
+    ['Handled by agent', pct, '%', '<span class="delta">of all conversations</span>', null],
+    ['Leads qualified', lq, '', delta(d(lq, lqP)), s(leadsQ)],
+    ['Median first reply', s(reply).slice(-1)[0], 's', '<span class="delta">was 22s two weeks ago</span>', s(reply)],
+  ].map(([l, v, u, dl, sp]) => `<div class="card kpi"><span class="lbl">${l}</span><span class="val tnum">${v}<small>${u}</small></span>${dl}${sp && r > 1 ? spark(sp) : ''}</div>`).join('');
+}
+function drawChart() {
+  const chart = $('#chart'), tip = $('#tip'); if (!chart) return;
+  const idx = days.map((_, i) => i).slice(-Math.max(S.range, 1));
+  const W = chart.clientWidth || 700, H = 230, m = { l: 36, r: 8, t: 10, b: 26 };
+  chart.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const mx = Math.ceil(Math.max(...idx.map((i) => agentRes[i] + handed[i])) / 40) * 40;
+  const y = (v) => m.t + (H - m.t - m.b) * (1 - v / mx);
+  const bw = (W - m.l - m.r) / idx.length, barW = Math.min(36, bw * 0.62);
+  let s = '';
+  for (let g = 0; g <= mx; g += mx / 4) s += `<line class="gl" x1="${m.l}" x2="${W - m.r}" y1="${y(g)}" y2="${y(g)}"/><text class="ax" x="${m.l - 8}" y="${y(g) + 4}" text-anchor="end">${g}</text>`;
+  idx.forEach((i, k) => {
+    const cx = m.l + bw * k + bw / 2, x = cx - barW / 2, ya = y(agentRes[i]), yt = y(agentRes[i] + handed[i]), base = y(0), rr = Math.max(0, Math.min(4, (ya - yt - 2) / 2));
+    s += `<rect class="colhl" data-k="${k}" x="${m.l + bw * k}" y="${m.t}" width="${bw}" height="${H - m.t - m.b}" opacity="0"/>`;
+    s += `<path d="M${x} ${base} V${ya + 1} H${x + barW} V${base} Z" fill="var(--s1)"/>`;
+    s += `<path d="M${x} ${ya - 1} V${yt + rr} Q${x} ${yt} ${x + rr} ${yt} H${x + barW - rr} Q${x + barW} ${yt} ${x + barW} ${yt + rr} V${ya - 1} Z" fill="var(--s2)"/>`;
+    if (idx.length <= 7 || k % 2 === (idx.length - 1) % 2) s += `<text class="ax" x="${cx}" y="${H - 8}" text-anchor="middle">${days[i].replace('Sep ', '9/').replace('Oct ', '10/')}</text>`;
+    s += `<rect class="hit" data-k="${k}" x="${m.l + bw * k}" y="${m.t}" width="${bw}" height="${H - m.t - m.b}"/>`;
+  });
+  chart.innerHTML = s;
+  const show = (k) => {
+    const i = idx[k], cx = m.l + bw * k + bw / 2, t = agentRes[i] + handed[i];
+    $$('.colhl', chart).forEach((r) => r.setAttribute('opacity', +r.dataset.k === k ? 1 : 0));
+    tip.innerHTML = `<b>${days[i]}${i === days.length - 1 ? ' · today' : ''}</b><div class="r"><i style="background:var(--s1)"></i><span>Agent resolved</span><span>${agentRes[i]}</span></div><div class="r"><i style="background:var(--s2)"></i><span>Handed to team</span><span>${handed[i]}</span></div><div class="r" style="margin-top:4px;opacity:.8"><span>Total</span><span>${t}</span></div>`;
+    tip.hidden = false;
+    const sx = chart.clientWidth / W;
+    tip.style.left = Math.min(Math.max(cx * sx + 18, 100), chart.clientWidth - 70) + 'px';
+    tip.style.top = y(t) + 2 + 'px';
+  };
+  $$('.hit', chart).forEach((h) => { h.addEventListener('mouseenter', () => show(+h.dataset.k)); h.addEventListener('click', () => show(+h.dataset.k)); });
+  chart.onmouseleave = () => { tip.hidden = true; $$('.colhl', chart).forEach((r) => r.setAttribute('opacity', 0)); };
+  $('#chartTable').innerHTML = `<thead><tr><th>Day</th><th class="num">Agent resolved</th><th class="num">Handed to team</th><th class="num">Total</th></tr></thead><tbody>${idx.map((i) => `<tr><td>${days[i]}</td><td class="num">${agentRes[i]}</td><td class="num">${handed[i]}</td><td class="num">${agentRes[i] + handed[i]}</td></tr>`).join('')}</tbody>`;
+}
+
+// Channels
+V.channels = () => {
+  const gated = S.ch === 'gated', member = !can();
+  const reason = gated ? 'Instagram is not enabled for this workspace' : member ? 'Only owners and admins can connect channels' : (plan().ch === 0 ? 'Your plan does not include Sales Agent channels' : (S.d.channels.length >= plan().ch ? 'Your plan channel limit is reached' : ''));
+  const head = `<div class="page-h"><div><h2>Customer channels</h2><p>Business messaging accounts Sales Agent can use in ${esc(S.d.ws.name)}. New channels start with automated replies off.</p></div>
+    <div class="end">${btn('Refresh', { icon: 'i-refresh', act: 'refreshCh' })}${btn('Connect Instagram', { v: 'primary', icon: 'i-ig', act: 'connectIg', dis: !!reason, title: reason })}</div></div>`;
+  let alerts = '';
+  if (gated) alerts += `<div class="alert info">${ico('i-info')}<div><b>Instagram isn't enabled for this workspace yet</b><p>Instagram is in beta. Ask your YDeck account manager to turn it on; nothing else is needed on your side.</p></div></div>`;
+  if (member) alerts += `<div class="alert info">${ico('i-info')}<div><b>You can view channels</b><p>Ask a workspace owner or admin to connect, pause or change a channel.</p></div></div>`;
+  if (!gated && !member && plan().ch === 0) alerts += `<div class="alert warn">${ico('i-alert')}<div><b>Your Free plan doesn't include Sales Agent channels</b><p>Upgrade to Pro to connect one Instagram account.</p></div><div class="end">${btn('See plans', { href: '#billing/plans', v: 'sm' })}</div></div>`;
+  if (S.ch === 'unreachable') {
+    return head + `<div class="card">${empty('i-alert', "We couldn't load your channels", "There was a problem reaching YDeck Cloud. Your existing connections haven't changed.", btn('Try again', { act: 'refreshCh', v: 'primary' }) + `<details class="err-d"><summary>Technical details for support</summary><dl><dt>Request ID</dt><dd>req_7f3a91c2</dd><dt>Error</dt><dd>cloud_unavailable</dd><dt>Time</dt><dd>1 Oct 2026, 14:31</dd></dl></details>`)}</div>`;
+  }
+  const list = S.d.channels.length ? `<div class="sec-h"><h3>Instagram</h3><span class="muted" style="font-size:13px">${S.d.channels.length} connected account${S.d.channels.length > 1 ? 's' : ''}</span></div><div class="stack">${S.d.channels.map(chCard).join('')}</div>`
+    : `<div class="card">${empty('i-chan', 'No customer channels connected', 'Connect an Instagram professional account linked to a Facebook Page. Personal accounts are not eligible.', btn('Connect Instagram', { v: 'primary', icon: 'i-ig', act: 'connectIg', dis: !!reason, title: reason }) + (reason ? `<small class="muted" style="margin-top:6px">${reason}.</small>` : ''))}</div>`;
+  const soon = `<div class="sec-h"><h3>Coming soon</h3></div><div class="soon-grid">${[['Telegram', '#229ED9', 'i-tg'], ['WhatsApp', '#25D366', 'i-wa'], ['Messenger', '#0866FF', 'i-ms']].map(([n, c, i]) => `<div class="soon"><span class="s-ic" style="background:${c}">${ico(i)}</span><div><b>${n}</b>Not available yet</div></div>`).join('')}</div>`;
+  return head + alerts + list + soon;
+};
+function chCard(c) {
+  const h = chHealth(), dis = !can();
+  const st = { ok: pill('ok', 'Connected'), paused: pill('warn', 'Paused'), expiring: pill('warn', 'Authorization expiring'), error: pill('crit', 'Not receiving messages') }[h] || pill('idle', 'Unknown');
+  const warn = h === 'expiring' ? `<div class="alert warn" style="margin:0">${ico('i-clock')}<div><b>Authorization expires in 3 days</b><p>Refresh it to keep messages flowing. It takes one click and a Meta sign-in.</p></div><div class="end">${btn('Refresh authorization', { v: 'primary sm', act: 'refreshAuth', dis })}</div></div>`
+    : h === 'error' ? `<div class="alert crit" style="margin:0">${ico('i-alert')}<div><b>Messages stopped arriving at 13:40</b><p>Meta returned an error for this account. Test the connection; if it fails, refresh authorization.</p></div><div class="end">${btn('Test connection', { v: 'primary sm', act: 'testCh', dis })}</div></div>`
+    : h === 'paused' ? `<div class="alert warn" style="margin:0">${ico('i-clock')}<div><b>Channel paused</b><p>New messages are kept for your team. Sales Agent won't reply until you resume.</p></div><div class="end">${btn('Resume', { v: 'primary sm', act: 'pauseCh', dis })}</div></div>` : '';
+  return `<div class="card ch-card"><div class="ch-top"><span class="ch-av">${ico('i-ig')}</span><div><h3>${esc(c.name)}</h3><small>${esc(c.handle)} · Instagram</small></div><div class="end">${st}</div></div>
+    <div class="facts"><div><span>Last message in</span><b>${h === 'error' ? 'Today, 13:40' : c.lastIn}</b></div><div><span>Connected</span><b>${c.connected}</b></div><div><span>Authorization</span><b>${h === 'expiring' ? 'Expires 4 Oct 2026' : 'Valid until ' + c.expires}</b></div><div><span>Handoff to people</span><b>On</b></div></div>
+    ${warn}
+    <div class="ch-actions"><label class="auto"><span class="sw"><input type="checkbox" role="switch" data-act="autoCh" ${c.auto ? 'checked' : ''} ${dis || c.paused ? 'disabled' : ''}><span></span></span><span>Automated replies<small>${c.auto ? 'Agent sends approved answers without review' : 'Agent drafts; your team sends'}</small></span></label>
+      ${btn('Test connection', { v: 'sm', act: 'testCh', dis })}${btn('Refresh authorization', { v: 'sm', act: 'refreshAuth', dis })}${btn(c.paused ? 'Resume' : 'Pause', { v: 'sm', act: 'pauseCh', dis })}${btn('Disconnect', { v: 'sm danger', act: 'disconnectCh', dis })}</div></div>`;
+}
+
+// Conversations (Next)
+V.conversations = () => {
+  if (!S.d.convs.length) return `<div class="card">${empty('i-chat', 'No conversations yet', 'When customers message a connected channel, their conversations appear here. You can watch the agent and take over at any time.', btn('Connect a channel', { href: '#channels', v: 'primary' }))}</div>`;
+  return `<div class="card inbox"><div class="list"><div class="filters"><div class="seg" role="group" aria-label="Filter">${[['all', 'All'], ['human', 'Needs you'], ['agent', 'Agent']].map(([k, t]) => `<button type="button" data-act="cf" data-k="${k}" aria-pressed="${S.cf === k}">${t}</button>`).join('')}</div></div><ul id="convList"></ul></div>
+    <div class="thread"><div class="th-h" id="thHead"></div><div class="msgs" id="msgs" aria-live="polite"></div><div class="composer"><input class="input" id="reply" placeholder="Take over to reply as your team" disabled aria-label="Reply"><button class="btn primary" id="send" type="button" data-act="send" disabled>Send</button></div></div>
+    <aside class="lead-panel" id="leadPanel"></aside></div>`;
+};
+function renderConvList() {
+  const el = $('#convList'); if (!el) return;
+  const q = S.q.toLowerCase();
+  const items = S.d.convs.filter((c) => (S.cf === 'all' || (S.cf === 'human' ? c.state === 'human' : c.state !== 'human')) && (!q || people[c.id][0].toLowerCase().includes(q)));
+  el.innerHTML = items.map((c) => `<li><button class="row-btn" type="button" data-act="openConv" data-id="${c.id}" aria-current="${c.id === S.cur}"><span class="av">${initials(people[c.id][0])}</span><span style="min-width:0"><span class="n">${people[c.id][0]}${c.state === 'human' ? '<span class="flag" title="Needs a person"></span>' : ''}</span><span class="p">${c.why}</span></span><span class="t">${c.t}</span></button></li>`).join('') || '<li class="empty">No conversations match.</li>';
+}
+function renderThread() {
+  const c = S.d.convs.find((x) => x.id === S.cur); if (!c || !$('#thHead')) return;
+  const [n, city] = people[c.id];
+  const st = c.state === 'human' ? pill('crit', 'Needs a person') : c.state === 'you' ? pill('warn', 'You have this chat') : pill('ok', 'Agent replying');
+  $('#thHead').innerHTML = `<span class="av">${initials(n)}</span><div><b>${n}</b><div class="muted" style="font-size:12.5px">Instagram · ${city}</div></div>${st}<div class="end">${c.state === 'you' ? btn('Hand back to agent', { act: 'giveBack' }) : btn('Take over', { v: 'primary', act: 'take', data: `data-id="${c.id}"` })}</div>`;
+  const who = { in: 'Customer', agent: 'Sales Agent', human: esc(S.d.user.name) };
+  $('#msgs').innerHTML = c.msgs.map(([k, t]) => (k === 'sys' ? `<div class="m sys">${esc(t)}</div>` : `<div class="m ${k}">${esc(t)}<span class="meta">${who[k]}</span></div>`)).join('') +
+    (c.draft && c.state === 'agent' ? `<div class="m draft"><span class="meta" style="margin:0 0 4px">Sales Agent · draft awaiting review</span>${esc(c.draft)}<div class="acts">${btn('Send', { v: 'primary sm', act: 'approve' })}${btn('Edit as me', { v: 'sm', act: 'take', data: `data-id="${c.id}"` })}</div></div>` : '');
+  $('#msgs').scrollTop = 1e6;
+  const mine = c.state === 'you';
+  $('#reply').disabled = !mine; $('#send').disabled = !mine;
+  $('#reply').placeholder = mine ? `Reply to ${n} as ${S.d.user.name}` : 'Take over to reply as your team';
+  const l = S.d.leads.find((x) => x.p === c.id);
+  $('#leadPanel').innerHTML = `<div><h3>Lead</h3>${l ? `<div class="kv"><div><span>Interest</span><b>${l.i}</b></div><div><span>Stage</span><b>${pill(stagePill[l.st], l.st)}</b></div><div><span>Fit</span><b>${fitDots(l.fit)}</b></div><div><span>Value</span><b class="tnum">${fmt(l.v)} UZS</b></div><div><span>Owner</span><b>${l.own}</b></div></div>` : '<p class="muted" style="margin:0">Not a lead yet.</p>'}</div>
+    <div><h3>Why the agent stopped</h3><p style="margin:0;font-size:13.5px">${c.state === 'agent' ? 'It hasn’t. Every answer so far came from your approved answers.' : esc(c.why) + '.'}</p></div>
+    <div><h3>Agent trail</h3><ul class="trail"><li>Understood: ${esc(c.why.split('·').pop().trim())}</li><li>Checked approved answers and stock</li><li>${c.state === 'agent' ? 'Replied with an approved answer' : 'Stopped and alerted the team'}</li></ul></div>`;
+}
+
+// Leads (Next)
+V.leads = () => {
+  if (!S.d.leads.length) return `<div class="card">${empty('i-lead', 'No leads yet', 'Sales Agent records interest, city and budget as it talks to customers. Qualified leads appear here for your team.')}</div>`;
+  const stages = ['All', 'New', 'Qualified', 'Negotiating', 'Won', 'Lost'], q = S.q.toLowerCase();
+  const rows = S.d.leads.filter((l) => (S.stage === 'All' || l.st === S.stage) && (!q || pname(l).toLowerCase().includes(q)));
+  return `<div class="page-h"><div><h2>Leads</h2><p>Customers Sales Agent identified, with stage, fit and owner.</p></div><div class="end">${btn('Export CSV', { act: 'toast', data: 'data-msg="Export: CSV of the filtered leads"' })}</div></div>
+    <div class="chips">${stages.map((s) => `<button class="chip" type="button" data-act="stage" data-s="${s}" aria-pressed="${s === S.stage}">${s}<b>${s === 'All' ? S.d.leads.length : S.d.leads.filter((l) => l.st === s).length}</b></button>`).join('')}</div>
+    <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Customer</th><th>Interest</th><th>City</th><th>Stage</th><th>Fit</th><th>Owner</th><th class="num">Value, UZS</th></tr></thead><tbody>${rows.map((l) => `<tr><td><div class="cell-p"><span class="av">${initials(pname(l))}</span>${pname(l)}</div></td><td>${l.i}</td><td>${pcity(l)}</td><td>${pill(stagePill[l.st], l.st)}</td><td>${fitDots(l.fit)}</td><td>${l.own}</td><td class="num">${fmt(l.v)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">No leads in this stage.</td></tr>'}</tbody></table></div></div>`;
+};
+
+// Agent setup (Next)
+V.setup = () => {
+  const answers = [['Delivery times', 'Tashkent next day; other regions 2–3 days.', 'Updated 29 Sep'], ['Installments', '6 or 12 months, no deposit, via partner bank.', 'Updated 29 Sep'], ['Showroom hours', 'Mon–Sun 10:00–19:00; Namangan Sunday 10:00–18:00.', 'Updated 12 Sep'], ['Returns', '14 days, item unused, receipt required.', 'Updated 2 Sep']];
+  const rules = [['Discount requests above 5%', 'Hand to a manager', true], ['Complaints', 'Hand to support immediately', true], ['Customer asks for a person', 'Stop and alert the team', true], ['Product not in catalog', 'Say a person will follow up', true], ['Messages outside business hours', 'Reply, then flag for the morning', false]];
+  const dis = !can() ? 'disabled' : '';
+  return `<div class="page-h"><div><h2>Agent setup</h2><p>What Sales Agent may say, how it sounds and when it must hand over to a person.</p></div><div class="end">${btn('Save changes', { v: 'primary', act: 'toast', data: 'data-msg="Agent setup saved"', dis: !can() })}</div></div>
+  <div class="grid-main"><div class="stack">
+    <div class="card">${cardH('Approved answers', { sub: `${S.d.convs.length ? 46 : 0} answers`, end: btn('Add answer', { v: 'sm', icon: 'i-plus', act: 'toast', data: 'data-msg="Add answer: question, answer, languages"', dis: !can() }) })}
+      ${S.d.convs.length ? `<div class="tbl-wrap"><table><thead><tr><th>Topic</th><th>Answer</th><th>Updated</th></tr></thead><tbody>${answers.map(([t, a, u]) => `<tr><td><b>${t}</b></td><td class="muted">${a}</td><td class="muted" style="white-space:nowrap">${u}</td></tr>`).join('')}</tbody></table></div>` : empty('i-chat', 'No approved answers yet', 'The agent only answers from this list. Start with delivery, prices and opening hours.')}</div>
+    <div class="card">${cardH('Hand over to a person when…')}${rules.map(([t, d, on], i) => `<div class="set-row"><label for="r${i}">${t}<small>${d}</small></label><span class="sw"><input type="checkbox" role="switch" id="r${i}" ${on ? 'checked' : ''} ${dis}><span></span></span></div>`).join('')}</div>
+  </div><div class="stack">
+    <div class="card">${cardH('Voice and language')}<div class="card-b form">
+      <div class="field"><label for="tone">Tone</label><select class="input" id="tone" ${dis}><option>Friendly and concise</option><option>Formal</option><option>Warm and detailed</option></select></div>
+      <div class="field"><span class="lbl">Reply languages</span><div style="display:flex;gap:14px;flex-wrap:wrap">${['English', 'Russian', 'Uzbek'].map((l) => `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" checked ${dis} style="accent-color:var(--blue)">${l}</label>`).join('')}</div><small>The agent replies in the customer's language.</small></div>
+      <div class="field"><label for="bh">Business hours</label><input class="input" id="bh" value="Mon–Sun, 10:00–19:00 (UTC+5)" ${dis}></div></div></div>
+    <div class="card">${cardH('Try the agent')}<div class="card-b form"><div class="field"><label for="tryq">Customer message</label><input class="input" id="tryq" value="Do you deliver to Fergana?"></div>${btn('Get reply', { act: 'tryAgent' })}<div id="tryOut"></div></div></div>
+  </div></div>`;
+};
+
+// Desktop
+V.desktop = () => {
+  const comps = S.d.devices.length, slides = S.d.usage.slides, lim = plan().slides;
+  const step = comps ? (slides ? 4 : 2) : 1;
+  const steps = [['Install and connect', 'Download YDeck Desktop and pair it with this account.'], ['Add source material', 'Drop in documents, research or notes.'], ['Generate and review', 'YDeck drafts the deck and checks its quality.'], ['Export and edit', 'Open it as editable PPTX or HTML.']];
+  return `<div class="card dk-hero"><div>${pill('info', 'Beta')}<h2>Create presentations with YDeck Desktop</h2><p>Turn documents, research and ideas into structured, editable presentations on macOS and Windows.</p>
+      <div style="display:flex;gap:16px;margin-top:14px;flex-wrap:wrap" class="muted"><span>${pill(comps ? 'ok' : 'idle', comps ? `${comps} computer${comps > 1 ? 's' : ''} connected` : 'No computer paired')}</span><a class="link" href="#devices">Manage devices ${ico('i-arrow', 'width:14px;height:14px')}</a></div></div>
+    <div class="dl"><button class="dl-btn rec" type="button" data-act="toast" data-msg="Download: YDeck-0.11.1-arm64.dmg">${ico('i-desktop', 'width:22px;height:22px')}<span><b>Download for macOS</b><small>Apple silicon · 0.11.1 · Recommended for you</small></span>${pill('ok', 'Available')}</button>
+      <button class="dl-btn" type="button" disabled>${ico('i-desktop', 'width:22px;height:22px')}<span><b>Windows</b><small>Not released yet</small></span>${pill('idle', 'Coming soon')}</button></div></div>
+  <div class="sec-h"><h3>From source to deck</h3></div>
+  <ol class="steps">${steps.map(([t, d], i) => `<li class="${i + 1 < step ? 'done' : i + 1 === step ? 'cur' : ''}"><b>${t}</b><p>${d}</p></li>`).join('')}</ol>
+  <div class="cards-2" style="margin-top:16px">
+    <div class="card">${cardH('This month', { end: `<a class="link" href="#billing">Plan ${ico('i-arrow', 'width:14px;height:14px')}</a>` })}<div class="card-b usage">${meter('Slides generated', slides, lim)}<p class="muted" style="margin:0;font-size:13px">Resets on 1 Nov 2026. ${plan().name} plan.</p></div></div>
+    <div class="card">${cardH('What Desktop does')}<div class="caps" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[['Presentation studio', 'Structured decks from your sources'], ['Quality review', 'Checks layout and facts before export'], ['Editable PPTX', 'Keep editing in PowerPoint or Keynote'], ['Works locally', 'Files stay on your computer']].map(([t, d]) => `<div><b>${t}</b><span>${d}</span></div>`).join('')}</div></div>
+  </div>`;
+};
+
+// Devices
+V.devices = () => {
+  const pc = pairCount(), comps = S.d.devices.length;
+  return `<div class="page-h"><div><h2>Devices</h2><p>Computers that can use YDeck Desktop with this account. Revoke any you don't recognize.</p></div><div class="end">${btn('Pair a computer', { v: 'primary', icon: 'i-plus', act: 'pair' })}</div></div>
+  <div class="card" style="margin-bottom:16px">${cardH('How pairing works')}<div class="card-b"><div class="pair-steps"><div><b data-n="1">Start in YDeck Desktop</b><span>Choose Connect account to get a short code.</span></div><div><b data-n="2">Enter the code here</b><span>Check every character matches.</span></div><div><b data-n="3">Allow the request</b><span>The computer appears below.</span></div></div></div></div>
+  <div class="card">${cardH(`${comps} computer${comps === 1 ? '' : 's'}`, { sub: pc > comps ? `${pc} pairings · repeat pairings grouped under one computer` : `${pc} pairing${pc === 1 ? '' : 's'}` })}
+    ${comps ? S.d.devices.map((g, gi) => {
+      const latest = g.pairings[0], more = g.pairings.length - 1, open = S.open[gi];
+      return `<div class="dev-row"><span class="dev-ic">${ico(g.os.startsWith('Windows') ? 'i-desktop' : 'i-laptop')}</span>
+        <div><b>${esc(g.name)}</b><small>${g.os} · ${esc(g.owner)}</small></div>
+        <div class="dev-c3"><span class="k">Last active</span>${latest.last}</div>
+        <div class="dev-c4"><span class="k">Version</span>${latest.ver}${g.stale ? ' ' + pill('warn', 'Unused 3 weeks') : ''}</div>
+        <div class="dev-acts">${more ? `<button class="btn sm ghost" type="button" data-act="toggleDev" data-g="${gi}" aria-expanded="${!!open}">${more + 1} pairings ${ico('i-chev', `width:14px;height:14px;transform:rotate(${open ? 180 : 0}deg)`)}</button>` : pill('ok', 'Active')}${more ? btn(`Revoke ${more} older`, { v: 'sm', act: 'revokeOld', data: `data-g="${gi}"` }) : ''}${btn('Revoke', { v: 'sm danger', act: 'revoke', data: `data-g="${gi}"` })}</div></div>
+        ${more && open ? `<div class="pairings"><table><thead><tr><th>Approved</th><th>Last active</th><th>Version</th><th></th></tr></thead><tbody>${g.pairings.map((p, pi) => `<tr><td>${p.approved}</td><td>${p.last}</td><td>${p.ver}</td><td class="num">${pi === 0 ? pill('ok', 'Latest') : `<button class="link" type="button" data-act="revokeOne" data-g="${gi}" data-p="${pi}">Revoke</button>`}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+    }).join('') : empty('i-laptop', 'No computers paired', 'Install YDeck Desktop, choose Connect account, then enter the code here.', btn('Pair a computer', { v: 'primary', act: 'pair' }))}</div>`;
+};
+
+// Agents
+V.agents = () => {
+  const [t, x] = agentStatus(), comps = S.d.devices.length;
+  const list = [
+    ['Sales Agent', 'Answers customer messages, qualifies leads and hands over to your team when needed.', [0, 0], 1, pill(t, x), `${S.d.channels.length} channel${S.d.channels.length === 1 ? '' : 's'} · replies ${S.d.channels[0]?.auto ? 'automatic' : 'reviewed'}`, '#channels'],
+    ['YDeck Desktop', 'Turns documents and research into editable presentations on your computer.', [0, 4], 1, pill(comps ? 'ok' : 'idle', comps ? 'Connected' : 'Not paired'), `${comps} computer${comps === 1 ? '' : 's'}`, '#desktop'],
+    ['Report Agent', 'Recurring management reports from your source files.', [1, 1], 0], ['Company Intelligence', 'Answers questions from your company knowledge.', [1, 3], 0],
+    ['Finance Agent', 'Finance reviews, alerts and recurring checks.', [2, 2], 0], ['Operations Agent', 'Coordinates operational workflows across teams.', [3, 2], 0],
+  ];
+  const card = ([n, d, [r, c], live, st, meta, href]) => {
+    let mini = ''; for (let rr = 0; rr < 5; rr++) for (let cc = 0; cc < 5; cc++) { const me = rr === r && cc === c; mini += `<rect x="${P(cc)}" y="${P(rr)}" width="72" height="72" rx="16" style="${me ? (live ? 'fill:#2140C9' : 'fill:none;stroke:#2140C9;stroke-width:10') : 'fill:var(--tile-off)'}"/>`; }
+    return `<div class="card ag${live ? ' live' : ''}"><div class="hd"><svg class="mini" viewBox="40 40 432 432" aria-hidden="true">${mini}</svg>${live ? st : pill('idle', 'Coming soon')}</div><h3>${n}</h3><p>${d}</p>${live ? `<div class="meta">${meta}</div><div>${btn('Open', { href, v: 'sm' })}</div>` : ''}</div>`;
+  };
+  return `<div class="page-h"><div><h2>Agents</h2><p>Each agent owns one tile of your workspace grid. Live agents are lit; planned ones light up when they are ready.</p></div></div>
+    <div class="sec-h"><h3>In your workspace</h3></div><div class="cards-2">${list.slice(0, 2).map(card).join('')}</div>
+    <div class="sec-h"><h3>Planned</h3><span class="muted" style="font-size:13px">Not available yet</span></div><div class="cards-3">${list.slice(2).map(card).join('')}</div>`;
+};
+
+// Activity (Next)
+V.activity = () => {
+  const f = S.af;
+  const groups = S.d.activity.map(([d, evs]) => [d, evs.filter((e) => f === 'all' || e[1] === f)]).filter(([, e]) => e.length);
+  const icon = (k, txt) => (k === 'agent' ? `<span class="who agent"><svg><use href="#yw"/></svg></span>` : k === 'person' ? `<span class="who person">${initials(txt.split(' ').slice(0, 2).join(' '))}</span>` : `<span class="who system">${ico('i-gear', 'width:15px;height:15px')}</span>`);
+  return `<div class="page-h"><div><h2>Activity log</h2><p>Everything Sales Agent, your team and the system did in this workspace.</p></div><div class="end"><div class="seg" role="group" aria-label="Filter">${[['all', 'All'], ['agent', 'Agent'], ['person', 'People'], ['system', 'System']].map(([k, t]) => `<button type="button" data-act="af" data-k="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div></div></div>
+  <div class="card">${groups.length ? `<ul class="tl">${groups.map(([d, evs]) => `<li class="day">${d}</li>${evs.map(([t, k, a, b]) => `<li class="ev"><time>${t}</time>${icon(k, a)}<div class="tx">${a}<small>${b}</small></div></li>`).join('')}`).join('')}</ul>` : empty('i-activity', 'No activity yet', 'Agent replies, escalations, handoffs and settings changes will be recorded here.')}</div>`;
+};
+
+// Members
+V.members = () => {
+  const p = plan(), full = S.d.members.length >= p.members, dis = !can();
+  return `<div class="page-h"><div><h2>Members</h2><p>People in ${esc(S.d.ws.name)} and what they can do.</p></div><div class="end">${btn('Invite people', { v: 'primary', icon: 'i-plus', act: 'invite', dis: dis || full, title: dis ? 'Only owners and admins can invite' : full ? 'Your plan member limit is reached' : '' })}</div></div>
+  ${full && !dis ? `<div class="alert info">${ico('i-info')}<div><b>Your ${p.name} plan includes ${p.members} member${p.members > 1 ? 's' : ''}</b><p>Upgrade to invite your sales team.</p></div><div class="end">${btn('See plans', { href: '#billing/plans', v: 'sm' })}</div></div>` : ''}
+  <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Person</th><th>Role</th><th>Status</th><th>Last active</th><th></th></tr></thead><tbody>${S.d.members.map((m, i) => `<tr><td><div class="cell-p"><span class="av">${initials(m.n)}</span><div>${esc(m.n)}${m.me ? ' <span class="muted">(you)</span>' : ''}<small>${esc(m.e)}</small></div></div></td>
+    <td>${m.me || dis ? m.role : `<select class="input" style="width:auto;padding:5px 8px" data-act="role" data-i="${i}" aria-label="Role for ${esc(m.n)}">${['Admin', 'Member'].map((r) => `<option ${r === m.role ? 'selected' : ''}>${r}</option>`).join('')}</select>`}</td>
+    <td>${pill(m.st === 'Active' ? 'ok' : 'idle', m.st)}</td><td class="muted">${m.last}</td><td class="num">${m.me || dis ? '' : `<button class="link" type="button" data-act="removeMember" data-i="${i}" style="color:var(--crit)">${m.st === 'Invited' ? 'Cancel invite' : 'Remove'}</button>`}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="sec-h"><h3>Roles</h3>${NEXT}<span class="muted" style="font-size:13px">Invites and role changes need API support</span></div>
+  <div class="cards-3">${[['Owner', 'Everything, including billing and deleting the workspace.'], ['Admin', 'Connect channels, configure agents, invite people.'], ['Member', 'Work conversations and leads. View channels and settings.']].map(([r, d]) => `<div class="card card-b"><b>${r}</b><p class="muted" style="margin:4px 0 0;font-size:13.5px">${d}</p></div>`).join('')}</div>`;
+};
+
+// Billing
+V.billing = () => {
+  const sub = S.route.split('/')[1] || 'overview', p = plan();
+  const tabs = `<nav class="tabs" aria-label="Billing">${[['billing', 'Plan and usage', 'overview'], ['billing/plans', 'Change plan', 'plans'], ['billing/invoices', 'Invoices', 'invoices']].map(([h, t, k]) => `<a href="#${h}" ${sub === k ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+  const owner = can();
+  let body;
+  if (sub === 'plans') {
+    body = `${!owner ? `<div class="alert info">${ico('i-info')}<div><b>Only the workspace owner can change the plan</b></div></div>` : ''}<div class="cards-3">${Object.entries(PLANS).map(([k, v]) => `<div class="card plan-card ${k === S.d.ws.plan ? 'cur' : ''}"><div style="display:flex;justify-content:space-between;align-items:center"><h3>${v.name}</h3>${k === S.d.ws.plan ? pill('info', 'Current') : ''}</div><div class="price">${v.price}<small> ${v.per}</small></div><ul>${v.feats.map((f) => `<li>${f}</li>`).join('')}</ul>${k === S.d.ws.plan ? btn('Your plan', { dis: true }) : btn(`Switch to ${v.name}`, { v: 'primary', act: 'changePlan', data: `data-k="${k}"`, dis: !owner })}</div>`).join('')}</div><p class="note" style="margin-top:12px">Example prices for the mock. Real prices come from the plan catalogue.</p>`;
+  } else if (sub === 'invoices') {
+    body = `<div class="card">${S.d.invoices.length ? `<div class="tbl-wrap"><table><thead><tr><th>Invoice</th><th>Date</th><th class="num">Amount</th><th>Status</th><th></th></tr></thead><tbody>${S.d.invoices.map(([n, d, a, s]) => `<tr><td class="mono">${n}</td><td>${d}</td><td class="num">${a}</td><td>${pill('ok', s)}</td><td class="num"><button class="link" type="button" data-act="toast" data-msg="Opens invoice ${n} (PDF)">Download PDF</button></td></tr>`).join('')}</tbody></table></div>` : empty('i-billing', 'No invoices yet', 'Invoices appear here after your first paid billing period.')}</div>`;
+  } else {
+    body = `<div class="grid-main"><div class="stack"><div class="card">${cardH('Current plan', { end: owner ? btn('Change plan', { href: '#billing/plans', v: 'sm' }) : '' })}<div class="card-b" style="display:grid;gap:14px">
+      <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><b style="font-size:24px;letter-spacing:-0.02em">${p.name}</b>${pill(S.d.ws.plan === 'free' ? 'idle' : 'ok', S.d.ws.plan === 'free' ? 'Free' : 'Active')}<span class="muted">${S.d.ws.renew ? `${p.price}${p.per} · renews ${S.d.ws.renew}` : 'No payment method on file'}</span></div>
+      <div class="usage">${meter('Slides this month', S.d.usage.slides, p.slides)}${meter('Team members', S.d.members.length, p.members)}${meter('Sales Agent channels', S.d.channels.length, p.ch, 'Not in plan')}</div></div></div></div>
+      <div class="stack"><div class="card">${cardH('Payment')}<div class="card-b" style="display:grid;gap:10px">${S.d.ws.renew ? '<div><b>Visa ending 4242</b><div class="muted" style="font-size:13px">Billing email: ' + esc(S.d.user.email) + '</div></div>' : '<p class="muted" style="margin:0">Add a card when you upgrade.</p>'}${btn('Manage in Stripe', { act: 'toast', data: 'data-msg="Opens the Stripe customer portal"', dis: !owner })}</div></div>
+      ${S.d.ws.renew && owner ? `<div class="card">${cardH('Cancel subscription')}<div class="card-b" style="display:grid;gap:10px"><p class="muted" style="margin:0;font-size:13.5px">You keep ${p.name} until ${S.d.ws.renew}, then move to Free.</p>${btn('Cancel subscription', { v: 'danger', act: 'cancelSub' })}</div></div>` : ''}</div></div>`;
+  }
+  return `<div class="page-h"><div><h2>Billing</h2><p>Plan, usage and invoices for ${esc(S.d.ws.name)}.</p></div></div>${tabs}${body}`;
+};
+
+// Account
+const acctTabs = () => `<nav class="tabs" aria-label="Your account">${[['profile', 'Profile'], ['security', 'Security'], ['account', 'Account & data']].map(([h, t]) => `<a href="#${h}" ${S.route === h ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+V.profile = () => {
+  const u = S.d.user;
+  return `<div class="page-h"><div><h2>Your account</h2><p>These settings apply to you in every workspace.</p></div></div>${acctTabs()}
+  <div class="card" style="max-width:760px">${cardH('Profile')}<form class="card-b form" id="profileForm" novalidate>
+    <div style="display:flex;align-items:center;gap:14px"><span class="av" style="width:56px;height:56px;font-size:18px">${initials(u.name)}</span>${btn('Upload photo', { v: 'sm', act: 'toast', data: 'data-msg="Upload photo: JPG or PNG, up to 2 MB"' })}</div>
+    <div class="form-2"><div class="field"><label for="pfName">Display name</label><input class="input" id="pfName" value="${esc(u.name)}" autocomplete="name"></div><div class="field"><label for="pfEmail">Email</label><input class="input" id="pfEmail" value="${esc(u.email)}" disabled><small>${u.verified ? 'Verified' : 'Not verified yet · <a href="#security">Verify</a>'}</small></div></div>
+    <div class="form-2"><div class="field"><label for="pfLang">Language</label><select class="input" id="pfLang"><option>English</option><option>Русский</option><option>O‘zbekcha</option></select></div><div class="field"><label for="pfTz">Time zone</label><select class="input" id="pfTz"><option>${u.tz}</option><option>Asia/Shanghai (UTC+8)</option><option>Europe/Moscow (UTC+3)</option></select></div></div>
+    <div class="row-end"><button class="btn primary" type="submit">Save profile</button></div></form></div>`;
+};
+V.security = () => {
+  const u = S.d.user, todo = (!u.verified) + (!u.hasPassword), st = sessionsTotal(), comps = S.d.devices.length, pc = pairCount();
+  return `<div class="page-h"><div><h2>Your account</h2><p>These settings apply to you in every workspace.</p></div>${todo ? `<div class="end">${pill('warn', `${todo} step${todo > 1 ? 's' : ''} recommended`)}</div>` : ''}</div>${acctTabs()}
+  <div class="card" style="margin-bottom:16px">${cardH('Account protection')}<div class="sec-sum">
+    <div><span class="k">Email</span><b>${u.verified ? pill('ok', 'Verified') : pill('warn', 'Not verified')}</b><p>${esc(u.email)}</p>${u.verified ? '' : btn('Verify email', { v: 'sm', act: 'verifyEmail' })}</div>
+    <div><span class="k">Password</span><b>${u.hasPassword ? pill('ok', 'Set') : pill('warn', 'Not set')}</b><p>${u.hasPassword ? 'Last changed 12 Aug 2026' : 'You sign in with Google only.'}</p></div>
+    <div><span class="k">Signed-in browsers</span><b class="tnum">${st}</b><p>${st > 10 ? 'Most are old sign-ins on one computer.' : 'All recognised.'}</p></div>
+    <div><span class="k">Desktop computers</span><b class="tnum">${comps}</b><p>${pc > comps ? `${pc} pairings · ` : ''}<a href="#devices">Manage</a></p></div></div></div>
+  <div class="cards-2">
+    <div class="card">${cardH(u.hasPassword ? 'Change password' : 'Set a password')}<form class="card-b form" id="pwForm" novalidate>
+      ${u.hasPassword ? '<div class="field"><label for="pwCur">Current password</label><input class="input" type="password" id="pwCur" autocomplete="current-password"></div>' : ''}
+      <div class="field"><label for="pwNew">New password</label><input class="input" type="password" id="pwNew" autocomplete="new-password"><small>At least 10 characters.</small></div>
+      <div class="field"><label for="pwNew2">Confirm new password</label><input class="input" type="password" id="pwNew2" autocomplete="new-password"></div>
+      <p id="pwErr" class="muted" style="margin:0;color:var(--crit);font-size:13px" hidden></p>
+      <div class="row-end"><button class="btn primary" type="submit">${u.hasPassword ? 'Change password' : 'Set password'}</button></div></form></div>
+    <div class="card">${cardH('Signed-in browsers', { end: st > 1 ? btn('Sign out other browsers', { v: 'sm danger', act: 'revokeSessions' }) : '' })}
+      ${S.d.sessions.map((s) => `<div class="set-row"><div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="dev-ic">${ico(s.label.includes('iPhone') ? 'i-chat' : 'i-globe')}</span><div style="min-width:0"><b>${s.label}${s.count > 1 ? ` <span class="muted" style="font-weight:500">· ${s.count} sessions</span>` : ''}</b><small>${s.sub} · ${s.last}</small></div></div>${s.current ? pill('ok', 'This browser') : `<button class="link" type="button" data-act="revokeSession" data-l="${esc(s.label)}" style="color:var(--crit)">Sign out</button>`}</div>`).join('')}</div>
+  </div>`;
+};
+V.account = () => {
+  const u = S.d.user;
+  return `<div class="page-h"><div><h2>Your account</h2><p>These settings apply to you in every workspace.</p></div></div>${acctTabs()}
+  ${u.deletion ? `<div class="alert crit">${ico('i-alert')}<div><b>Your account will be deleted on ${u.deletion}</b><p>Until then you can keep using ydeck and cancel at any time.</p></div><div class="end">${btn('Cancel deletion', { v: 'sm', act: 'cancelDelete' })}</div></div>` : ''}
+  <div class="stack" style="max-width:760px">
+    <div class="card">${cardH('Your data')}<div class="set-row"><div>Data YDeck holds about you<small>Profile, sign-in history, workspace memberships. See the <a href="#account">privacy policy</a>.</small></div>${btn('Request a copy', { v: 'sm', act: 'toast', data: 'data-msg="We will email you a download link within 48 hours"' })}</div></div>
+    <div class="card danger">${cardH('Delete account')}<div class="card-b" style="display:grid;gap:12px"><p class="muted" style="margin:0">Deletes your profile and removes you from every workspace after a 30-day grace period. Workspaces you own must be transferred or deleted first. Files on your computers are not touched.</p><div>${btn('Delete my account', { v: 'danger', act: 'deleteAcct', dis: !!u.deletion })}</div></div></div>
+  </div>`;
+};
+
+// ---------------- Render ----------------
+function render() {
+  if (!ROUTES[S.route]) S.route = 'home';
+  renderShell(); renderMock();
+  const base = S.route.split('/')[0];
+  $('#view').innerHTML = `<div class="view-in">${V[base]()}</div>`;
+  if (base === 'home' && S.wsKey === 'sample') { renderKpis(); drawChart(); }
+  if (base === 'conversations') { renderConvList(); renderThread(); }
+}
+function go(r) { location.hash = r; }
+window.addEventListener('hashchange', () => {
+  const r = location.hash.slice(1); S.route = ROUTES[r] ? r : 'home';
+  closePops(); $('#app').classList.remove('side-open');
+  render(); $('#view').scrollTop = 0;
+});
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if ($('#chart')) drawChart(); }, 120); });
+
+// ---------------- Modal ----------------
+let lastFocus = null;
+function modal(html, wide = false) {
+  lastFocus = document.activeElement;
+  const m = $('#modal'); m.className = 'modal' + (wide ? ' wide' : ''); m.innerHTML = html;
+  $('#modalRoot').hidden = false;
+  setTimeout(() => (m.querySelector('[autofocus], input:not([disabled]), .btn.primary, button') || m).focus(), 20);
+}
+function closeModal() { $('#modalRoot').hidden = true; $('#modal').innerHTML = ''; if (lastFocus) lastFocus.focus(); }
+const mHead = (t, p = '') => `<div class="modal-h"><div><h2 id="modalTitle">${t}</h2>${p ? `<p>${p}</p>` : ''}</div><button class="icon-btn x" type="button" data-act="closeModal" aria-label="Close">${ico('i-x')}</button></div>`;
+function confirmType(title, text, word, label, onOk) {
+  modal(`${mHead(title, text)}<div class="modal-b"><div class="field"><label for="ctIn">Type <b class="mono">${word}</b> to continue</label><input class="input mono" id="ctIn" autocomplete="off"></div></div><div class="modal-f">${btn('Cancel', { act: 'closeModal' })}<button class="btn danger solid" type="button" id="ctOk" disabled>${label}</button></div>`);
+  const i = $('#ctIn'), ok = $('#ctOk');
+  i.addEventListener('input', () => (ok.disabled = i.value.trim().toUpperCase() !== word));
+  ok.addEventListener('click', () => { closeModal(); onOk(); });
+}
+function confirmSimple(title, text, label, onOk, danger = true) {
+  modal(`${mHead(title, text)}<div class="modal-f">${btn('Cancel', { act: 'closeModal' })}<button class="btn ${danger ? 'danger solid' : 'primary'}" type="button" id="csOk">${label}</button></div>`);
+  $('#csOk').addEventListener('click', () => { closeModal(); onOk(); });
+}
+
+// ---------------- Popovers ----------------
+function closePops(except) { $$('.pop, .mock-panel').forEach((p) => { if (p.id !== except) p.hidden = true; }); $$('[data-pop]').forEach((b) => { if (b.dataset.pop !== except) b.setAttribute('aria-expanded', 'false'); }); }
+document.addEventListener('click', (e) => { if (!e.target.closest('.pop, .mock-panel, [data-pop]')) closePops(); }, true);
+
+// ---------------- Actions ----------------
+const A = {
+  togglePop: (el) => { const p = $('#' + el.dataset.pop), open = p.hidden; closePops(el.dataset.pop); p.hidden = !open; el.setAttribute('aria-expanded', open); },
+  openSide: () => $('#app').classList.add('side-open'), closeSide: () => $('#app').classList.remove('side-open'),
+  toast: (el) => toast(el.dataset.msg),
+  closeModal, modalBg: (el, e) => { if (e.target === el) closeModal(); },
+  setWs: (el) => { S.wsKey = el.dataset.k; S.d = clone(DATA[S.wsKey]); S.open = {}; closePops(); render(); toast(`Switched to ${S.d.ws.name}`); },
+  mock: (el) => { const k = el.dataset.k, v = el.dataset.v; if (k === 'wsKey') { S.wsKey = v; S.d = clone(DATA[v]); S.open = {}; } else S[k] = v; render(); $('#mockPanel').hidden = false; },
+  createWs: () => { closePops(); modal(`${mHead('Create workspace', 'A separate space with its own agents, channels, members and billing.')}<form class="modal-b" id="cwForm"><div class="field"><label for="cwName">Workspace name</label><input class="input" id="cwName" placeholder="e.g. Oslo Furniture" required></div></form><div class="modal-f">${btn('Cancel', { act: 'closeModal' })}<button class="btn primary" type="submit" form="cwForm">Create workspace</button></div>`); $('#cwForm').addEventListener('submit', (e) => { e.preventDefault(); const n = $('#cwName').value.trim(); if (!n) return $('#cwName').focus(); closeModal(); toast(`${n} created. Switch to it from the workspace menu.`); }); },
+  lang: (el) => { if (el.dataset.l !== 'EN') toast('Russian and Uzbek arrive with console translation. Layouts are being tested with Russian text.'); },
+  signout: () => { closePops(); $('#signin').hidden = false; $('#siEmail').focus(); },
+  signinDone: () => { $('#signin').hidden = true; toast(`Welcome back, ${S.d.user.first}`); },
+  range: (el) => { S.range = +el.dataset.r; $$('[data-act="range"]').forEach((b) => b.setAttribute('aria-pressed', b === el)); renderKpis(); drawChart(); $('#chartSub').textContent = S.range === 1 ? 'Today' : `Last ${S.range} days`; },
+  // Channels
+  refreshCh: () => { if (S.ch === 'unreachable') { S.ch = 'healthy'; render(); toast('Channels loaded'); } else toast('Channels up to date'); },
+  connectIg: () => {
+    const assets = S.wsKey === 'sample' ? [['oslo', 'Oslo Furniture', '@oslo.furniture.uz', 'Oslo Furniture LLC'], ['outlet', 'Oslo Outlet', '@oslo.outlet', 'Oslo Furniture LLC']] : [['store', 'Sardorbek Store', '@sardorbek.store', 'Sardorbek Store']];
+    modal(`${mHead('Connect Instagram', 'You will sign in with Meta and choose which business accounts Sales Agent may use.')}<div class="modal-b"><ul class="ticks"><li>An Instagram professional account linked to a Facebook Page</li><li>Automated replies start off; your team approves every reply until you turn them on</li><li>You can pause or disconnect at any time</li></ul></div><div class="modal-f">${btn('Cancel', { act: 'closeModal' })}<button class="btn primary" type="button" id="toMeta">Continue to Meta ${ico('i-arrow')}</button></div>`);
+    $('#toMeta').addEventListener('click', () => {
+      $('#modal').innerHTML = `${mHead('Choose accounts', 'Meta returned these eligible accounts. Choose the ones Sales Agent may use.')}<div class="modal-b">${assets.map(([k, n, h, b]) => { const has = S.d.channels.some((c) => c.handle === h); return `<label class="pick"><input type="checkbox" value="${k}" ${has ? 'disabled checked' : ''}><span class="ch-av" style="width:36px;height:36px">${ico('i-ig')}</span><span><b>${n}</b><small>${h} · ${b}${has ? ' · already connected' : ''}</small></span></label>`; }).join('')}</div><div class="modal-f">${btn('Cancel', { act: 'closeModal' })}<button class="btn primary" type="button" id="igOk" disabled>Connect selected</button></div>`;
+      const boxes = $$('#modal input[type=checkbox]:not(:disabled)'), ok = $('#igOk');
+      boxes.forEach((b) => b.addEventListener('change', () => (ok.disabled = !boxes.some((x) => x.checked))));
+      ok.addEventListener('click', () => {
+        boxes.filter((b) => b.checked).forEach((b) => { const a = assets.find((x) => x[0] === b.value); S.d.channels.push({ id: 'ig' + Date.now() + b.value, name: a[1], handle: a[2], auto: false, paused: false, connected: '1 Oct 2026', lastIn: 'No messages yet', expires: '30 Nov 2026' }); });
+        closeModal(); render(); toast('Instagram connected. Automated replies are off until you turn them on.');
+      });
+    });
+  },
+  testCh: () => { toast('Testing connection…'); setTimeout(() => { if (S.ch === 'error') { S.ch = 'healthy'; render(); toast('Connection restored · messages are arriving again'); } else toast('Connection OK · 212 ms'); }, 800); },
+  refreshAuth: () => { toast('Signing in with Meta…'); setTimeout(() => { if (S.ch === 'expiring') S.ch = 'healthy'; render(); toast('Authorization refreshed · valid until 30 Nov 2026'); }, 800); },
+  pauseCh: () => { const c = S.d.channels[0]; c.paused = !c.paused; render(); toast(c.paused ? 'Instagram paused. New messages wait for your team.' : 'Instagram resumed'); },
+  autoCh: (el) => { const c = S.d.channels[0]; c.auto = el.checked; render(); toast(c.auto ? 'Automated replies on' : 'Automated replies off. The agent drafts, your team sends.'); },
+  disconnectCh: () => confirmSimple('Disconnect Instagram?', `Sales Agent stops receiving and replying to messages from ${S.d.channels[0].handle}. Conversation history is kept. You can connect it again later.`, 'Disconnect', () => { S.d.channels.shift(); render(); toast('Instagram disconnected'); }),
+  // Conversations
+  cf: (el) => { S.cf = el.dataset.k; $$('[data-act="cf"]').forEach((b) => b.setAttribute('aria-pressed', b === el)); renderConvList(); },
+  openConv: (el) => { S.cur = el.dataset.id; renderConvList(); renderThread(); },
+  take: (el) => { const c = S.d.convs.find((x) => x.id === el.dataset.id); c.state = 'you'; c.msgs.push(['sys', `${S.d.user.name} took over · ${now()} · agent paused for this chat`]); S.cur = c.id; if (S.route !== 'conversations') go('conversations'); else render(); setTimeout(() => $('#reply')?.focus(), 30); toast(`You have ${people[c.id][0]}'s chat. Sales Agent is paused for it.`); },
+  giveBack: () => { const c = S.d.convs.find((x) => x.id === S.cur); c.state = 'agent'; c.msgs.push(['sys', `Handed back to Sales Agent · ${now()}`]); render(); toast('Sales Agent is back on this chat'); },
+  approve: () => { const c = S.d.convs.find((x) => x.id === S.cur); c.msgs.push(['agent', c.draft]); c.draft = null; renderThread(); toast('Sent'); },
+  send: () => { const v = $('#reply').value.trim(); if (!v) return; const c = S.d.convs.find((x) => x.id === S.cur); c.msgs.push(['human', v]); $('#reply').value = ''; renderThread(); $('#reply').focus(); },
+  stage: (el) => { S.stage = el.dataset.s; render(); },
+  af: (el) => { S.af = el.dataset.k; render(); },
+  tryAgent: () => { const q = $('#tryq').value.trim(); $('#tryOut').innerHTML = `<div class="m agent" style="max-width:100%">${/fergana|farg/i.test(q) ? 'Yes, we deliver to Fergana in 2–3 days. Delivery is free on orders over 5,000,000 UZS.' : 'I will check that with the team and a person will follow up shortly.'}<span class="meta">Sales Agent · from approved answers</span></div>`; },
+  // Devices
+  toggleDev: (el) => { const g = +el.dataset.g; S.open[g] = !S.open[g]; render(); },
+  revoke: (el) => { const g = S.d.devices[+el.dataset.g]; confirmType(`Revoke ${g.name}?`, `This computer can no longer use YDeck Desktop with your account${g.pairings.length > 1 ? ` (all ${g.pairings.length} pairings)` : ''}. Presentation files on it are not deleted.`, 'REVOKE', 'Revoke access', () => { S.d.devices.splice(+el.dataset.g, 1); S.open = {}; render(); toast(`${g.name} revoked`); }); },
+  revokeOld: (el) => { const g = S.d.devices[+el.dataset.g], n = g.pairings.length - 1; confirmSimple(`Revoke ${n} older pairing${n > 1 ? 's' : ''}?`, `Keeps the latest pairing of ${g.name} (last active ${g.pairings[0].last}) and removes the ${n} older ones. Nothing changes on the computer.`, `Revoke ${n} older`, () => { g.pairings = g.pairings.slice(0, 1); S.open = {}; render(); toast(`${n} older pairing${n > 1 ? 's' : ''} revoked`); }); },
+  revokeOne: (el) => { const g = S.d.devices[+el.dataset.g]; g.pairings.splice(+el.dataset.p, 1); render(); toast('Pairing revoked'); },
+  pair: () => {
+    modal(`${mHead('Pair a computer', 'Enter the code shown in YDeck Desktop under Connect account.')}<form class="modal-b" id="pairForm"><div class="field"><label for="pairCode">Pairing code</label><input class="input code-in" id="pairCode" maxlength="9" placeholder="ABCD-1234" autocomplete="off"><small>Approve only a request you started yourself. Codes expire after 10 minutes.</small></div></form><div class="modal-f">${btn('Cancel', { act: 'closeModal' })}<button class="btn primary" type="submit" form="pairForm">Continue</button></div>`);
+    $('#pairForm').addEventListener('submit', (e) => {
+      e.preventDefault(); const code = $('#pairCode').value.replace(/[^a-z0-9]/gi, '');
+      if (code.length < 8) { $('#pairCode').focus(); toast('Enter all 8 characters'); return; }
+      $('#modal').innerHTML = `${mHead('Allow this computer?', `Code ${esc(code.slice(0, 4).toUpperCase())}-${esc(code.slice(4, 8).toUpperCase())} matches a request from:`)}<div class="modal-b"><div class="pick" style="cursor:default"><span class="dev-ic">${ico('i-laptop')}</span><span><b>MacBook-Pro-2.local</b><small>macOS · arm64 · YDeck Desktop 0.11.1 · Tashkent</small></span></div><p class="muted" style="margin:0;font-size:13.5px">It will be able to generate presentations with your account and plan.</p></div><div class="modal-f"><button class="btn" type="button" id="pDeny">Deny</button><button class="btn primary" type="button" id="pAllow">Allow</button></div>`;
+      $('#pDeny').addEventListener('click', () => { closeModal(); toast('Pairing denied'); });
+      $('#pAllow').addEventListener('click', () => { const g = S.d.devices.find((x) => x.name === 'MacBook-Pro-2.local'); const p = { id: 'x' + Date.now(), ver: '0.11.1', approved: '1 Oct 2026', last: 'Just now' }; if (g) g.pairings.unshift(p); else S.d.devices.unshift({ name: 'MacBook-Pro-2.local', os: 'macOS · arm64', owner: S.d.user.name, pairings: [p] }); closeModal(); render(); toast('Computer paired. Return to YDeck Desktop.'); });
+    });
+  },
+  // Members
+  invite: () => {
+    modal(`${mHead('Invite people', 'They get an email to join ' + esc(S.d.ws.name) + '.')}<form class="modal-b" id="invForm"><div class="field"><label for="invEmail">Email addresses</label><textarea class="input" id="invEmail" placeholder="aziza@company.uz, bekzod@company.uz"></textarea><small>Separate with commas.</small></div><div class="field"><label for="invRole">Role</label><select class="input" id="invRole"><option>Member</option><option>Admin</option></select></div></form><div class="modal-f">${btn('Cancel', { act: 'closeModal' })}<button class="btn primary" type="submit" form="invForm">Send invites</button></div>`);
+    $('#invForm').addEventListener('submit', (e) => { e.preventDefault(); const em = $('#invEmail').value.split(/[,\s]+/).filter((x) => /.+@.+\..+/.test(x)); if (!em.length) { $('#invEmail').focus(); toast('Enter at least one valid email'); return; } const room = plan().members - S.d.members.length; em.slice(0, room).forEach((x) => S.d.members.push({ n: x.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), e: x, role: $('#invRole').value, st: 'Invited', last: '—' })); closeModal(); render(); toast(em.length > room ? `${room} invite${room === 1 ? '' : 's'} sent; your plan limit was reached` : `${em.length} invite${em.length > 1 ? 's' : ''} sent`); });
+  },
+  role: (el) => { const m = S.d.members[+el.dataset.i]; m.role = el.value; toast(`${m.n} is now ${m.role}`); },
+  removeMember: (el) => { const m = S.d.members[+el.dataset.i]; confirmSimple(m.st === 'Invited' ? `Cancel the invite for ${m.e}?` : `Remove ${m.n}?`, m.st === 'Invited' ? 'The invite link stops working.' : 'They lose access to this workspace immediately. Their past activity stays in the log.', m.st === 'Invited' ? 'Cancel invite' : 'Remove', () => { S.d.members.splice(+el.dataset.i, 1); render(); toast('Done'); }); },
+  // Billing
+  changePlan: (el) => { const k = el.dataset.k, p = PLANS[k], up = Object.keys(PLANS).indexOf(k) > Object.keys(PLANS).indexOf(S.d.ws.plan); confirmSimple(`Switch to ${p.name}?`, up ? `You'll be charged ${p.price}${p.per} from today, prorated for this period.` : `The change applies at the end of the current period. Usage above ${p.name} limits will be blocked.`, `Switch to ${p.name}`, () => { S.d.ws.plan = k; S.d.ws.renew = k === 'free' ? null : '1 Nov 2026'; go('billing'); render(); toast(`You're on ${p.name}`); }, false); },
+  cancelSub: () => confirmSimple('Cancel subscription?', `You keep ${plan().name} until ${S.d.ws.renew}, then move to Free. Members above the Free limit lose access.`, 'Cancel subscription', () => toast(`Subscription ends ${S.d.ws.renew}`)),
+  // Account
+  verifyEmail: () => { modal(`${mHead('Verify your email', `We sent a 6-digit code to ${esc(S.d.user.email)}.`)}<form class="modal-b" id="veForm"><div class="field"><label for="veCode">Code</label><input class="input code-in" id="veCode" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="000000"></div><button class="link" type="button" data-act="toast" data-msg="New code sent">Send a new code</button></form><div class="modal-f">${btn('Cancel', { act: 'closeModal' })}<button class="btn primary" type="submit" form="veForm">Verify</button></div>`); $('#veForm').addEventListener('submit', (e) => { e.preventDefault(); if ($('#veCode').value.replace(/\D/g, '').length !== 6) { toast('Enter the 6-digit code'); return; } S.d.user.verified = true; closeModal(); render(); toast('Email verified'); }); },
+  revokeSessions: () => confirmSimple(`Sign out ${sessionsTotal() - 1} other sessions?`, 'Every browser except this one is signed out. Desktop computers stay paired.', 'Sign out others', () => { S.d.sessions = S.d.sessions.filter((s) => s.current); render(); toast('Other browsers signed out'); }),
+  revokeSession: (el) => { S.d.sessions = S.d.sessions.filter((s) => s.label !== el.dataset.l); render(); toast('Signed out'); },
+  deleteAcct: () => confirmType('Delete your account?', 'Your account is scheduled for deletion in 30 days. You can cancel until then.', 'DELETE', 'Delete account', () => { S.d.user.deletion = '31 Oct 2026'; render(); toast('Account scheduled for deletion on 31 Oct 2026'); }),
+  cancelDelete: () => { S.d.user.deletion = null; render(); toast('Deletion cancelled'); },
+};
+document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type === 'checkbox')) return; const f = A[el.dataset.act]; if (f) f(el, e); });
+document.addEventListener('change', (e) => { const el = e.target.closest('[data-act]'); if (el && (el.tagName === 'SELECT' || el.type === 'checkbox')) A[el.dataset.act]?.(el, e); });
+document.addEventListener('submit', (e) => {
+  if (e.target.id === 'siForm') { e.preventDefault(); A.signinDone(); }
+  if (e.target.id === 'profileForm') { e.preventDefault(); const n = $('#pfName').value.trim(); if (!n) { $('#pfName').focus(); toast('Display name is required'); return; } S.d.user.name = n; S.d.user.first = n.split(' ')[0]; render(); toast('Profile saved'); }
+  if (e.target.id === 'pwForm') { e.preventDefault(); const a = $('#pwNew').value, b = $('#pwNew2').value, err = $('#pwErr'); const msg = a.length < 10 ? 'Use at least 10 characters.' : a !== b ? "The passwords don't match." : ''; if (msg) { err.textContent = msg; err.hidden = false; $('#pwNew').focus(); return; } const had = S.d.user.hasPassword; S.d.user.hasPassword = true; render(); toast(had ? 'Password changed' : 'Password set'); }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { if (!$('#modalRoot').hidden) closeModal(); else { closePops(); $('#app').classList.remove('side-open'); } }
+  if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('#q').focus(); }
+  if (e.key === 'Enter' && e.target.id === 'reply') A.send();
+  if (e.key === 'Tab' && !$('#modalRoot').hidden) { const f = $$('#modal button:not(:disabled), #modal input:not(:disabled), #modal select, #modal textarea, #modal a'); if (!f.length) return; const first = f[0], last = f[f.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }
+});
+$('#q').addEventListener('input', () => { S.q = $('#q').value; const b = S.route.split('/')[0]; if (b === 'conversations') renderConvList(); else if (b === 'leads') render(); else if (S.q && S.d.convs.length) go('conversations'); });
+
+// Init
+const h = location.hash.slice(1); S.route = ROUTES[h] ? h : 'home';
+render();
+})();
+</script>

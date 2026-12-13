@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AccountDesktopDevice } from "@/src/api/types";
+import { translator } from "@/src/i18n/translate";
 import { getDesktopConnectionSummary, normalizePortalMediaUrl } from "@/src/lib/desktop-portal";
 
 function device(input: Partial<AccountDesktopDevice> & Pick<AccountDesktopDevice, "id">): AccountDesktopDevice {
@@ -16,7 +17,9 @@ test("Desktop connection summary reports the latest active device", () => {
   assert.equal(summary.state, "connected");
   assert.equal(summary.activeCount, 2);
   assert.equal(summary.latestDevice?.id, "latest");
-  assert.match(summary.title, /2 Desktop devices connected/);
+  assert.match(translator("en").tm(summary.title), /2 Desktop devices connected/);
+  // The line under it is the computer's own name, not a sentence of ours.
+  assert.deepEqual(summary.detail, { text: "Studio Mac" });
 });
 
 test("Desktop connection summary distinguishes unavailable, revoked, and empty states", () => {

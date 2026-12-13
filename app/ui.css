@@ -1,0 +1,1925 @@
+/* =============================================================================
+   YDeck console design system
+
+   Styles for components/ui/index.tsx. Every value resolves from app/tokens.css,
+   so dark mode and any rebrand are a token change — there is deliberately not
+   one literal colour in this file.
+   ========================================================================== */
+
+.ui-mono {
+  font-family: var(--yd-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-spin {
+  animation: ui-spin 0.9s linear infinite;
+}
+
+@keyframes ui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-spin {
+    animation-duration: 3s;
+  }
+}
+
+/* --- Button ------------------------------------------------------------- */
+
+.ui-btn {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--yd-radius-md);
+  cursor: pointer;
+  display: inline-flex;
+  font-family: inherit;
+  font-size: var(--yd-text-md);
+  font-weight: var(--yd-weight-semibold);
+  gap: var(--yd-space-2);
+  justify-content: center;
+  min-height: 42px;
+  padding-inline: var(--yd-space-4);
+  transition:
+    background-color var(--yd-duration) var(--yd-ease),
+    border-color var(--yd-duration) var(--yd-ease),
+    color var(--yd-duration) var(--yd-ease);
+  white-space: nowrap;
+}
+
+.ui-btn--sm {
+  font-size: var(--yd-text-sm);
+  min-height: 34px;
+  padding-inline: var(--yd-space-3);
+}
+
+.ui-btn:focus-visible {
+  outline: 2px solid var(--yd-focus);
+  outline-offset: 2px;
+}
+
+/* A disabled control must look unavailable, not merely faded: the cursor and
+   the colour change together so the state survives greyscale. */
+.ui-btn:disabled {
+  background: var(--yd-surface-subtle);
+  border-color: var(--yd-line);
+  color: var(--yd-faint);
+  cursor: not-allowed;
+}
+
+.ui-btn--primary {
+  background: var(--yd-accent);
+  border-color: var(--yd-accent);
+  color: var(--yd-on-accent);
+}
+
+.ui-btn--primary:hover:not(:disabled) {
+  background: var(--yd-accent-hover);
+  border-color: var(--yd-accent-hover);
+}
+
+.ui-btn--secondary {
+  background: var(--yd-surface);
+  border-color: var(--yd-line-strong);
+  color: var(--yd-ink);
+}
+
+.ui-btn--secondary:hover:not(:disabled) {
+  background: var(--yd-surface-subtle);
+}
+
+.ui-btn--danger {
+  background: var(--yd-surface);
+  border-color: var(--yd-line-strong);
+  color: var(--yd-crit);
+}
+
+.ui-btn--danger:hover:not(:disabled) {
+  background: var(--yd-crit-bg);
+  border-color: var(--yd-crit);
+}
+
+.ui-btn--danger-solid {
+  background: var(--yd-crit);
+  border-color: var(--yd-crit);
+  color: var(--yd-surface);
+}
+
+.ui-btn--ghost {
+  background: transparent;
+  color: var(--yd-muted);
+}
+
+.ui-btn--ghost:hover:not(:disabled) {
+  background: var(--yd-surface-subtle);
+  color: var(--yd-ink);
+}
+
+/* --- Status pill ---------------------------------------------------------
+   The dot is reinforcement, never the signal: the label always carries the
+   meaning in words. */
+
+/* Sentence case, not uppercase. These read as short status sentences ("Needs a
+   channel", "Not receiving messages"); uppercasing them costs legibility at
+   11.5px and makes every state look like an alarm. */
+.ui-pill {
+  align-items: center;
+  border-radius: var(--yd-radius-full);
+  display: inline-flex;
+  font-family: var(--yd-font-mono);
+  font-size: 11.5px;
+  font-weight: var(--yd-weight-medium);
+  gap: 6px;
+  line-height: 1;
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+
+.ui-pill__dot {
+  background: currentColor;
+  border-radius: 50%;
+  flex: none;
+  height: 6px;
+  width: 6px;
+}
+
+.ui-pill--ok { background: var(--yd-ok-bg); color: var(--yd-ok); }
+.ui-pill--warn { background: var(--yd-warn-bg); color: var(--yd-warn); }
+.ui-pill--crit { background: var(--yd-crit-bg); color: var(--yd-crit); }
+.ui-pill--idle { background: var(--yd-idle-bg); color: var(--yd-idle); }
+
+.ui-pill--idle .ui-pill__dot {
+  background: transparent;
+  border: 1.5px solid currentColor;
+}
+.ui-pill--info { background: var(--yd-info-bg); color: var(--yd-info); }
+
+.ui-next {
+  border: 1px dashed var(--yd-line-strong);
+  border-radius: var(--yd-radius-full);
+  color: var(--yd-muted);
+  font-family: var(--yd-font-mono);
+  font-size: var(--yd-text-2xs);
+  letter-spacing: var(--yd-tracking-label);
+  margin-left: var(--yd-space-2);
+  padding: 2px 8px;
+  text-transform: uppercase;
+}
+
+/* --- Card ----------------------------------------------------------------- */
+
+.ui-card {
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-line);
+  border-radius: var(--yd-radius-xl);
+  box-shadow: var(--yd-shadow-sm);
+  padding: var(--yd-card-pad);
+}
+
+.ui-card__head {
+  align-items: flex-start;
+  display: flex;
+  gap: var(--yd-space-3);
+  justify-content: space-between;
+  margin-bottom: var(--yd-space-4);
+}
+
+.ui-card__head h3 {
+  color: var(--yd-ink);
+  font-size: var(--yd-text-lg);
+  font-weight: var(--yd-weight-bold);
+  margin: 0;
+}
+
+.ui-card__head p {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+  margin: 4px 0 0;
+}
+
+.ui-card__end {
+  flex: none;
+}
+
+/* --- Headers -------------------------------------------------------------- */
+
+.ui-page-head {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--yd-space-4);
+  justify-content: space-between;
+  margin-bottom: var(--yd-space-6);
+}
+
+.ui-page-head h1 {
+  color: var(--yd-ink);
+  font-size: var(--yd-text-3xl);
+  font-weight: var(--yd-weight-bold);
+  letter-spacing: var(--yd-tracking-tight);
+  line-height: var(--yd-leading-tight);
+  margin: 0;
+}
+
+.ui-page-head p {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-md);
+  margin: 6px 0 0;
+  max-width: 70ch;
+}
+
+.ui-page-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--yd-space-2);
+}
+
+.ui-section-head {
+  align-items: center;
+  display: flex;
+  gap: var(--yd-space-3);
+  justify-content: space-between;
+  margin-bottom: var(--yd-space-3);
+}
+
+.ui-section-head h2 {
+  align-items: center;
+  color: var(--yd-muted);
+  display: flex;
+  font-family: var(--yd-font-mono);
+  font-size: var(--yd-text-xs);
+  font-weight: var(--yd-weight-medium);
+  letter-spacing: var(--yd-tracking-label);
+  margin: 0;
+  text-transform: uppercase;
+}
+
+/* --- Tabs ----------------------------------------------------------------- */
+
+.ui-tabs {
+  border-bottom: 1px solid var(--yd-line);
+  display: flex;
+  gap: var(--yd-space-1);
+  margin-bottom: var(--yd-space-6);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ui-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ui-tab {
+  border-bottom: 2px solid transparent;
+  color: var(--yd-muted);
+  font-size: var(--yd-text-md);
+  font-weight: var(--yd-weight-semibold);
+  padding: var(--yd-space-3) var(--yd-space-3);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ui-tab:hover {
+  color: var(--yd-ink);
+}
+
+.ui-tab[aria-current="page"] {
+  border-bottom-color: var(--yd-accent);
+  color: var(--yd-accent-strong);
+}
+
+/* --- Empty state ----------------------------------------------------------- */
+
+.ui-empty {
+  align-items: center;
+  border: 1px dashed var(--yd-line-strong);
+  border-radius: var(--yd-radius-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--yd-space-2);
+  padding: var(--yd-space-8) var(--yd-space-6);
+  text-align: center;
+}
+
+.ui-empty__icon {
+  align-items: center;
+  background: var(--yd-surface-sunken);
+  border-radius: var(--yd-radius-lg);
+  color: var(--yd-accent-strong);
+  display: inline-flex;
+  height: 44px;
+  justify-content: center;
+  margin-bottom: var(--yd-space-1);
+  width: 44px;
+}
+
+.ui-empty h3 {
+  color: var(--yd-ink);
+  font-size: var(--yd-text-lg);
+  font-weight: var(--yd-weight-bold);
+  margin: 0;
+}
+
+.ui-empty p {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-md);
+  margin: 0;
+  max-width: 56ch;
+}
+
+.ui-empty__action {
+  margin-top: var(--yd-space-2);
+}
+
+/* --- Alert ----------------------------------------------------------------- */
+
+.ui-alert {
+  align-items: flex-start;
+  border: 1px solid;
+  border-radius: var(--yd-radius-lg);
+  display: flex;
+  gap: var(--yd-space-3);
+  padding: var(--yd-space-4);
+}
+
+.ui-alert__icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.ui-alert__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ui-alert__body strong {
+  font-size: var(--yd-text-md);
+  font-weight: var(--yd-weight-bold);
+}
+
+.ui-alert__body span {
+  font-size: var(--yd-text-sm);
+  line-height: var(--yd-leading-normal);
+}
+
+.ui-alert__action {
+  flex: none;
+  margin-left: auto;
+}
+
+.ui-alert--info { background: var(--yd-info-bg); border-color: var(--yd-info); color: var(--yd-info); }
+.ui-alert--warn { background: var(--yd-warn-bg); border-color: var(--yd-warn); color: var(--yd-warn); }
+.ui-alert--crit { background: var(--yd-crit-bg); border-color: var(--yd-crit); color: var(--yd-crit); }
+.ui-alert--ok { background: var(--yd-ok-bg); border-color: var(--yd-ok); color: var(--yd-ok); }
+
+.ui-alert__body span {
+  color: var(--yd-ink);
+}
+
+/* --- Error details ---------------------------------------------------------- */
+
+.ui-details {
+  font-size: var(--yd-text-sm);
+  margin-top: var(--yd-space-3);
+}
+
+.ui-details summary {
+  color: var(--yd-muted);
+  cursor: pointer;
+  font-weight: var(--yd-weight-semibold);
+  padding: var(--yd-space-1) 0;
+}
+
+.ui-details summary:focus-visible {
+  outline: 2px solid var(--yd-focus);
+  outline-offset: 2px;
+}
+
+.ui-details dl {
+  display: grid;
+  gap: var(--yd-space-2);
+  margin: var(--yd-space-2) 0 0;
+}
+
+.ui-details dl > div {
+  display: grid;
+  gap: 2px;
+}
+
+.ui-details dt {
+  color: var(--yd-faint);
+  font-size: var(--yd-text-xs);
+}
+
+.ui-details dd {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-xs);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* --- Meter ------------------------------------------------------------------ */
+
+.ui-meter {
+  display: grid;
+  gap: var(--yd-space-2);
+}
+
+.ui-meter__top {
+  display: flex;
+  justify-content: space-between;
+}
+
+.ui-meter__top span {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+}
+
+.ui-meter__top strong {
+  color: var(--yd-ink);
+  font-size: var(--yd-text-sm);
+  font-weight: var(--yd-weight-semibold);
+}
+
+.ui-meter__track {
+  background: var(--yd-tile-off);
+  border-radius: var(--yd-radius-full);
+  height: 7px;
+  overflow: hidden;
+}
+
+.ui-meter__fill {
+  background: var(--yd-accent);
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+}
+
+.ui-meter__fill.is-near {
+  background: var(--yd-warn);
+}
+
+/* --- Key / value, avatar, table ---------------------------------------------- */
+
+.ui-kv {
+  display: grid;
+  gap: 2px;
+}
+
+.ui-kv dt {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-xs);
+}
+
+.ui-kv dd {
+  color: var(--yd-ink);
+  font-size: var(--yd-text-md);
+  font-weight: var(--yd-weight-semibold);
+  margin: 0;
+}
+
+.ui-avatar {
+  align-items: center;
+  background: var(--yd-surface-sunken);
+  border-radius: 50%;
+  color: var(--yd-accent-strong);
+  display: inline-flex;
+  flex: none;
+  font-weight: var(--yd-weight-bold);
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ui-avatar img {
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.ui-table-wrap {
+  border: 1px solid var(--yd-line);
+  border-radius: var(--yd-radius-lg);
+  overflow-x: auto;
+}
+
+.ui-table-wrap:focus-visible {
+  outline: 2px solid var(--yd-focus);
+  outline-offset: 2px;
+}
+
+.ui-table {
+  border-collapse: collapse;
+  min-width: 100%;
+  width: max-content;
+}
+
+.ui-table th,
+.ui-table td {
+  padding: var(--yd-space-3) var(--yd-space-4);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ui-table th {
+  color: var(--yd-muted);
+  font-family: var(--yd-font-mono);
+  font-size: var(--yd-text-2xs);
+  font-weight: var(--yd-weight-medium);
+  letter-spacing: var(--yd-tracking-label);
+  text-transform: uppercase;
+}
+
+.ui-table tbody tr {
+  border-top: 1px solid var(--yd-line);
+}
+
+.ui-table td {
+  color: var(--yd-ink);
+  font-size: var(--yd-text-md);
+}
+
+/* --- Skeleton ----------------------------------------------------------------- */
+
+.ui-skeleton {
+  display: grid;
+  gap: var(--yd-space-2);
+}
+
+.ui-skeleton span {
+  background: linear-gradient(90deg, var(--yd-surface-subtle), var(--yd-surface-sunken), var(--yd-surface-subtle));
+  background-size: 200% 100%;
+  animation: ui-shimmer 1.4s ease-in-out infinite;
+  border-radius: var(--yd-radius-sm);
+  display: block;
+  height: 14px;
+}
+
+.ui-skeleton span:last-child {
+  width: 60%;
+}
+
+@keyframes ui-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-skeleton span {
+    animation: none;
+  }
+}
+
+/* --- Switch --------------------------------------------------------------------- */
+
+.ui-switch {
+  align-items: flex-start;
+  display: flex;
+  gap: var(--yd-space-3);
+}
+
+.ui-switch__control {
+  background: var(--yd-line-strong);
+  border: 0;
+  border-radius: var(--yd-radius-full);
+  cursor: pointer;
+  flex: none;
+  height: 24px;
+  margin-top: 2px;
+  padding: 3px;
+  position: relative;
+  transition: background-color var(--yd-duration) var(--yd-ease);
+  width: 42px;
+}
+
+.ui-switch__control[aria-checked="true"] {
+  background: var(--yd-accent);
+}
+
+.ui-switch__control:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.ui-switch__control:focus-visible {
+  outline: 2px solid var(--yd-focus);
+  outline-offset: 2px;
+}
+
+.ui-switch__thumb {
+  background: var(--yd-surface);
+  border-radius: 50%;
+  display: block;
+  height: 18px;
+  transition: transform var(--yd-duration) var(--yd-ease);
+  width: 18px;
+}
+
+.ui-switch__control[aria-checked="true"] .ui-switch__thumb {
+  transform: translateX(18px);
+}
+
+.ui-switch__text {
+  cursor: pointer;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ui-switch__text strong {
+  color: var(--yd-ink);
+  font-size: var(--yd-text-md);
+  font-weight: var(--yd-weight-semibold);
+}
+
+.ui-switch__text small {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+  line-height: var(--yd-leading-normal);
+}
+
+/* --- Dialog ---------------------------------------------------------------------- */
+
+.ui-backdrop {
+  align-items: center;
+  background: rgba(14, 22, 48, 0.46);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: var(--yd-space-4);
+  position: fixed;
+  z-index: var(--yd-z-modal);
+}
+
+.ui-dialog {
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-line);
+  border-radius: var(--yd-radius-xl);
+  box-shadow: var(--yd-shadow-pop);
+  max-width: 460px;
+  padding: var(--yd-space-6);
+  width: 100%;
+}
+
+.ui-dialog h2 {
+  color: var(--yd-ink);
+  font-size: var(--yd-text-xl);
+  font-weight: var(--yd-weight-bold);
+  margin: 0;
+}
+
+.ui-dialog__body {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-md);
+  line-height: var(--yd-leading-normal);
+  margin-top: var(--yd-space-3);
+}
+
+.ui-dialog__confirm {
+  display: grid;
+  gap: var(--yd-space-2);
+  margin-top: var(--yd-space-4);
+}
+
+.ui-dialog__confirm span {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+}
+
+.ui-dialog__confirm input {
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-line-control);
+  border-radius: var(--yd-radius-md);
+  color: var(--yd-ink);
+  font-family: var(--yd-font-mono);
+  min-height: 42px;
+  padding-inline: var(--yd-space-3);
+}
+
+.ui-dialog__confirm input:focus-visible {
+  border-color: var(--yd-accent);
+  outline: 2px solid var(--yd-focus-ring);
+  outline-offset: 1px;
+}
+
+.ui-dialog__actions {
+  display: flex;
+  gap: var(--yd-space-2);
+  justify-content: flex-end;
+  margin-top: var(--yd-space-6);
+}
+
+/* --- Toast ------------------------------------------------------------------------ */
+
+.ui-toast-wrap {
+  bottom: var(--yd-space-6);
+  display: flex;
+  justify-content: center;
+  left: 0;
+  pointer-events: none;
+  position: fixed;
+  right: 0;
+  z-index: var(--yd-z-toast);
+}
+
+.ui-toast {
+  align-items: center;
+  background: var(--yd-ink);
+  border-radius: var(--yd-radius-full);
+  box-shadow: var(--yd-shadow-pop);
+  color: var(--yd-surface);
+  display: flex;
+  font-size: var(--yd-text-md);
+  gap: var(--yd-space-2);
+  padding: var(--yd-space-3) var(--yd-space-5);
+  pointer-events: auto;
+}
+
+.ui-toast button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  opacity: 0.75;
+  padding: 2px;
+}
+
+.ui-toast button:hover {
+  opacity: 1;
+}
+
+/* --- Small utilities --------------------------------------------------------- */
+
+.ui-tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-link {
+  align-items: center;
+  color: var(--yd-link);
+  display: inline-flex;
+  font-size: var(--yd-text-sm);
+  gap: 4px;
+  text-decoration: none;
+}
+
+.ui-link:hover {
+  text-decoration: underline;
+}
+
+/* --- Settings rows -----------------------------------------------------------
+   One labelled fact with an optional status and action. Settings had its own
+   row shape per page; this is the single one every page now uses. */
+
+.ui-rows {
+  display: grid;
+}
+
+.ui-rows > .ui-row + .ui-row,
+.ui-card > .ui-row + .ui-row {
+  border-top: 1px solid var(--yd-line);
+}
+
+.ui-row {
+  align-items: center;
+  display: grid;
+  gap: var(--yd-space-3);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: var(--yd-space-4) var(--yd-space-5);
+}
+
+.ui-row:not(:has(.ui-row__icon)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.ui-row__icon {
+  align-items: center;
+  background: var(--yd-surface-sunken);
+  border-radius: var(--yd-radius-md);
+  color: var(--yd-accent-strong);
+  display: grid;
+  flex: none;
+  height: 34px;
+  place-items: center;
+  width: 34px;
+}
+
+.ui-row__icon--ok { color: var(--yd-ok); }
+.ui-row__icon--warn { color: var(--yd-warn); }
+.ui-row__icon--crit { color: var(--yd-crit); }
+.ui-row__icon--idle { color: var(--yd-muted); }
+
+.ui-row__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ui-row__label {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-xs);
+}
+
+.ui-row__body strong {
+  font-weight: var(--yd-weight-plus);
+  overflow-wrap: anywhere;
+}
+
+.ui-row__body small {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+}
+
+.ui-row__end {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--yd-space-2);
+  justify-content: flex-end;
+}
+
+@media (max-width: 680px) {
+  .ui-row,
+  .ui-row:not(:has(.ui-row__icon)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ui-row__end {
+    justify-content: flex-start;
+  }
+}
+
+/* --- Danger zone -------------------------------------------------------------
+   Destructive actions stay collapsed. The summary states what is inside rather
+   than shouting; the colour appears once it is open and relevant. */
+
+.ui-danger {
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-line);
+  border-radius: var(--yd-radius-lg);
+}
+
+.ui-danger > summary {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: var(--yd-space-3);
+  justify-content: space-between;
+  list-style: none;
+  padding: var(--yd-space-4) var(--yd-space-5);
+}
+
+.ui-danger > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ui-danger > summary:hover {
+  background: var(--yd-surface-subtle);
+}
+
+.ui-danger > summary:focus-visible {
+  outline: 2px solid var(--yd-focus);
+  outline-offset: -2px;
+}
+
+.ui-danger summary span {
+  display: grid;
+  gap: 2px;
+}
+
+.ui-danger summary strong {
+  color: var(--yd-crit);
+  font-weight: var(--yd-weight-plus);
+}
+
+.ui-danger summary small {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+}
+
+.ui-danger[open] > summary {
+  border-bottom: 1px solid var(--yd-line);
+}
+
+.ui-danger[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+.ui-danger__body {
+  display: grid;
+  gap: var(--yd-space-4);
+  padding: var(--yd-space-5);
+}
+
+/* --- Dialog extras ----------------------------------------------------------- */
+
+.ui-dialog__heading {
+  display: grid;
+  gap: 4px;
+}
+
+.ui-dialog__heading p {
+  color: var(--yd-muted);
+  margin: 0;
+}
+
+.ui-dialog__close {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: var(--yd-radius-sm);
+  color: var(--yd-muted);
+  cursor: pointer;
+  display: grid;
+  height: 32px;
+  justify-self: end;
+  place-items: center;
+  width: 32px;
+}
+
+.ui-dialog__close:hover {
+  background: var(--yd-surface-subtle);
+  color: var(--yd-ink);
+}
+
+/* --- Form fields -------------------------------------------------------------
+   Settings used `account-field` with its own control styling. One field shape
+   now, matching the mock: label above, control, then hint or error. */
+
+.ui-field {
+  display: grid;
+  gap: 6px;
+}
+
+.ui-field > span {
+  font-size: 13.5px;
+  font-weight: var(--yd-weight-semibold);
+}
+
+.ui-field input,
+.ui-field select,
+.ui-field textarea {
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-line-control);
+  border-radius: var(--yd-radius-md);
+  color: var(--yd-ink);
+  font: inherit;
+  padding: 9px 12px;
+  width: 100%;
+}
+
+.ui-field textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+
+.ui-field input:focus-visible,
+.ui-field select:focus-visible,
+.ui-field textarea:focus-visible {
+  border-color: var(--yd-accent);
+  outline: 2px solid var(--yd-focus);
+  outline-offset: 0;
+}
+
+.ui-field input::placeholder,
+.ui-field textarea::placeholder {
+  /* Muted, not faint: placeholder text still has to clear 4.5:1. */
+  color: var(--yd-muted);
+}
+
+.ui-field input:disabled,
+.ui-field select:disabled {
+  background: var(--yd-surface-sunken);
+  color: var(--yd-muted);
+  cursor: not-allowed;
+}
+
+/* A control with a trailing affordance (show/hide password, a unit, a copy
+   button) keeps one focus ring around the pair rather than two. */
+.ui-field__control {
+  align-items: center;
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-line-control);
+  border-radius: var(--yd-radius-md);
+  display: flex;
+  gap: 4px;
+  padding-right: 6px;
+}
+
+.ui-field__control:focus-within {
+  border-color: var(--yd-accent);
+  outline: 2px solid var(--yd-focus);
+}
+
+.ui-field__control input {
+  border: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-field__control input:focus-visible {
+  outline: none;
+}
+
+.ui-field small {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-xs);
+}
+
+.ui-field strong[role="alert"] {
+  color: var(--yd-crit);
+  font-size: var(--yd-text-sm);
+  font-weight: var(--yd-weight-semibold);
+}
+
+/* --- Coming soon -------------------------------------------------------------
+   Providers that are planned but not built. Dashed and muted so they read as
+   "not yet" at a glance; no date is implied, because there isn't one. */
+
+.ch-soon {
+  margin-top: var(--yd-space-6);
+}
+
+.ch-soon__grid {
+  display: grid;
+  gap: var(--yd-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.ch-soon__item {
+  align-items: center;
+  border: 1px dashed var(--yd-line-strong);
+  border-radius: var(--yd-radius-lg);
+  color: var(--yd-muted);
+  display: flex;
+  font-size: var(--yd-text-sm);
+  gap: var(--yd-space-3);
+  padding: var(--yd-space-4);
+}
+
+.ch-soon__ic {
+  align-items: center;
+  border-radius: var(--yd-radius-md);
+  color: #fff;
+  display: grid;
+  flex: none;
+  height: 34px;
+  /* Faded: the brand colour identifies the provider without suggesting it works. */
+  opacity: 0.55;
+  place-items: center;
+  width: 34px;
+}
+
+.ch-soon__item b {
+  color: var(--yd-ink);
+  display: block;
+  font-weight: var(--yd-weight-semibold);
+}
+
+/* --- Editable pill -----------------------------------------------------------
+   A stage the user can change, without replacing the pill with a select on
+   every row: the colour is what makes that column readable at a glance.
+
+   Lives here, not in app/console.css — that file is generated from the mock by
+   scripts/port-console-css.mjs and anything hand-added to it is discarded on
+   the next run. */
+.console .pill-btn {
+  background: none;
+  border: 0;
+  border-radius: var(--yd-radius-full);
+  cursor: pointer;
+  padding: 0;
+}
+
+.console .pill-btn:hover .pill {
+  box-shadow: 0 0 0 2px var(--yd-line-strong);
+}
+
+.console .pill-btn:focus-visible {
+  outline: 2px solid var(--yd-focus);
+  outline-offset: 2px;
+}
+
+.console .pill-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* --- Lead provenance and worklist -------------------------------------------
+   A value the agent read out of a conversation must not look like one a
+   colleague checked and entered. The marker is quiet but always present. */
+.console .from-chat {
+  align-items: baseline;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.console .from-chat em {
+  background: var(--yd-info-bg);
+  border-radius: var(--yd-radius-full);
+  color: var(--yd-info);
+  font-family: var(--yd-font-mono);
+  font-size: 10.5px;
+  font-style: normal;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
+/* The next action sits under the customer, where the eye already is. */
+.console .lead-next {
+  align-items: center;
+  color: var(--yd-ink);
+  display: flex;
+  gap: 5px;
+  font-size: var(--yd-text-sm);
+  margin-top: 2px;
+}
+
+/* The agent's line is a suggestion from reading the chat, not an instruction
+   from a colleague, so it reads in the quieter colour. */
+.console .lead-next--agent {
+  color: var(--yd-muted);
+}
+
+.console .lead-waiting {
+  color: var(--yd-warn);
+  display: block;
+  font-size: var(--yd-text-xs);
+  margin-top: 2px;
+}
+
+/* --- Conversation summary ----------------------------------------------------
+   The agent's reading of the thread, above the thread. Styled as a note rather
+   than a message so it is never mistaken for something sent to the customer. */
+.console .conv-summary {
+  background: var(--yd-surface-subtle);
+  border-bottom: 1px solid var(--yd-line);
+  display: grid;
+  gap: 4px;
+  padding: 12px 18px;
+}
+
+.console .conv-summary__head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--yd-text-sm);
+}
+
+.console .conv-summary__head .muted {
+  font-size: var(--yd-text-xs);
+}
+
+.console .conv-summary p {
+  color: var(--yd-ink);
+  font-size: var(--yd-text-sm);
+  margin: 0;
+  max-width: 80ch;
+}
+
+/* --- Reply window ------------------------------------------------------------
+   Sits directly above the composer: the point is to be read before anyone
+   types, not after a send fails. */
+.console .reply-window {
+  align-items: center;
+  background: var(--yd-warn-bg);
+  border-top: 1px solid var(--yd-line);
+  color: var(--yd-warn);
+  display: flex;
+  font-size: var(--yd-text-sm);
+  gap: 8px;
+  margin: 0;
+  padding: 10px 18px;
+}
+
+/* --- Agent setup --------------------------------------------------------------
+   Additions for the settings the server's agent-setup routes brought: texts in
+   four languages, hours per weekday, the readiness list and the test reply. */
+
+/* Readiness links jump to a card; keep the card clear of the sticky top bar. */
+.console .setup-grid .card {
+  scroll-margin-top: 80px;
+}
+
+.console .setup-grid {
+  margin-top: 16px;
+}
+
+.console .setup-notice {
+  box-shadow: var(--yd-shadow-pop);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+/* Where a checklist action landed. Fades by itself; the class is removed
+   after two seconds. An outline plus a soft fill, so it reads on a card, in a
+   table header and around a single input alike. */
+.console .setup-highlight {
+  animation: setup-highlight 2s ease-out;
+  border-radius: var(--yd-radius-md);
+  outline: 2px solid var(--yd-focus);
+  outline-offset: 6px;
+}
+
+@keyframes setup-highlight {
+  0%, 70% { background-color: var(--yd-info-bg); }
+  100% { background-color: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .console .setup-highlight {
+    animation: none;
+    background-color: var(--yd-info-bg);
+  }
+}
+
+/* A switch that lives in a card header, with its label beside it. */
+.console .setup-switch {
+  font-size: var(--yd-text-sm);
+  font-weight: 600;
+}
+
+.console .setup-lead {
+  font-size: var(--yd-text-sm);
+  margin: 0;
+}
+
+.console .loc-text__state {
+  border-radius: var(--yd-radius-full);
+  font-family: var(--yd-font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  margin-left: 8px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.console .loc-text__state--suggested {
+  background: var(--yd-warn-bg);
+  color: var(--yd-warn);
+}
+
+.console .loc-text__state--saved {
+  background: var(--yd-ok-bg);
+  color: var(--yd-ok);
+}
+
+.console .loc-text__acts small {
+  align-self: center;
+}
+
+.console .readiness__meter {
+  min-width: 180px;
+}
+
+.console .setup-chips {
+  margin-bottom: 0;
+}
+
+.console .setup-num {
+  flex: none;
+  width: 84px;
+}
+
+.console .loc-text__langs {
+  flex-wrap: wrap;
+  justify-self: start;
+}
+
+.console .loc-text__langs button {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+/* Marks a language whose text has been edited and not saved yet. */
+.console .loc-text__dot {
+  background: var(--yd-warn);
+  border-radius: 50%;
+  height: 6px;
+  width: 6px;
+}
+
+.console .loc-text__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.console .field small.loc-text__error {
+  color: var(--yd-crit);
+}
+
+.console .hours {
+  border: 1px solid var(--yd-line);
+  border-radius: var(--yd-radius-lg);
+  display: grid;
+}
+
+/* The day and its switch share a line; the time ranges sit under them. The
+   card is a narrow column, and two time inputs do not fit beside a day name. */
+.console .hours__day {
+  align-items: center;
+  border-bottom: 1px solid var(--yd-line);
+  display: grid;
+  gap: 8px 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 8px 12px;
+}
+
+.console .hours__day:last-child {
+  border-bottom: 0;
+}
+
+.console .field .hours__name {
+  font-size: var(--yd-text-sm);
+  font-weight: 600;
+}
+
+.console .hours__state {
+  align-items: center;
+  display: flex;
+  font-size: var(--yd-text-sm);
+  gap: 8px;
+}
+
+.console .hours__slots {
+  display: grid;
+  font-size: var(--yd-text-sm);
+  gap: 6px;
+  grid-column: 1 / -1;
+}
+
+.console .hours__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.console .hours__slot {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.console .hours__slot .input {
+  padding: 5px 8px;
+  width: auto;
+}
+
+.console .hours__slot .icon-btn {
+  height: 28px;
+  width: 28px;
+}
+
+.console .field small.hours__warn {
+  color: var(--yd-warn);
+}
+
+.console .table-map__header {
+  align-items: center;
+  display: flex;
+  font-size: var(--yd-text-sm);
+  gap: 8px;
+}
+
+.console .table-map__sample {
+  border: 1px solid var(--yd-line);
+  border-radius: var(--yd-radius-lg);
+  max-height: 220px;
+  overflow: auto;
+}
+
+.console .table-map__sample th small {
+  color: var(--yd-info);
+  display: block;
+  font-weight: 500;
+}
+
+/* --- Lead tags -----------------------------------------------------------------
+   Set by the agent from what the customer wrote. "Ready to buy" is the one the
+   team acts on, so it reads as a positive marker beside the name. */
+.console .lead-tag {
+  background: var(--yd-ok-bg);
+  border-radius: var(--yd-radius-full);
+  color: var(--yd-ok);
+  font-family: var(--yd-font-mono);
+  font-size: 10.5px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
+.console .lead-lost {
+  color: var(--yd-muted);
+  display: block;
+  font-size: var(--yd-text-xs);
+  margin-top: 3px;
+}
+
+/* --- Readiness: four steps, then what is optional -----------------------------
+   Numbered, because they happen in order. A done step keeps its place with a
+   tick; an optional setting is a row with a state, never a checkbox. */
+.console .readiness__steps {
+  counter-reset: none;
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+}
+
+.console .readiness__steps li {
+  align-items: center;
+  border-radius: var(--yd-radius-md);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 12px;
+}
+
+.console .readiness__num {
+  align-items: center;
+  background: var(--yd-info-bg);
+  border-radius: 50%;
+  color: var(--yd-info);
+  display: inline-flex;
+  font: 600 13px var(--yd-font-mono);
+  height: 28px;
+  justify-content: center;
+  width: 28px;
+}
+
+.console .readiness__steps li.done .readiness__num {
+  background: var(--yd-ok);
+  color: #fff;
+}
+
+.console .readiness__body b {
+  display: block;
+  font-weight: 650;
+}
+
+.console .readiness__body p {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+  margin: 0;
+}
+
+.console .readiness__bar {
+  margin-top: 8px;
+  max-width: 360px;
+}
+
+.console .readiness__optional {
+  border-top: 1px solid var(--yd-line);
+  padding: 4px 18px 12px;
+}
+
+.console .readiness__optional summary {
+  align-items: center;
+  color: var(--yd-muted);
+  cursor: pointer;
+  display: flex;
+  font-size: var(--yd-text-sm);
+  font-weight: 600;
+  gap: 6px;
+  list-style: none;
+  padding: 10px 0;
+}
+
+.console .readiness__optional summary::-webkit-details-marker {
+  display: none;
+}
+
+.console .readiness__optional summary .ic {
+  transition: transform 0.15s;
+  transform: rotate(-90deg);
+}
+
+.console .readiness__optional[open] summary .ic {
+  transform: none;
+}
+
+.console .readiness__optional p {
+  font-size: var(--yd-text-sm);
+  margin: 0 0 6px;
+}
+
+.console .readiness__optional ul {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.console .readiness__optional li {
+  align-items: center;
+  border-top: 1px solid var(--yd-line);
+  display: grid;
+  font-size: var(--yd-text-sm);
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  padding: 9px 0;
+}
+
+/* --- What the agent learned -----------------------------------------------------
+   Money first, on a tinted ground: it is the one thing on the page that is the
+   owner's to do. */
+.console .kfacts {
+  border-bottom: 1px solid var(--yd-line);
+}
+
+.console .kfacts__group {
+  border-bottom: 1px solid var(--yd-line);
+  padding: 14px 18px;
+  scroll-margin-top: 80px;
+}
+
+.console .kfacts__group:last-child {
+  border-bottom: 0;
+}
+
+.console .kfacts__group--confirm {
+  background: color-mix(in srgb, var(--yd-warn-bg) 45%, transparent);
+}
+
+.console .kfacts__group header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+}
+
+.console .kfacts__group h3 {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.console .kfacts__group header p {
+  color: var(--yd-muted);
+  flex-basis: 100%;
+  font-size: var(--yd-text-sm);
+  margin: 0;
+}
+
+.console .kfacts__more summary {
+  cursor: pointer;
+  font-size: var(--yd-text-sm);
+  font-weight: 600;
+}
+
+.console .kfacts__list {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.console .kfacts__list li {
+  align-items: center;
+  border-radius: var(--yd-radius-md);
+  border-top: 1px solid var(--yd-line);
+  display: grid;
+  gap: 4px 12px;
+  grid-template-areas: "text acts" "meta acts";
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 10px 6px;
+}
+
+.console .kfacts__list li:first-child {
+  border-top: 0;
+}
+
+.console .kfacts__text {
+  font-size: 14px;
+  grid-area: text;
+}
+
+.console .kfacts__badge {
+  background: var(--yd-info-bg);
+  border-radius: var(--yd-radius-full);
+  color: var(--yd-info);
+  font: 500 10.5px var(--yd-font-mono);
+  margin-left: 8px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.console .kfacts__meta {
+  color: var(--yd-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--yd-text-xs);
+  gap: 4px 10px;
+  grid-area: meta;
+}
+
+.console .kfacts__meta span:first-child {
+  font-weight: 600;
+}
+
+.console .kfacts__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  grid-area: acts;
+  justify-content: flex-end;
+}
+
+.console .kfacts__all {
+  font-size: var(--yd-text-sm);
+  margin-top: 8px;
+}
+
+/* --- Try your agent: the side chat ----------------------------------------------
+   A drawer over the right edge. The page beside it stays live: the owner edits
+   a setting, then asks again. On a wide screen the page makes room for it. */
+.console .chat-drawer {
+  background: var(--yd-surface);
+  border-left: 1px solid var(--yd-line);
+  bottom: 0;
+  box-shadow: var(--yd-shadow-pop);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  right: 0;
+  top: 64px;
+  width: min(420px, 100vw);
+  z-index: 40;
+}
+
+.console .chat-drawer[hidden] {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .console .setup--chat {
+    padding-right: 420px;
+  }
+}
+
+.console .chat-drawer__head {
+  align-items: flex-start;
+  border-bottom: 1px solid var(--yd-line);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 14px 16px;
+}
+
+.console .chat-drawer__head h2 {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.console .chat-drawer__head p {
+  align-items: center;
+  color: var(--yd-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--yd-text-xs);
+  gap: 5px;
+  margin: 3px 0 0;
+}
+
+/* Its own line: in Russian and Uzbek the two sentences do not fit on one. */
+.console .chat-drawer__left {
+  flex-basis: 100%;
+}
+
+.console .chat-drawer__bar {
+  align-items: center;
+  border-bottom: 1px solid var(--yd-line);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--yd-text-sm);
+  gap: 8px;
+  padding: 10px 16px;
+}
+
+.console .chat-drawer__bar label {
+  color: var(--yd-muted);
+}
+
+.console .chat-drawer__bar select.input {
+  flex: 1;
+  min-width: 120px;
+  padding: 6px 10px;
+  width: auto;
+}
+
+.console .chat-drawer__bar .btn {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+.console .chat-drawer__thread {
+  background: var(--yd-bg);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.console .chat-drawer__turn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.console .chat-drawer__turn .m {
+  max-width: 88%;
+}
+
+.console .chat-drawer__empty {
+  color: var(--yd-muted);
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  margin: auto 0;
+  padding: 16px 8px;
+  text-align: center;
+}
+
+.console .chat-drawer__empty b {
+  color: var(--yd-ink);
+  font-size: 15px;
+}
+
+.console .chat-drawer__empty p {
+  font-size: var(--yd-text-sm);
+  margin: 0 0 8px;
+  max-width: 34ch;
+}
+
+.console .chat-drawer__examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.console .chat-drawer__note {
+  align-items: flex-start;
+  align-self: flex-end;
+  background: var(--yd-info-bg);
+  border-radius: var(--yd-radius-md);
+  color: var(--yd-info);
+  display: flex;
+  font-size: var(--yd-text-xs);
+  gap: 6px;
+  margin: 0;
+  max-width: 88%;
+  padding: 8px 10px;
+}
+
+.console .chat-drawer__note--warn {
+  background: var(--yd-warn-bg);
+  color: var(--yd-warn);
+}
+
+.console .chat-drawer__note--idle {
+  background: var(--yd-surface-subtle);
+  color: var(--yd-muted);
+}
+
+.console .chat-drawer__note b {
+  display: block;
+}
+
+/* What an answer was written from. Closed, it is one quiet line. */
+.console .chat-drawer__based {
+  align-self: flex-end;
+  color: var(--yd-muted);
+  font-size: var(--yd-text-xs);
+  max-width: 88%;
+}
+
+.console .chat-drawer__based summary {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  list-style: none;
+}
+
+.console .chat-drawer__based summary::-webkit-details-marker {
+  display: none;
+}
+
+.console .chat-drawer__based summary .ic {
+  transform: rotate(-90deg);
+}
+
+.console .chat-drawer__based[open] summary .ic {
+  transform: none;
+}
+
+.console .chat-drawer__based ul {
+  border-left: 2px solid var(--yd-line-strong);
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0 0 0 10px;
+}
+
+.console .chat-drawer__fact {
+  color: var(--yd-ink);
+  display: block;
+}
+
+.console .chat-drawer__factmeta {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.console .chat-drawer__cost {
+  margin: 8px 0 0;
+}
+
+/* A failure is the server explaining itself to a person: a card in the page's
+   own type, never a monospace line in the thread. */
+.console .chat-drawer__state {
+  align-items: flex-start;
+  background: var(--yd-warn-bg);
+  border: 1px solid color-mix(in srgb, var(--yd-warn) 30%, transparent);
+  border-radius: var(--yd-radius-lg);
+  color: var(--yd-ink);
+  display: flex;
+  font-size: var(--yd-text-sm);
+  gap: 10px;
+  padding: 12px;
+}
+
+.console .chat-drawer__state .ic {
+  color: var(--yd-warn);
+  flex: none;
+  margin-top: 2px;
+}
+
+.console .chat-drawer__state b {
+  display: block;
+}
+
+.console .chat-drawer__state p {
+  color: var(--yd-muted);
+  margin: 2px 0 0;
+}
+
+.console .chat-drawer__composer {
+  flex: none;
+}
+
+@media (max-width: 760px) {
+  /* A phone has no room for a page beside a chat: the chat is the screen. */
+  .console .chat-drawer {
+    top: 0;
+    width: 100vw;
+    z-index: 60;
+  }
+
+  .console .kfacts__list li {
+    grid-template-areas: "text" "meta" "acts";
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .console .kfacts__acts {
+    justify-content: flex-start;
+  }
+
+  .console .readiness__steps li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .console .readiness__steps li > .btn,
+  .console .readiness__steps li > .pill {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* --- Language, in the account menu ------------------------------------------------ */
+.console .lang-pick {
+  display: grid;
+}
+
+.console .pop .ph .ic {
+  vertical-align: -2px;
+}

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { en } from "@/src/i18n/dictionaries/en";
 import { readFile } from "node:fs/promises";
 import { afterEach, test } from "node:test";
 import { clearApiAccessToken, YDeckApiError } from "@/src/api/client";
@@ -14,6 +15,8 @@ import {
 import {
   INSTAGRAM_COMPLETION_TTL_MS,
   INSTAGRAM_DESKTOP_CHANNELS_URL,
+  captureInstagramCompletionContext,
+  instagramCallbackFailure,
   instagramErrorExperience,
   parseInstagramCompletionContext,
   readInstagramCompletionContext,
@@ -68,8 +71,12 @@ test("Instagram begin sends the exact provider and approved HTTPS return route o
   assert.equal(validateCloudAuthorizationUrl(result.authorizationUrl), result.authorizationUrl);
 });
 
-test("Instagram return routes require HTTPS and Cloud authorization URLs are never constructed locally", () => {
-  assert.throws(() => buildInstagramReturnUrl("http://localhost:3005", "workspace-a"), /HTTPS/);
+test("Instagram return routes require HTTPS (local console excepted) and Cloud authorization URLs are never constructed locally", () => {
+  assert.equal(
+    buildInstagramReturnUrl("http://localhost:3005", "workspace-a"),
+    "http://localhost:3005/sales-operator/channels/instagram/return?flowWorkspaceId=workspace-a",
+  );
+  assert.throws(() => buildInstagramReturnUrl("http://ydeck.app", "workspace-a"), /HTTPS/);
   assert.throws(() => validateCloudAuthorizationUrl("javascript:alert(1)"), /invalid authorization URL/i);
   assert.equal(validateCloudAuthorizationUrl("https://www.facebook.com/dialog/oauth?state=cloud"), "https://www.facebook.com/dialog/oauth?state=cloud");
 });
@@ -315,17 +322,27 @@ test("safe Sales Operator errors redact raw provider details and retain support 
 });
 
 test("Channels UI covers eligibility, empty state, confirmation, permissions, and provider preservation", async () => {
-  const page = await readFile(new URL("../components/sales-operator/ChannelsPage.tsx", import.meta.url), "utf8");
+  // The page and the card are one component since the port from the mock.
+  const page = await readFile(new URL("../components/sales-operator/ChannelsView.tsx", import.meta.url), "utf8");
   const selection = await readFile(new URL("../components/sales-operator/InstagramAssetSelection.tsx", import.meta.url), "utf8");
-  const card = await readFile(new URL("../components/sales-operator/ChannelConnectionCard.tsx", import.meta.url), "utf8");
+  const card = page;
 
-  assert.match(page, /eligible professional account linked through Meta/);
+  // The words are in the dictionary; the page names them by key.
+  assert.match(page, /t\("channels\.empty\.text"\)/);
+  assert.match(en["channels.empty.text"], /eligible professional account linked through Meta/);
   assert.match(selection, /No eligible Instagram Professional account/);
   assert.match(selection, /automated replies will remain off/i);
   assert.match(selection, /safeError\.remediation/);
-  assert.match(card, /Enable automated replies\?/);
-  assert.match(card, /CRM customers, leads, conversations, messages, and audit history are not deleted/);
-  assert.match(card, /sales_operator\.channel\.manage/);
+  assert.match(card, /t\("channels\.automation\.title"\)/);
+  assert.equal(en["channels.automation.title"], "Enable automated replies?");
+  assert.match(card, /t\("channels\.disconnect\.text"\)/);
+  assert.match(en["channels.disconnect.text"], /CRM customers, leads, conversations, messages, and audit history are not deleted/);
+  // The permission gate must still be explained, but in plain language:
+  // internal identifiers never appear in user-facing copy.
+  // The permission gate is explained without naming an internal identifier.
+  assert.match(card, /t\("channels\.reason\.member"\)/);
+  assert.equal(en["channels.reason.member"], "Only owners and admins can connect channels");
+  assert.doesNotMatch(card, /sales_operator\.channel\.manage/);
   assert.match(page, /facebookConnections/);
   assert.match(page, /telegramConnections/);
   assert.match(page, /otherConnections/);
@@ -414,7 +431,7 @@ test("Desktop continuation is guarded and uses only the allowlisted contract", a
 test("frontend state and UI never handle OAuth codes, Meta tokens, grants, credentials, or raw IDs as primary copy", async () => {
   const provider = await readFile(new URL("../src/providers/sales-operator-channels-provider.tsx", import.meta.url), "utf8");
   const selection = await readFile(new URL("../components/sales-operator/InstagramAssetSelection.tsx", import.meta.url), "utf8");
-  const card = await readFile(new URL("../components/sales-operator/ChannelConnectionCard.tsx", import.meta.url), "utf8");
+  const card = await readFile(new URL("../components/sales-operator/ChannelsView.tsx", import.meta.url), "utf8");
   const combined = `${provider}\n${selection}\n${card}`;
   assert.doesNotMatch(combined, /authorizationCode|accessToken|credentialId|authorizationGrantId|ciphertext|grantedScopes/);
   assert.doesNotMatch(card, /connection\.externalAccountId/);
@@ -434,7 +451,7 @@ test("the exact Sales Operator package and worker model is used without a Sales 
 test("responsive and accessibility contracts are present on channel and asset controls", async () => {
   const styles = await readFile(new URL("../app/sales-operator/sales-operator.css", import.meta.url), "utf8");
   const selection = await readFile(new URL("../components/sales-operator/InstagramAssetSelection.tsx", import.meta.url), "utf8");
-  const card = await readFile(new URL("../components/sales-operator/ChannelConnectionCard.tsx", import.meta.url), "utf8");
+  const card = await readFile(new URL("../components/sales-operator/ChannelsView.tsx", import.meta.url), "utf8");
   assert.match(styles, /@media \(max-width: 1020px\)/);
   assert.match(styles, /@media \(max-width: 760px\)/);
   assert.match(styles, /@media \(max-width: 480px\)/);
@@ -444,4 +461,39 @@ test("responsive and accessibility contracts are present on channel and asset co
   assert.match(selection, /type="radio"/);
   assert.match(card, /aria-live="polite"/);
   assert.match(card, /ConfirmationDialog/);
+});
+
+test("the web return reads what Cloud actually sends: metaStatus=success with completionId", () => {
+  const values = new Map<string, string>();
+  const previousSessionStorage = globalThis.sessionStorage;
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { values.set(key, value); },
+      removeItem: (key: string) => { values.delete(key); },
+    },
+  });
+  try {
+    const now = Date.parse("2026-10-24T10:00:00.000Z");
+    const parsed = captureInstagramCompletionContext(
+      new URLSearchParams("flowWorkspaceId=workspace-a&metaStatus=success&completionId=opaque_completion_123"),
+      now,
+    );
+    assert.deepEqual(parsed, {
+      ok: true,
+      context: { authorizationSessionId: "opaque_completion_123", flowWorkspaceId: "workspace-a", expiresAt: now + INSTAGRAM_COMPLETION_TTL_MS },
+    });
+    assert.equal(readInstagramCompletionContext(now)?.authorizationSessionId, "opaque_completion_123");
+  } finally {
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: previousSessionStorage });
+  }
+});
+
+test("a failed or cancelled authorization returned to the web shows its own message", () => {
+  assert.equal(instagramCallbackFailure(new URLSearchParams("metaStatus=success&completionId=x")), null);
+  const cancelled = instagramCallbackFailure(new URLSearchParams("flowWorkspaceId=w&metaStatus=error&reason=cancelled"));
+  assert.equal(cancelled?.reason, "cancelled");
+  assert.match(cancelled?.message ?? "", /cancelled/i);
+  assert.equal(instagramCallbackFailure(new URLSearchParams("metaStatus=error&reason=<script>"))?.reason, "unknown");
 });

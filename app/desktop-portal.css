@@ -7,7 +7,7 @@
 }
 
 .workspace-topbar--portal {
-  background: #ffffff;
+  background: var(--yd-surface);
   border-bottom-color: var(--portal-line);
   padding-inline: 24px;
 }
@@ -45,7 +45,7 @@
 .portal-topbar__plan-trigger,
 .portal-topbar__account-trigger {
   align-items: center;
-  background: #ffffff;
+  background: var(--yd-surface);
   border: 1px solid var(--portal-line);
   border-radius: 8px;
   color: #343a42;
@@ -57,7 +57,7 @@
 
 .portal-topbar__plan-trigger {
   background: var(--portal-accent-soft);
-  border-color: #ebcfbb;
+  border-color: var(--yd-accent-soft);
   color: var(--portal-accent-strong);
   width: 44px;
 }
@@ -71,7 +71,7 @@
 .portal-topbar__account-trigger .workspace-avatar {
   background: #24282e;
   border: 1px solid #24282e;
-  color: #ffffff;
+  color: var(--yd-surface);
   flex-basis: 32px;
   height: 32px;
   width: 32px;
@@ -86,12 +86,12 @@
 }
 
 .portal-topbar__plan-trigger[aria-expanded="true"] {
-  background: #ffe8d7;
-  border-color: #dcae8d;
+  background: var(--yd-accent-soft);
+  border-color: var(--yd-accent-soft);
 }
 
 .portal-topbar__popover {
-  background: #ffffff;
+  background: var(--yd-surface);
   border: 1px solid var(--portal-line);
   border-radius: 10px;
   box-shadow: 0 6px 8px rgba(25, 30, 37, 0.14);
@@ -116,7 +116,7 @@
 .portal-topbar__plan-icon {
   align-items: center;
   background: var(--portal-accent-soft);
-  border: 1px solid #ebcfbb;
+  border: 1px solid var(--yd-accent-soft);
   border-radius: 7px;
   color: var(--portal-accent-strong);
   display: inline-flex;
@@ -137,7 +137,7 @@
 .portal-topbar__identity small,
 .portal-topbar__workspace small,
 .portal-topbar__settings a small {
-  color: #707985;
+  color: var(--yd-muted);
   font-size: 0.69rem;
 }
 
@@ -174,7 +174,7 @@
   color: #343a42;
   display: flex;
   font-size: 0.75rem;
-  font-weight: 650;
+  font-weight: 600;
   gap: 8px;
   justify-content: center;
   min-height: 44px;
@@ -184,11 +184,11 @@
 .portal-topbar__plan-actions .portal-topbar__primary-action {
   background: #22262c;
   border-color: #22262c;
-  color: #ffffff;
+  color: var(--yd-surface);
 }
 
 .portal-topbar__plan-actions a:hover {
-  background: #f3f4f6;
+  background: var(--yd-surface-subtle);
 }
 
 .portal-topbar__plan-actions .portal-topbar__primary-action:hover {
@@ -211,7 +211,7 @@
 .workspace-avatar--large {
   background: #24282e;
   border: 1px solid #24282e;
-  color: #ffffff;
+  color: var(--yd-surface);
   flex-basis: 42px;
   height: 42px;
   width: 42px;
@@ -233,7 +233,7 @@
 .portal-topbar__workspace {
   align-items: center;
   background: #f4f5f6;
-  border: 1px solid #e0e4e8;
+  border: 1px solid var(--yd-line);
   border-radius: 7px;
   color: #616a75;
   display: grid;
@@ -250,14 +250,14 @@
 }
 
 .portal-topbar__settings {
-  border-bottom: 1px solid #e1e4e8;
-  border-top: 1px solid #e1e4e8;
+  border-bottom: 1px solid var(--yd-line);
+  border-top: 1px solid var(--yd-line);
   display: grid;
   padding: 9px 0;
 }
 
 .portal-topbar__settings > span {
-  color: #747d88;
+  color: var(--yd-faint);
   font-size: 0.63rem;
   font-weight: 700;
   padding: 2px 9px 7px;
@@ -277,7 +277,7 @@
 
 .portal-topbar__settings a:hover,
 .portal-topbar__settings a:focus-visible {
-  background: #f3f4f6;
+  background: var(--yd-surface-subtle);
 }
 
 .portal-topbar__settings a > span {
@@ -406,7 +406,7 @@
 
 .desktop-download-button {
   align-items: center;
-  background: #ffffff;
+  background: var(--yd-surface);
   border: 1px solid var(--portal-line-strong);
   border-radius: 8px;
   color: var(--portal-ink);
@@ -432,9 +432,9 @@
 }
 
 .desktop-download-button--recommended.desktop-download-button--available {
-  background: #20242a;
-  border-color: #20242a;
-  color: #ffffff;
+  background: var(--yd-ink);
+  border-color: var(--yd-ink);
+  color: var(--yd-surface);
 }
 
 .desktop-download-button--recommended.desktop-download-button--available:hover {
@@ -443,13 +443,13 @@
 }
 
 .desktop-download-button--inactive {
-  background: #f9fafb;
+  background: var(--yd-surface-subtle);
   border-color: #d7dce1;
   cursor: not-allowed;
 }
 
 .desktop-download-button--recommended.desktop-download-button--inactive {
-  border-color: #d9bca8;
+  border-color: var(--yd-accent-soft);
 }
 
 .desktop-download-button__icon {
@@ -522,7 +522,7 @@
 .desktop-release-message strong {
   color: #494f57;
   font-size: 0.66rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .desktop-release-message small {
@@ -604,12 +604,12 @@
 .desktop-connection strong {
   color: #373d45;
   font-size: 0.72rem;
-  font-weight: 680;
+  font-weight: 700;
   line-height: 1.35;
 }
 
 .desktop-connection small {
-  color: #68717d;
+  color: var(--yd-muted);
   font-size: 0.65rem;
   line-height: 1.4;
   overflow: hidden;
@@ -642,7 +642,7 @@
   background: #222830;
   border: 1px solid #c9cfd6;
   border-radius: 10px;
-  color: #ffffff;
+  color: var(--yd-surface);
   height: 100%;
   min-height: 420px;
   overflow: hidden;
@@ -684,15 +684,15 @@
 
 .walkthrough-card__header > span {
   font-size: 0.72rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .walkthrough-card__header small {
-  background: #f5d6be;
+  background: var(--yd-accent-soft);
   border-radius: 4px;
   color: var(--yd-accent-strong);
   font-size: 0.59rem;
-  font-weight: 750;
+  font-weight: 700;
   padding: 5px 7px;
   text-transform: uppercase;
 }
@@ -705,9 +705,9 @@
 }
 
 .walkthrough-card__content h2 {
-  color: #ffffff;
+  color: var(--yd-surface);
   font-size: 2rem;
-  font-weight: 620;
+  font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.12;
   margin: 0;
@@ -715,7 +715,7 @@
 }
 
 .walkthrough-card__content p {
-  color: #e1e5e9;
+  color: var(--yd-line);
   font-size: 0.81rem;
   line-height: 1.55;
   margin: 9px 0 16px;
@@ -724,10 +724,10 @@
 
 .desktop-portal .walkthrough-card__play {
   align-items: center;
-  background: #ffffff;
-  border: 1px solid #ffffff;
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-surface);
   border-radius: 8px;
-  color: #20242a;
+  color: var(--yd-ink);
   display: inline-flex;
   font-size: 0.75rem;
   font-weight: 700;
@@ -751,7 +751,7 @@
 
 .desktop-portal .walkthrough-card__play:hover,
 .desktop-portal .walkthrough-card__play:focus-visible {
-  background: #f1f3f5;
+  background: var(--yd-surface-subtle);
   transform: translateY(-2px);
 }
 
@@ -780,7 +780,7 @@
 }
 
 .walkthrough-card__footer svg {
-  color: #f2a164;
+  color: var(--yd-accent-soft);
 }
 
 .desktop-portal__utility-grid {
@@ -799,7 +799,7 @@
 }
 
 .desktop-portal__account {
-  background: #f9fafb;
+  background: var(--yd-surface-subtle);
 }
 
 .desktop-portal__utility header {
@@ -869,12 +869,12 @@
 .portal-capability strong {
   color: #373d45;
   font-size: 0.69rem;
-  font-weight: 680;
+  font-weight: 700;
   line-height: 1.35;
 }
 
 .portal-capability small {
-  color: #68717d;
+  color: var(--yd-muted);
   font-size: 0.62rem;
   line-height: 1.45;
 }
@@ -899,7 +899,7 @@
 }
 
 .desktop-portal__workflow li:not(:last-child)::after {
-  background: #dfe3e7;
+  background: var(--yd-line);
   content: "";
   height: 1px;
   left: 29px;
@@ -916,7 +916,7 @@
   color: #5d6671;
   display: inline-flex;
   font-size: 0.62rem;
-  font-weight: 750;
+  font-weight: 700;
   height: 27px;
   justify-content: center;
   position: relative;
@@ -927,7 +927,7 @@
 .desktop-portal__workflow li.current > span {
   background: var(--portal-accent);
   border-color: var(--portal-accent);
-  color: #ffffff;
+  color: var(--yd-surface);
 }
 
 .desktop-portal__workflow li strong {
@@ -937,7 +937,7 @@
 
 .desktop-portal__resource-links,
 .desktop-portal__account-actions {
-  border-top: 1px solid #dfe3e7;
+  border-top: 1px solid var(--yd-line);
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
@@ -964,7 +964,7 @@
 }
 
 .desktop-portal__account > .desktop-connection {
-  border-bottom: 1px solid #dfe3e7;
+  border-bottom: 1px solid var(--yd-line);
   margin-top: 14px;
   padding-bottom: 12px;
 }
@@ -1025,7 +1025,7 @@
 }
 
 .walkthrough-dialog {
-  background: #ffffff;
+  background: var(--yd-surface);
   border-radius: 10px;
   box-shadow: 0 12px 28px rgba(8, 12, 18, 0.28);
   max-height: calc(100dvh - 48px);
@@ -1061,7 +1061,7 @@
 
 .walkthrough-dialog__close {
   align-items: center;
-  background: #f1f3f5;
+  background: var(--yd-surface-subtle);
   border: 1px solid #dce0e4;
   border-radius: 7px;
   color: #4f5862;
@@ -1072,7 +1072,7 @@
 }
 
 .walkthrough-dialog__close:hover {
-  background: #e8ebee;
+  background: var(--yd-surface-sunken);
 }
 
 .walkthrough-dialog__media {
@@ -1093,7 +1093,7 @@
 .walkthrough-dialog__error {
   align-items: center;
   background: rgba(23, 27, 33, 0.9);
-  color: #ffffff;
+  color: var(--yd-surface);
   display: flex;
   inset: 0;
   justify-content: center;

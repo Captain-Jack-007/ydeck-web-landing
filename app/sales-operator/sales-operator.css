@@ -13,7 +13,7 @@
 .sales-operator-sidebar__icon {
   align-items: center;
   background: var(--so-accent-soft);
-  border: 1px solid #efcfb9;
+  border: 1px solid var(--yd-accent-soft);
   border-radius: 9px;
   color: var(--so-accent-strong);
   display: inline-flex;
@@ -55,7 +55,7 @@
   align-items: center;
   background: var(--so-surface-subtle);
   border-radius: 8px;
-  color: #555e68;
+  color: var(--yd-muted);
   display: flex;
   gap: 10px;
   margin: 16px 0 22px;
@@ -80,7 +80,7 @@
 .sales-operator-sidebar nav a {
   align-items: center;
   border-radius: 7px;
-  color: #555e68;
+  color: var(--yd-muted);
   display: flex;
   font-size: 13px;
   font-weight: 600;
@@ -91,8 +91,8 @@
 
 .sales-operator-sidebar nav a:hover,
 .sales-operator-sidebar nav a:focus-visible {
-  background: #f2f3f5;
-  color: #202328;
+  background: var(--yd-surface-subtle);
+  color: var(--yd-ink);
 }
 
 .sales-operator-sidebar nav a.active {
@@ -110,7 +110,7 @@
 .sales-operator-sidebar footer a {
   color: var(--so-accent-strong);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   margin-top: 7px;
   width: fit-content;
 }
@@ -132,7 +132,7 @@
   color: var(--so-muted);
   display: block;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   margin-bottom: 6px;
 }
 
@@ -174,7 +174,7 @@
 
 .instagram-connect-panel {
   align-items: center;
-  background: #fff;
+  background: var(--yd-surface);
   border: 1px solid var(--so-line);
   border-radius: 10px;
   display: grid;
@@ -215,7 +215,7 @@
   color: var(--so-success);
   display: inline-flex;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   gap: 7px;
   max-width: 230px;
 }
@@ -254,7 +254,7 @@
 }
 
 .channel-card {
-  background: #fff;
+  background: var(--yd-surface);
   border: 1px solid var(--so-line);
   border-radius: 10px;
   padding: 20px;
@@ -269,7 +269,7 @@
 
 .channel-card__avatar {
   align-items: center;
-  background: #f2f3f5;
+  background: var(--yd-surface-subtle);
   border-radius: 10px;
   color: #515a65;
   display: inline-flex;
@@ -298,7 +298,7 @@
   color: var(--so-muted);
   display: block;
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   margin-bottom: 2px;
 }
 
@@ -333,7 +333,7 @@
   gap: 5px;
 }
 
-.channel-automation--on { color: var(--so-success); font-weight: 650; }
+.channel-automation--on { color: var(--so-success); font-weight: 600; }
 
 .channel-card__facts {
   background: var(--so-surface-subtle);
@@ -366,7 +366,7 @@
 .channel-card__facts dd {
   color: #353b43;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.45;
   margin: 0;
   overflow-wrap: anywhere;
@@ -383,14 +383,14 @@
   padding: 11px 13px;
 }
 
-.channel-card__notice--warning { background: #fff7e8; color: #76500e; }
+.channel-card__notice--warning { background: #fff7e8; color: var(--yd-warn); }
 .channel-card__notice--danger { background: #fff0ef; color: #7e2d29; }
 .channel-card__notice span { display: flex; flex-direction: column; }
 .channel-card__notice small { font-size: inherit; }
 
 .channel-card__permission,
 .instagram-assets__permission {
-  background: #f4f5f7;
+  background: var(--yd-surface-subtle);
   border-radius: 7px;
   color: #59626d;
   font-size: 12px;
@@ -439,7 +439,7 @@
 }
 
 .channel-switch > span i {
-  background: #fff;
+  background: var(--yd-surface);
   border-radius: 50%;
   height: 16px;
   transition: transform 160ms ease;
@@ -454,7 +454,7 @@
 
 .channels-progress {
   align-items: center;
-  background: #fff;
+  background: var(--yd-surface);
   border: 1px solid var(--so-line);
   border-radius: 7px;
   bottom: 18px;
@@ -486,7 +486,7 @@
 .channels-recovery,
 .instagram-assets-loading {
   align-items: center;
-  background: #fff;
+  background: var(--yd-surface);
   border: 1px solid var(--so-line);
   border-radius: 10px;
   color: var(--so-muted);
@@ -529,7 +529,7 @@
 
 .instagram-assets__form,
 .instagram-assets__error {
-  background: #fff;
+  background: var(--yd-surface);
   border: 1px solid var(--so-line);
   border-radius: 10px;
   padding: 22px;
@@ -560,14 +560,14 @@
 
 .instagram-asset:hover { border-color: var(--so-line-strong); }
 .instagram-asset:focus-within { outline: 3px solid rgba(196, 91, 24, 0.18); outline-offset: 2px; }
-.instagram-asset--selected { background: #fff9f5; border-color: #dc9c70; }
+.instagram-asset--selected { background: #fff9f5; border-color: var(--yd-accent-soft); }
 .instagram-asset > input { height: 1px; opacity: 0; position: absolute; width: 1px; }
 
 .instagram-asset__check {
   align-items: center;
   border: 1px solid #b9c0c8;
   border-radius: 5px;
-  color: #fff;
+  color: var(--yd-surface);
   display: inline-flex;
   height: 20px;
   justify-content: center;
@@ -625,7 +625,7 @@
 .instagram-assets__error { display: grid; gap: 12px; }
 
 .instagram-completion {
-  background: #fff;
+  background: var(--yd-surface);
   border: 1px solid var(--so-line);
   border-radius: 12px;
   margin: 6vh auto 0;

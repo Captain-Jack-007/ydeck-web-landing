@@ -1,107 +1,104 @@
 /* =============================================================================
-   YDeck console design tokens
+   YDeck console design tokens — Workspace Grid identity
 
-   Single source of truth for the authenticated surfaces: Workspace, Sales
-   Operator, Settings, Auth, and the Desktop portal. Every surface-scoped
-   palette (--account-*, --settings-*, --so-*, --portal-*, --workspace-*) is
-   an alias defined at the bottom of this file, so a value is changed here
-   once and never per screen.
+   Values come from docs/redesign/ydeck-console.html (the approved mock).
+   Token NAMES are unchanged from the previous system so existing console CSS
+   keeps resolving; only the values changed. Legacy surface-scoped aliases
+   (--account-*, --settings-*, --so-*, --portal-*, --workspace-*) still point
+   here, so nothing needs a per-file rewrite to pick up the new palette.
 
-   The public landing page keeps its own identity in globals.css / ydeck.css
-   and deliberately does not consume this layer.
-
-   Contrast: every text token below clears WCAG AA (4.5:1) against all four
-   surface tokens. Re-verify with scripts before changing any value.
+   Dark mode is supported at the token layer only: components must never use a
+   literal colour. Both the system preference and an explicit [data-theme] are
+   honoured, so a future in-app theme switch needs no CSS changes.
    ========================================================================== */
 
 :root {
-  /* --- Surfaces ---------------------------------------------------------
-     A second neutral (sunken) separates chrome and wells from content. */
-  --yd-bg: #f5f6f8;
-  --yd-surface: #ffffff;
-  --yd-surface-subtle: #f8f9fa;
-  --yd-surface-sunken: #eef1f4;
-  --yd-sidebar: #ffffff;
+  /* --- Brand --------------------------------------------------------------
+     Grid Blue carries primary actions, links, selection and brand accents.
+     Tile Tint is decoration and meter track only — never text. */
+  --yd-accent: #2140c9; /* Grid Blue  — white text on it: 8.0:1 */
+  --yd-focus: #2140c9;  /* 7.95 on card */
+  --yd-accent-hover: #1a33a6;
+  --yd-accent-strong: #1a33a6; /* accent text on light surfaces */
+  --yd-accent-soft: #eaeffd; /* selected nav, tint */
+  --yd-tile-off: #dce1f7; /* unlit logo tiles, meter track */
+  --yd-focus-ring: rgba(33, 64, 201, 0.32);
 
-  /* --- Text -------------------------------------------------------------
-     ink 17.6:1 · text 9.5:1 · muted 5.2:1 against --yd-surface.
-     muted holds >=4.5:1 on sunken too, which is why it is not lighter. */
-  --yd-ink: #17191d;
-  --yd-text: #3f4650;
-  --yd-muted: #656d78;
+  /* --- Surfaces ----------------------------------------------------------- */
+  --yd-bg: #f4f6fb;
+  --yd-surface: #ffffff;
+  --yd-sidebar: #ffffff;
+  --yd-surface-subtle: #f1f4fc; /* hover */
+  --yd-surface-sunken: #eaeffd; /* selected */
+  --yd-grid: #edf0f7;
+
+  /* --- Text --------------------------------------------------------------- */
+  --yd-ink: #0e1630;
+  --yd-text: #0e1630;
+  --yd-muted: #5a6382;
+  --yd-faint: #8a92ae;
   --yd-on-accent: #ffffff;
 
-  /* --- Lines ------------------------------------------------------------ */
-  --yd-line: #e2e5e9;
-  --yd-line-strong: #cbd1d8;
-  /* Form-control boundary. WCAG 1.4.11 asks 3:1 of the visual boundary that
-     identifies a UI component, and on a white card the border is the only
-     thing identifying an input. The previous #cbd1d8 managed 1.54:1.
-     #868a8f clears 3:1 against every surface token — card 3.47, page 3.21,
-     sunken 3.06. Do not lighten it without re-checking the sunken case, which
-     is the tightest of the three. Controls are the one place the UI is
-     deliberately not quiet. */
+  /* --- Lines -------------------------------------------------------------- */
+  --yd-line: #e3e7f4;
+  --yd-line-strong: #cbd2e6;
+  /* 3.47 on card, 3.21 on page, 3.02 on sunken — WCAG 1.4.11 wants 3:1. */
   --yd-line-control: #868a8f;
-  --yd-line-control-hover: #6c7076;
+  --yd-line-control-hover: #8a92ae;
 
-  /* --- Accent -----------------------------------------------------------
-     Primary action, current selection, brand moments. Nothing else.
-     #bd5616 is the darkest-passing member of the existing orange family:
-     white text on it is 4.66:1, where every prior value failed AA. */
-  --yd-accent: #bd5616;
-  --yd-accent-strong: #8f3e0d;
-  --yd-accent-soft: #fff2e8;
-  --yd-focus-ring: rgba(189, 86, 22, 0.28);
+  /* --- Status ------------------------------------------------------------
+     Every status has a paired tint so a pill never relies on colour alone. */
+  --yd-ok: #137a50;
+  --yd-ok-bg: #e2f4eb;
+  --yd-warn: #9a5a00;
+  --yd-warn-bg: #fff1da;
+  --yd-crit: #b42318;
+  --yd-crit-bg: #fde8e6;
+  --yd-idle: #5a6382;
+  --yd-idle-bg: #eef0f6;
+  --yd-info: #1a33a6;
+  --yd-info-bg: #eaeffd;
 
-  /* --- Link -------------------------------------------------------------
-     Inline links stay blue. Reserving orange for action and selection is
-     what keeps it meaningful. */
-  --yd-link: #0f5f8d;
-  --yd-link-soft: rgba(15, 95, 141, 0.1);
+  /* Previous names, kept so existing rules resolve. */
+  --yd-success: var(--yd-ok);
+  --yd-warning: var(--yd-warn);
+  --yd-danger: var(--yd-crit);
+  --yd-link: var(--yd-accent-strong);
+  --yd-link-soft: var(--yd-info-bg);
 
-  /* --- Status ----------------------------------------------------------- */
-  --yd-success: #16734b;
-  --yd-warning: #8d5b0b;
-  --yd-danger: #b42318;
+  /* --- Chart series ------------------------------------------------------
+     Two-series stacked bars, separated by lightness as well as hue so the
+     pair survives colour-blind viewing and greyscale print. */
+  --yd-series-1: #2140c9;
+  --yd-series-2: #e0761a;
 
-  /* --- Radius ----------------------------------------------------------- */
-  --yd-radius-sm: 6px;
-  --yd-radius-md: 8px;
-  --yd-radius-lg: 12px;
-  --yd-radius-full: 999px;
+  /* --- Type ---------------------------------------------------------------
+     Self-hosted in app/fonts.css — see the note there on why not next/font.
+     Figtree ships as a 300-900 variable face, so the in-between weights the
+     design uses (650 for card titles, 750 for page headings) render exactly
+     rather than snapping to the nearest static instance. */
+  --yd-font-ui: "Figtree", "Helvetica Neue", Arial, sans-serif;
+  --yd-font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
 
-  /* --- Elevation --------------------------------------------------------
-     Quiet surfaces: borders do the separating, shadow is a hint. */
-  --yd-shadow-sm: 0 1px 2px rgba(16, 22, 31, 0.04);
-  --yd-shadow-md: 0 8px 24px rgba(16, 22, 31, 0.08);
-  --yd-shadow-pop: 0 16px 40px rgba(16, 22, 31, 0.14);
-
-  /* --- Type families ----------------------------------------------------
-     One family across the console. Sora is the brand face and three of the
-     four surfaces already resolved to it; Sales Operator was the outlier on
-     the bare system stack, which is a large part of why the screens read as
-     different products. */
-  --yd-font-ui: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
-  --yd-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-
-  /* --- Type scale -------------------------------------------------------
-     Fixed rem steps, ~1.14 ratio. Product UI is viewed at a consistent size;
-     fluid headings shrink badly inside panels. Roles, not sizes, at usage. */
-  --yd-text-2xs: 0.6875rem; /* 11px  dense badges, table chrome */
-  --yd-text-xs: 0.75rem; /* 12px  metadata, timestamps    */
-  --yd-text-sm: 0.8125rem; /* 13px  secondary text           */
-  --yd-text-md: 0.875rem; /* 14px  body, controls, default  */
-  --yd-text-lg: 1rem; /* 16px  card title               */
-  --yd-text-xl: 1.125rem; /* 18px  section title            */
-  --yd-text-2xl: 1.25rem; /* 20px  section title, large     */
-  --yd-text-3xl: 1.5rem; /* 24px  subpage title            */
-  --yd-text-4xl: 1.75rem; /* 28px  page title               */
-  --yd-text-5xl: 2rem; /* 32px  page title, large        */
+  --yd-text-2xs: 0.6875rem; /* 11px  mono labels           */
+  --yd-text-xs: 0.75rem; /* 12px  mono labels, metadata */
+  --yd-text-sm: 0.8125rem; /* 13px  secondary             */
+  --yd-text-md: 0.90625rem; /* 14.5px body — mock default  */
+  --yd-text-lg: 0.9375rem; /* 15px  card title            */
+  --yd-text-xl: 1.0625rem; /* 17px  section title         */
+  --yd-text-2xl: 1.25rem; /* 20px                        */
+  --yd-text-3xl: 1.5rem; /* 24px  page title            */
+  --yd-text-greet: 1.5625rem; /* 25px  home greeting      */
+  --yd-text-4xl: 1.75rem; /* 28px                        */
+  --yd-text-5xl: 2rem; /* 32px                        */
 
   --yd-weight-regular: 400;
   --yd-weight-medium: 500;
   --yd-weight-semibold: 600;
+  --yd-weight-plus: 650;   /* card and list titles  */
   --yd-weight-bold: 700;
+  --yd-weight-heading: 750; /* page greeting, top bar */
+  --yd-weight-black: 800;
 
   --yd-leading-tight: 1.25;
   --yd-leading-snug: 1.35;
@@ -111,8 +108,9 @@
   --yd-tracking-tight: -0.011em;
   --yd-tracking-normal: 0;
   --yd-tracking-wide: 0.02em;
+  --yd-tracking-label: 0.06em; /* mono uppercase labels */
 
-  /* --- Spacing (8px system, 4px half-step) ------------------------------ */
+  /* --- Spacing (4px grid) -------------------------------------------------- */
   --yd-space-1: 4px;
   --yd-space-2: 8px;
   --yd-space-3: 12px;
@@ -124,29 +122,144 @@
   --yd-space-9: 48px;
   --yd-space-10: 64px;
 
-  /* --- Layout grid ------------------------------------------------------ */
+  /* --- Radii --------------------------------------------------------------- */
+  --yd-radius-sm: 9px; /* controls      */
+  --yd-radius-md: 10px; /* controls      */
+  --yd-radius-lg: 12px; /* small cards   */
+  --yd-radius-xl: 14px; /* cards         */
+  --yd-radius-full: 999px;
+
+  /* --- Elevation ----------------------------------------------------------- */
+  --yd-shadow-sm: 0 1px 2px rgba(14, 22, 48, 0.05);
+  --yd-shadow-md: 0 1px 2px rgba(14, 22, 48, 0.05), 0 8px 24px -12px rgba(14, 22, 48, 0.14);
+  --yd-shadow-pop: 0 12px 36px -8px rgba(14, 22, 48, 0.28);
+
+  /* --- Layout -------------------------------------------------------------- */
   --yd-content-max: 1240px;
-  --yd-sidebar-width: 248px;
+  --yd-sidebar-width: 252px;
   --yd-topbar-height: 64px;
   --yd-page-pad-x: 32px;
   --yd-page-pad-x-compact: 16px;
   --yd-section-gap: 28px;
   --yd-card-pad: 20px;
 
-  /* --- Motion -----------------------------------------------------------
-     State feedback only. 150-250ms keeps users in flow. */
+  /* --- Motion -------------------------------------------------------------- */
   --yd-duration-fast: 120ms;
   --yd-duration: 180ms;
   --yd-duration-slow: 260ms;
   --yd-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* --- Stacking ---------------------------------------------------------- */
+  /* --- Stacking ------------------------------------------------------------ */
   --yd-z-dropdown: 100;
   --yd-z-sticky: 200;
   --yd-z-backdrop: 300;
   --yd-z-modal: 400;
   --yd-z-toast: 500;
   --yd-z-tooltip: 600;
+
+  color-scheme: light;
+}
+
+/* --- Dark mode -------------------------------------------------------------
+   Defined twice on purpose: the media query covers the system preference, the
+   attribute covers an explicit choice. Only values are redefined. */
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --yd-accent: #2140c9;
+    --yd-focus: #9db0ff; /* 8.13 on card, 9.01 on page */
+    --yd-accent-hover: #1a33a6;
+    --yd-accent-strong: #9db0ff;
+    --yd-accent-soft: #1b2a62;
+    --yd-tile-off: #1e2a55;
+    --yd-focus-ring: rgba(157, 176, 255, 0.4);
+
+    --yd-bg: #0a1029;
+    --yd-surface: #111a3e;
+    --yd-sidebar: #0d1535;
+    --yd-surface-subtle: #16214c;
+    --yd-surface-sunken: #1b2a62;
+    --yd-grid: #1a2449;
+
+    --yd-ink: #e8ebf7;
+    --yd-text: #e8ebf7;
+    --yd-muted: #9aa3c4;
+    --yd-faint: #6f799c;
+
+    --yd-line: #1f2a52;
+    --yd-line-strong: #2c3a6b;
+    /* 3.94 on card, 4.37 on page, 3.15 on sunken. */
+    --yd-line-control: #6f799c;
+    --yd-line-control-hover: #6f799c;
+
+    --yd-ok: #55d49e;
+    --yd-ok-bg: #123528;
+    --yd-warn: #f2b35b;
+    --yd-warn-bg: #3a2a12;
+    --yd-crit: #ff8a80;
+    --yd-crit-bg: #3d1717;
+    --yd-idle: #9aa3c4;
+    --yd-idle-bg: #1a2450;
+    --yd-info: #9db0ff;
+    --yd-info-bg: #1b2a62;
+
+    --yd-series-1: #6680f5;
+    --yd-series-2: #c8722a;
+
+    --yd-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --yd-shadow-md: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px -14px rgba(0, 0, 0, 0.6);
+    --yd-shadow-pop: 0 16px 40px -8px rgba(0, 0, 0, 0.7);
+
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --yd-accent: #2140c9;
+  --yd-accent-hover: #1a33a6;
+  --yd-accent-strong: #9db0ff;
+  --yd-accent-soft: #1b2a62;
+  --yd-tile-off: #1e2a55;
+  --yd-focus: #9db0ff; /* 8.13 on card, 9.01 on page */
+  --yd-focus-ring: rgba(157, 176, 255, 0.4);
+
+  --yd-bg: #0a1029;
+  --yd-surface: #111a3e;
+  --yd-sidebar: #0d1535;
+  --yd-surface-subtle: #16214c;
+  --yd-surface-sunken: #1b2a62;
+  --yd-grid: #1a2449;
+
+  --yd-ink: #e8ebf7;
+  --yd-text: #e8ebf7;
+  --yd-muted: #9aa3c4;
+  --yd-faint: #6f799c;
+
+  --yd-line: #1f2a52;
+  --yd-line-strong: #2c3a6b;
+  /* 3.94 on card, 4.37 on page, 3.15 on sunken. */
+  --yd-line-control: #6f799c;
+  --yd-line-control-hover: #8a95bd;
+
+  --yd-ok: #55d49e;
+  --yd-ok-bg: #123528;
+  --yd-warn: #f2b35b;
+  --yd-warn-bg: #3a2a12;
+  --yd-crit: #ff8a80;
+  --yd-crit-bg: #3d1717;
+  --yd-idle: #9aa3c4;
+  --yd-idle-bg: #1a2450;
+  --yd-info: #9db0ff;
+  --yd-info-bg: #1b2a62;
+
+  --yd-series-1: #6680f5;
+  --yd-series-2: #c8722a;
+
+  --yd-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --yd-shadow-md: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px -14px rgba(0, 0, 0, 0.6);
+  --yd-shadow-pop: 0 16px 40px -8px rgba(0, 0, 0, 0.7);
+
+  color-scheme: dark;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -158,12 +271,11 @@
 }
 
 /* =============================================================================
-   Surface-scoped aliases
+   Legacy surface-scoped aliases
 
-   These are the names the existing stylesheets already reference. They stay so
-   the migration touches definitions rather than the ~400 usage sites, but they
-   now all resolve to the canonical tokens above. New code should use --yd-*
-   directly; these shrink as each stylesheet is rewritten.
+   The names existing console stylesheets already reference. They now resolve
+   to the Workspace Grid values above, so the whole console re-themes without
+   touching ~400 usage sites. These shrink as each stylesheet is rewritten.
    ========================================================================== */
 
 :root {
@@ -177,14 +289,14 @@
   --account-muted-2: var(--yd-muted);
   --account-line: var(--yd-line);
   --account-strong-line: var(--yd-line-strong);
-  --account-accent: var(--yd-link);
-  --account-accent-soft: var(--yd-link-soft);
+  --account-accent: var(--yd-accent-strong);
+  --account-accent-soft: var(--yd-info-bg);
   --account-accent-ink: var(--yd-on-accent);
   --account-brand: var(--yd-accent);
   --account-brand-soft: var(--yd-accent-soft);
-  --account-danger: var(--yd-danger);
-  --account-warning: var(--yd-warning);
-  --account-success: var(--yd-success);
+  --account-danger: var(--yd-crit);
+  --account-warning: var(--yd-warn);
+  --account-success: var(--yd-ok);
   --account-radius: var(--yd-radius-md);
   --account-radius-lg: var(--yd-radius-lg);
   --account-shadow: var(--yd-shadow-sm);
@@ -202,9 +314,9 @@
   --settings-accent-strong: var(--yd-accent-strong);
   --settings-accent-soft: var(--yd-accent-soft);
   --settings-focus: var(--yd-focus-ring);
-  --settings-success: var(--yd-success);
-  --settings-warning: var(--yd-warning);
-  --settings-danger: var(--yd-danger);
+  --settings-success: var(--yd-ok);
+  --settings-warning: var(--yd-warn);
+  --settings-danger: var(--yd-crit);
 
   /* Sales Operator (app/sales-operator/sales-operator.css) */
   --so-bg: var(--yd-bg);
@@ -217,7 +329,7 @@
   --so-accent: var(--yd-accent);
   --so-accent-strong: var(--yd-accent-strong);
   --so-accent-soft: var(--yd-accent-soft);
-  --so-success: var(--yd-success);
+  --so-success: var(--yd-ok);
 
   /* Desktop portal (app/desktop-portal.css) */
   --portal-bg: var(--yd-bg);

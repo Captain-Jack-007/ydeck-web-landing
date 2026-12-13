@@ -17,7 +17,14 @@ export async function updateProfile(patch: ProfilePatch) {
 }
 
 export async function getSecuritySummary() {
-  return apiRequest<AccountSecuritySummary>("/api/v1/account/security");
+  // The server wraps this one: `{ data: { emailVerified, ... } }`. Reading it
+  // unwrapped left `security` undefined, so the Home checklist could never see
+  // a verified email or a configured password and both steps stayed pending
+  // forever — the steps look unfinished rather than broken, so nothing
+  // complains. The bare shape is accepted too, in case the envelope changes.
+  return apiRequest<AccountSecuritySummary & { data?: AccountSecuritySummary }>(
+    "/api/v1/account/security",
+  ).then((response) => response.data ?? response);
 }
 
 export async function getAccountSessions() {
@@ -39,7 +46,8 @@ export async function revokeOtherSessions() {
   });
 }
 
-export async function revokeAllSessions(input: { confirmation: "REVOKE"; password?: string }) {
+/** The server schema is strict: the password field is `currentPassword`. */
+export async function revokeAllSessions(input: { confirmation: "REVOKE"; currentPassword?: string }) {
   return apiRequest<null>("/api/v1/account/sessions/revoke-all", {
     method: "POST",
     body: input,

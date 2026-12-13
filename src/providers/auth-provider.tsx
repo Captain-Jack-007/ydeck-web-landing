@@ -38,7 +38,12 @@ type AuthContextValue = {
   signOutEverywhere: () => Promise<void>;
   clearSessionState: () => void;
   setAuthenticatedUser: (user: CurrentUser, accessToken: string) => void;
+  /** Re-read the signed-in user, e.g. after cancelling a pending account deletion. */
+  reloadUser: () => Promise<void>;
 };
+
+/** Where a user whose account deletion is scheduled can cancel it. Every other console page is refused by Cloud. */
+export const DELETION_PENDING_PATH = "/settings/account";
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 let bootstrapSessionPromise: Promise<CurrentUser | null> | null = null;
@@ -158,6 +163,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionVersion((value) => value + 1);
   }, []);
 
+  const reloadUser = useCallback(async () => {
+    const nextUser = await authApi.getCurrentUser();
+    setUser(nextUser);
+    setStatus("authenticated");
+    setSessionVersion((value) => value + 1);
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -170,8 +182,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOutEverywhere,
       clearSessionState: clearSession,
       setAuthenticatedUser,
+      reloadUser,
     }),
-    [clearSession, error, refreshSession, sessionVersion, setAuthenticatedUser, signInWithPassword, signOut, signOutEverywhere, status, user],
+    [clearSession, error, refreshSession, reloadUser, sessionVersion, setAuthenticatedUser, signInWithPassword, signOut, signOutEverywhere, status, user],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -194,12 +207,18 @@ export function RequireAuth({
   preserveSearchParams?: boolean;
   preserveInstagramCompletionContext?: boolean;
 }) {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const deletionPending = status === "authenticated" && user?.status === "deletion_pending";
+  const blockedByDeletion = deletionPending && pathname !== DELETION_PENDING_PATH;
 
   useEffect(() => {
+    if (blockedByDeletion) {
+      router.replace(DELETION_PENDING_PATH);
+      return;
+    }
     if (status === "unauthenticated") {
       if (preserveInstagramCompletionContext) {
         captureInstagramCompletionContext(new URLSearchParams(searchParams.toString()));
@@ -207,9 +226,9 @@ export function RequireAuth({
       const query = preserveSearchParams ? searchParams.toString() : "";
       router.replace(`/auth/sign-in${authReturnToParam(`${pathname}${query ? `?${query}` : ""}`)}`);
     }
-  }, [pathname, preserveInstagramCompletionContext, preserveSearchParams, router, searchParams, status]);
+  }, [blockedByDeletion, pathname, preserveInstagramCompletionContext, preserveSearchParams, router, searchParams, status]);
 
-  if (status === "loading") {
+  if (status === "loading" || blockedByDeletion) {
     return (
       <div className="account-page account-page--center">
         <div className="account-skeleton-card" aria-label="Loading account" />

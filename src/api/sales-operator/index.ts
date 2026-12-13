@@ -128,6 +128,18 @@ export function disconnectChannel(workspaceId: string, connectionId: string) {
   });
 }
 
+/**
+ * The overview the console already fetched and discarded. Returns null for a
+ * workspace with no Sales Operator installation, which is an ordinary state.
+ */
+export async function getSalesOperatorOverview(workspaceId: string, signal?: AbortSignal) {
+  try {
+    return await apiRequest<unknown>(`${basePath(workspaceId)}/overview`, { signal });
+  } catch {
+    return null;
+  }
+}
+
 export async function reloadSalesOperatorDependents(workspaceId: string, signal?: AbortSignal) {
   const path = basePath(workspaceId);
   return Promise.allSettled([

@@ -34,7 +34,29 @@ export async function updateWorkspace(workspaceId: string, input: { name?: strin
 }
 
 export async function listWorkspaceMembers(workspaceId: string) {
-  return apiRequest<{ members?: WorkspaceMember[]; data?: WorkspaceMember[] }>(
+  // The route returns a bare array. The old unwrapping looked for `members` or
+  // `data` and fell through to `[]`, so every workspace reported zero members:
+  // "Invite a teammate" could never complete and the team-members meter read 0.
+  return apiRequest<WorkspaceMember[] | { members?: WorkspaceMember[]; data?: WorkspaceMember[] }>(
     `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/members`,
-  ).then((response) => response.members ?? response.data ?? []);
+  ).then((response) => (
+    Array.isArray(response) ? response : response.members ?? response.data ?? []
+  ).map(flattenMember));
+}
+
+/**
+ * The route nests the person under `user` ({ id, role, status, joinedAt,
+ * user: { id, email, displayName, avatarUrl } }). Lift those fields so every
+ * row shows a name and email instead of "Workspace member".
+ */
+export function flattenMember(member: WorkspaceMember): WorkspaceMember {
+  const user = member.user;
+  if (!user) return member;
+  return {
+    ...member,
+    userId: member.userId ?? user.id,
+    displayName: member.displayName ?? user.displayName ?? null,
+    email: member.email ?? user.email ?? null,
+    avatarUrl: member.avatarUrl ?? user.avatarUrl ?? null,
+  };
 }

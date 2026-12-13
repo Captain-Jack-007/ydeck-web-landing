@@ -10,6 +10,7 @@ import {
   INSTAGRAM_DESKTOP_CHANNELS_URL,
   captureInstagramCompletionContext,
   clearInstagramCompletionContext,
+  instagramCallbackFailure,
   isDesktopDeepLinkEnabled,
   isInstagramSessionExpiredCode,
   markInstagramConfirmationStarted,
@@ -51,9 +52,9 @@ function ConnectedExperience({ connection }: { connection: SalesChannelConnectio
   return (
     <section className="instagram-completion" aria-labelledby="instagram-connected-title" data-state="CONNECTED">
       <span className="instagram-completion__icon instagram-completion__icon--success"><CheckCircle2 aria-hidden size={28} /></span>
-      <p className="instagram-completion__brand">YDeck · Sales Operator</p>
+      <p className="instagram-completion__brand">YDeck · Sales Agent</p>
       <h1 id="instagram-connected-title">Instagram connected</h1>
-      <p><strong>{identity}</strong> is now connected to YDeck Sales Operator.</p>
+      <p><strong>{identity}</strong> is now connected to YDeck Sales Agent.</p>
       <p>New Instagram conversations can now be handled through YDeck.</p>
       <div className="instagram-completion__actions">
         {desktopEnabled ? (
@@ -69,7 +70,7 @@ function ConnectedExperience({ connection }: { connection: SalesChannelConnectio
       <p className="instagram-completion__hint">
         {desktopEnabled
           ? "If YDeck doesn’t open, return to the YDeck Desktop app. You can also close this window."
-          : "Return to the YDeck Desktop app when you’re ready. You can also close this window."}
+          : "You can manage this connection from your channels."}
       </p>
     </section>
   );
@@ -100,10 +101,21 @@ export function InstagramAssetSelection() {
 
   useEffect(() => {
     const hasCallbackQuery = searchParams.has("metaStatus")
+      || searchParams.has("completionId")
       || searchParams.has("authorizationSessionId")
       || searchParams.has("flowWorkspaceId");
     if (hasCallbackQuery) {
-      const parsed = captureInstagramCompletionContext(new URLSearchParams(searchParams.toString()));
+      const query = new URLSearchParams(searchParams.toString());
+      const failure = instagramCallbackFailure(query);
+      if (failure) {
+        removeSensitiveQuery();
+        clearInstagramCompletionContext();
+        setCallbackError(failure.message);
+        // Cancelled shows as the error screen, with its own "cancelled" message.
+        setState(failure.state === "EXPIRED" ? "EXPIRED" : "ERROR");
+        return;
+      }
+      const parsed = captureInstagramCompletionContext(query);
       removeSensitiveQuery();
       if (!parsed.ok) {
         clearInstagramCompletionContext();

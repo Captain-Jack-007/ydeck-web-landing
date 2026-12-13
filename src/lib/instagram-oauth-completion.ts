@@ -1,3 +1,4 @@
+import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
 
 export const INSTAGRAM_COMPLETION_TTL_MS = 10 * 60 * 1000;
@@ -95,7 +96,8 @@ export function parseInstagramCompletionContext(input: {
   authorizationSessionId: string | null;
   flowWorkspaceId: string | null;
 }, now = Date.now()) {
-  if (input.metaStatus !== "asset_selection_required") {
+  // "success" is what Cloud sends back; "asset_selection_required" is the older name.
+  if (input.metaStatus !== "success" && input.metaStatus !== "asset_selection_required") {
     return { ok: false as const, reason: "invalid_status" as const };
   }
   if (!input.authorizationSessionId || !isSafeIdentifier(input.authorizationSessionId, 1024)) {
@@ -209,11 +211,18 @@ export function markInstagramConfirmationStarted(context: InstagramCompletionCon
 export function captureInstagramCompletionContext(searchParams: URLSearchParams, now = Date.now()) {
   const parsed = parseInstagramCompletionContext({
     metaStatus: searchParams.get("metaStatus"),
-    authorizationSessionId: searchParams.get("authorizationSessionId"),
+    // Cloud names the one-time session `completionId`; the asset endpoints take it as `authorizationSessionId`.
+    authorizationSessionId: searchParams.get("completionId") ?? searchParams.get("authorizationSessionId"),
     flowWorkspaceId: searchParams.get("flowWorkspaceId"),
   }, now);
   if (parsed.ok) saveInstagramCompletionContext(parsed.context);
   return parsed;
+}
+
+/** Cloud sends `metaStatus=error&reason=…` when Instagram authorization failed or was cancelled. */
+export function instagramCallbackFailure(searchParams: URLSearchParams) {
+  if (searchParams.get("metaStatus") !== "error") return null;
+  return instagramErrorExperience(searchParams.get("reason"));
 }
 
 export function parseInstagramErrorReason(value: string | null | undefined): InstagramErrorReason {
@@ -229,7 +238,7 @@ export function instagramErrorExperience(value: string | null | undefined) {
 }
 
 export function isConnectedInstagramChannel(connection: SalesChannelConnection) {
-  return connection.provider === "instagram" && ["active", "connected"].includes(connection.status);
+  return connection.provider === "instagram" && isChannelConnected(connection.status);
 }
 
 export function resolveConnectedInstagramChannel(

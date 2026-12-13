@@ -1,12 +1,19 @@
+/* Figtree is NOT requested here: it is self-hosted in app/fonts.css and shared
+   by the console and the landing page under the same family name. Sora and
+   Instrument Serif are still fetched because the legal pages (.ydeck-page)
+   use them; self-host those too if this request ever needs to go away. */
 @import url("https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Sora:wght@300;400;500;600;700;800&display=swap");
 @import "tailwindcss" important;
 @source "../components/ydeck";
 @import "./ydeck.css";
+@import "./landing.css";
 /* Console design tokens. Must stay inside this @import block: CSS drops any
    @import that follows a rule, and hoisting tokens.css above the font import
    in layout.tsx silently kills the Sora webfont. */
 @import "./tokens.css";
 @import "./console.css";
+@import "./ui.css";
+@import "./shell.css";
 
 @theme {
   --font-sora: "Sora", sans-serif;

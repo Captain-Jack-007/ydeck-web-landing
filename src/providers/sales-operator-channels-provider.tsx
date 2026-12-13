@@ -16,6 +16,7 @@ import { resolveConnectedInstagramChannel } from "@/src/lib/instagram-oauth-comp
 import { useAuth } from "@/src/providers/auth-provider";
 import { useBilling } from "@/src/providers/billing-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
+import { parseSalesOperatorOverview, type SalesOperatorOverview } from "@/src/lib/sales-operator-overview";
 
 type LoadStatus = "idle" | "loading" | "ready" | "error";
 type ChannelAction = "test" | "refresh" | "pause" | "resume" | "automation" | "disconnect";
@@ -37,6 +38,8 @@ type SalesOperatorChannelsContextValue = {
   instagramEnabled: boolean;
   pendingAction: string | null;
   instagramAuthorization: InstagramAuthorizationState | null;
+  /** Server-reported waiting count and attention items; null when unavailable. */
+  overview: SalesOperatorOverview | null;
   refreshChannels: () => Promise<void>;
   beginInstagramConnection: () => Promise<void>;
   consumeInstagramCallback: (input: { workspaceId: string; authorizationSessionId: string }) => Promise<void>;
@@ -52,8 +55,11 @@ type SalesOperatorChannelsContextValue = {
 
 const SalesOperatorChannelsContext = createContext<SalesOperatorChannelsContextValue | null>(null);
 
+/** Instagram returns to the console that started it. Cloud checks this origin against its allow-list. */
 function configuredWebOrigin() {
-  return process.env.NEXT_PUBLIC_YDECK_WEB_ORIGIN ?? "https://ydeck.app";
+  if (process.env.NEXT_PUBLIC_YDECK_WEB_ORIGIN) return process.env.NEXT_PUBLIC_YDECK_WEB_ORIGIN;
+  if (typeof window !== "undefined") return window.location.origin;
+  return "https://ydeck.app";
 }
 
 export function SalesOperatorChannelsProvider({ children }: { children: ReactNode }) {
@@ -62,6 +68,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
   const { workspace, cacheVersion, hasPermission } = useWorkspace();
   const [status, setStatus] = useState<LoadStatus>("idle");
   const [connections, setConnections] = useState<SalesChannelConnection[]>([]);
+  const [overview, setOverview] = useState<SalesOperatorOverview | null>(null);
   const [connectionsWorkspaceId, setConnectionsWorkspaceId] = useState<string | null>(null);
   const [error, setError] = useState<SafeChannelError | null>(null);
   const [connectionActionError, setConnectionActionError] = useState<{ connectionId: string; error: SafeChannelError } | null>(null);
@@ -120,12 +127,39 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     }
   }, [authStatus, currentWorkspaceId]);
 
+  /**
+   * The overview was already being fetched here and thrown away. It is parsed
+   * and kept now, so Home can show the waiting count and attention items the
+   * server has been reporting all along.
+   */
+  const refreshDependents = useCallback(async (workspaceId: string) => {
+    const [raw] = await Promise.all([
+      salesOperatorApi.getSalesOperatorOverview(workspaceId),
+      salesOperatorApi.reloadSalesOperatorDependents(workspaceId),
+    ]);
+    setOverview(parseSalesOperatorOverview(raw));
+  }, []);
+
   useEffect(() => {
     clearInstagramAuthorization();
     setPendingAction(null);
     void refreshChannels();
-    return () => activeController.current?.abort();
-  }, [cacheVersion, clearInstagramAuthorization, refreshChannels]);
+    // The overview was only refreshed after a mutation, so on a fresh load the
+    // waiting count and attention items were never fetched at all.
+    if (currentWorkspaceId) void refreshDependents(currentWorkspaceId);
+
+    // Deliberately no abort in the cleanup. It aborted whatever controller was
+    // current, not the one this run created, so a re-run — and the workspace
+    // provider bumps cacheVersion on every load — cancelled the newest
+    // in-flight request. When the replacement run then returned early, status
+    // was left on "idle" with no request outstanding and nothing to finish it:
+    // channels stayed empty, the agent pill stayed on "Checking", and Home's
+    // subtitle never left "Checking your workspace…".
+    //
+    // Cancelling the previous request is still handled where it belongs, at the
+    // start of refreshChannels, and a stale response is discarded by the
+    // requestVersion guard.
+  }, [cacheVersion, clearInstagramAuthorization, currentWorkspaceId, refreshChannels, refreshDependents]);
 
   useEffect(() => {
     if (!instagramEnabled) {
@@ -141,9 +175,6 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     }
   }, [instagramEnabled]);
 
-  const refreshDependents = useCallback(async (workspaceId: string) => {
-    await salesOperatorApi.reloadSalesOperatorDependents(workspaceId);
-  }, []);
 
   const beginInstagramConnection = useCallback(async () => {
     if (beginPromise.current) return beginPromise.current;
@@ -359,6 +390,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     instagramEnabled,
     pendingAction,
     instagramAuthorization: visibleInstagramAuthorization,
+    overview,
     refreshChannels,
     beginInstagramConnection,
     consumeInstagramCallback,
@@ -377,6 +409,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
   }), [
     beginInstagramConnection,
     canManage,
+    overview,
     clearInstagramAuthorization,
     confirmInstagramAssets,
     visibleConnections,

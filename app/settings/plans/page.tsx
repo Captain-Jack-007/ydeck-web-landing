@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Alert, Button, EmptyState, Panel, SettingsHeader, SkeletonBlock, StatusBadge, WorkspaceRequiredState } from "@/components/account/ui";
+import { BillingTabs } from "@/components/console/SectionTabs";
 import { getHumanErrorMessage } from "@/src/api/client";
 import { formatCurrencyMinor } from "@/src/lib/format";
 import { useBilling } from "@/src/providers/billing-provider";
@@ -27,10 +28,10 @@ export default function PlansPage() {
   return (
     <>
       <SettingsHeader
-        title="Plans"
-        description="Compare available workspace plans and start checkout when your role allows billing changes."
-        scope="Workspace"
+        title="Billing"
+        description="The subscription, usage and payment history for this workspace."
       />
+      <BillingTabs />
       {actionError ? <Alert tone="danger">{actionError}</Alert> : null}
       {!workspace ? (
         <WorkspaceRequiredState
@@ -59,10 +60,10 @@ export default function PlansPage() {
                 (item) => item.billingInterval === "monthly" || item.billingInterval === "annual",
               );
               const current = summary?.subscription?.planKey === plan.key;
-              const capabilities = Object.entries(plan.entitlements?.booleans ?? {})
+              const capabilities = Object.entries(plan.features ?? {})
                 .filter(([, enabled]) => enabled)
                 .map(([name]) => formatEntitlementName(name));
-              const limits = Object.entries(plan.entitlements?.limits ?? {}).map(
+              const limits = Object.entries(plan.limits ?? {}).map(
                 ([name, limit]) => `${formatEntitlementName(name)}: ${limit == null ? "Unlimited" : limit}`,
               );
               const entitlementDetails = [...capabilities, ...limits].slice(0, 5);

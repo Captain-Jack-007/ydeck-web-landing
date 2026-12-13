@@ -1,6 +1,9 @@
 import type { WorkspaceBillingSummary } from "@/src/api/types";
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
+import type { MessageKey } from "@/src/i18n/keys";
+import type { Message } from "@/src/i18n/translate";
 import type { DesktopConnectionSummary } from "@/src/lib/desktop-portal";
+import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 
 /**
  * The YDeck agent catalogue.
@@ -21,73 +24,70 @@ export type AgentStatusTone = "active" | "attention" | "setup" | "neutral";
 
 export type AgentDefinition = {
   id: string;
-  name: string;
+  /** A product name is written the same in every language; a planned agent's working name is a key. */
+  name: Message;
   /** One line, concrete, no marketing claims. */
-  description: string;
+  description: MessageKey;
   availability: AgentAvailability;
   /** Only set for available agents. */
   href?: string;
-  /** Label for the card's primary action. */
-  actionLabel?: string;
 };
 
 export type AgentStatus = {
   tone: AgentStatusTone;
   /** Short status word shown in the badge. */
-  label: string;
+  label: MessageKey;
   /** Optional supporting metadata line. Omitted when nothing real is known. */
-  detail?: string;
+  detail?: Message;
 };
 
 export const AGENTS: AgentDefinition[] = [
   {
     id: "sales-operator",
-    name: "Sales Operator",
-    description: "Handles incoming customer conversations on connected business channels, with your team in control.",
+    name: { text: "Sales Agent" },
+    description: "agents.sales-operator.text",
     availability: "available",
     href: "/sales-operator/channels",
-    actionLabel: "Open agent",
   },
   {
     id: "desktop",
-    name: "YDeck Desktop",
-    description: "Turns documents, research, and workspace material into editable presentations on macOS and Windows.",
+    name: { text: "YDeck Desktop" },
+    description: "agents.desktop.text",
     availability: "available",
     href: "/desktop-portal",
-    actionLabel: "Open Desktop",
   },
   {
     id: "report",
-    name: "Report Agent",
-    description: "Builds recurring business reports from your connected company data.",
+    name: { key: "agents.report.name" },
+    description: "agents.report.text",
     availability: "coming_soon",
   },
   {
     id: "company-intelligence",
-    name: "Company Intelligence",
-    description: "Answers questions about company operations using your workspace knowledge.",
+    name: { key: "agents.company-intelligence.name" },
+    description: "agents.company-intelligence.text",
     availability: "coming_soon",
   },
   {
     id: "finance",
-    name: "Finance Agent",
-    description: "Works with finance records and reconciles reporting across connected systems.",
+    name: { key: "agents.finance.name" },
+    description: "agents.finance.text",
     availability: "coming_soon",
   },
   {
     id: "operations",
-    name: "Operations Agent",
-    description: "Connects to 1C and SAP to support day-to-day operational workflows.",
+    name: { key: "agents.operations.name" },
+    description: "agents.operations.text",
     availability: "coming_soon",
   },
 ];
 
 export function isChannelHealthy(connection: SalesChannelConnection) {
-  return connection.status === "connected" && !connection.safeErrorCode;
+  return isChannelConnected(connection.status) && !connection.safeErrorCode;
 }
 
 export function countConnectedChannels(connections: SalesChannelConnection[]) {
-  return connections.filter((connection) => connection.status === "connected").length;
+  return connections.filter((connection) => isChannelConnected(connection.status)).length;
 }
 
 /**
@@ -103,63 +103,63 @@ export function resolveAgentStatus(
   },
 ): AgentStatus {
   if (agent.availability === "coming_soon") {
-    return { tone: "neutral", label: "Coming soon" };
+    return { tone: "neutral", label: "agents.status.comingSoon" };
   }
 
   if (agent.id === "sales-operator") {
     if (context.channelsStatus === "loading" || context.channelsStatus === "idle") {
-      return { tone: "neutral", label: "Checking" };
+      return { tone: "neutral", label: "agents.status.checking" };
     }
     if (context.channelsStatus === "error") {
-      return { tone: "neutral", label: "Status unavailable" };
+      return { tone: "neutral", label: "agents.status.unavailable" };
     }
 
-    const connected = context.channels.filter((channel) => channel.status === "connected");
+    const connected = context.channels.filter((channel) => isChannelConnected(channel.status));
     if (connected.length === 0) {
-      return { tone: "setup", label: "Needs setup", detail: "No customer channels connected yet" };
+      return { tone: "setup", label: "agents.status.needsSetup", detail: { key: "agents.status.noChannels" } };
     }
 
     const unhealthy = connected.filter((channel) => Boolean(channel.safeErrorCode));
     if (unhealthy.length > 0) {
       return {
         tone: "attention",
-        label: "Needs attention",
-        detail: `${unhealthy.length} of ${connected.length} channels need a check`,
+        label: "agents.status.needsAttention",
+        detail: { key: "agents.status.channelsNeedCheck", params: { bad: unhealthy.length, total: connected.length } },
       };
     }
 
     const replying = connected.filter((channel) => channel.automatedRepliesEnabled).length;
     return {
       tone: "active",
-      label: "Active",
+      label: "agents.status.active",
       detail: replying > 0
-        ? `${connected.length} ${connected.length === 1 ? "channel" : "channels"} · automated replies on for ${replying}`
-        : `${connected.length} ${connected.length === 1 ? "channel" : "channels"} · automated replies off`,
+        ? { plural: "agents.status.repliesOn", count: connected.length, params: { replying } }
+        : { plural: "agents.status.repliesOff", count: connected.length },
     };
   }
 
   if (agent.id === "desktop") {
     const { state, activeCount } = context.desktop;
     if (state === "loading") {
-      return { tone: "neutral", label: "Checking" };
+      return { tone: "neutral", label: "agents.status.checking" };
     }
     if (state === "connected") {
       return {
         tone: "active",
-        label: "Connected",
-        detail: `${activeCount} ${activeCount === 1 ? "device" : "devices"} paired`,
+        label: "agents.status.connected",
+        detail: { plural: "agents.status.devices", count: activeCount },
       };
     }
     if (state === "attention") {
-      return { tone: "attention", label: "Needs attention", detail: "A paired device needs review" };
+      return { tone: "attention", label: "agents.status.needsAttention", detail: { key: "agents.status.deviceReview" } };
     }
     if (state === "unavailable") {
-      return { tone: "neutral", label: "Status unavailable" };
+      return { tone: "neutral", label: "agents.status.unavailable" };
     }
-    return { tone: "setup", label: "Not paired", detail: "No Desktop device paired yet" };
+    return { tone: "setup", label: "agents.status.notPaired", detail: { key: "agents.status.noDevice" } };
   }
 
-  return { tone: "neutral", label: "Available" };
+  return { tone: "neutral", label: "agents.status.available" };
 }
 
 /** True when the workspace's plan actually grants the Sales Operator agent. */

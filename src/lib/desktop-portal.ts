@@ -1,12 +1,13 @@
 import type { AccountDesktopDevice } from "@/src/api/types";
+import type { Message } from "@/src/i18n/translate";
 
 export type PortalDataStatus = "idle" | "loading" | "ready" | "error";
 export type DesktopConnectionState = "loading" | "unavailable" | "not_connected" | "connected" | "attention";
 
 export type DesktopConnectionSummary = {
   state: DesktopConnectionState;
-  title: string;
-  detail: string;
+  title: Message;
+  detail: Message;
   activeCount: number;
   latestDevice: AccountDesktopDevice | null;
 };
@@ -24,8 +25,8 @@ export function getDesktopConnectionSummary(
   if (status === "loading" || status === "idle") {
     return {
       state: "loading",
-      title: "Checking Desktop connection",
-      detail: "Loading registered devices.",
+      title: { key: "desktop.summary.loading.title" },
+      detail: { key: "desktop.summary.loading.detail" },
       activeCount: 0,
       latestDevice: null,
     };
@@ -34,8 +35,8 @@ export function getDesktopConnectionSummary(
   if (status === "error") {
     return {
       state: "unavailable",
-      title: "Desktop status unavailable",
-      detail: "Device information could not be loaded.",
+      title: { key: "desktop.summary.unavailable.title" },
+      detail: { key: "desktop.summary.unavailable.detail" },
       activeCount: 0,
       latestDevice: null,
     };
@@ -48,8 +49,9 @@ export function getDesktopConnectionSummary(
   if (activeDevices.length > 0) {
     return {
       state: "connected",
-      title: activeDevices.length === 1 ? "Desktop connected" : `${activeDevices.length} Desktop devices connected`,
-      detail: activeDevices[0].name?.trim() || "An authorized Desktop device is active.",
+      title: { plural: "desktop.summary.connected.title", count: activeDevices.length },
+      // The computer's own name when it has one.
+      detail: activeDevices[0].name?.trim() ? { text: activeDevices[0].name.trim() } : { key: "desktop.summary.connected.detail" },
       activeCount: activeDevices.length,
       latestDevice: activeDevices[0],
     };
@@ -62,10 +64,8 @@ export function getDesktopConnectionSummary(
   if (attentionDevice) {
     return {
       state: "attention",
-      title: "Desktop access needs attention",
-      detail: attentionDevice.status === "revoked"
-        ? "The most recent Desktop authorization was revoked."
-        : "A registered Desktop device cannot currently connect.",
+      title: { key: "desktop.summary.attention.title" },
+      detail: { key: attentionDevice.status === "revoked" ? "desktop.summary.attention.revoked" : "desktop.summary.attention.blocked" },
       activeCount: 0,
       latestDevice: attentionDevice,
     };
@@ -73,8 +73,8 @@ export function getDesktopConnectionSummary(
 
   return {
     state: "not_connected",
-    title: "Desktop not connected",
-    detail: "Install YDeck Desktop, then pair it with this account.",
+    title: { key: "desktop.summary.none.title" },
+    detail: { key: "desktop.summary.none.detail" },
     activeCount: 0,
     latestDevice: null,
   };

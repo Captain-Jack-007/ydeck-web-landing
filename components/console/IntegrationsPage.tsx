@@ -5,7 +5,10 @@ import { ArrowRight, Camera, Laptop, MessagesSquare, Send } from "lucide-react";
 import { PageHeader, SectionHeader } from "@/components/console/PageHeader";
 import { EmptyState, StatusBadge } from "@/components/account/ui";
 import { getDesktopConnectionSummary } from "@/src/lib/desktop-portal";
+import { isChannelConnected } from "@/src/lib/sales-operator-channels";
+import type { MessageKey } from "@/src/i18n/keys";
 import { useDevices } from "@/src/providers/device-provider";
+import { useI18n } from "@/src/providers/i18n-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
 
@@ -17,17 +20,20 @@ const PROVIDER_META: Record<string, { label: string; icon: typeof Camera }> = {
 
 function channelTone(connection: SalesChannelConnection) {
   if (connection.safeErrorCode) return "warning";
-  if (connection.status === "connected") return "paid";
+  if (isChannelConnected(connection.status)) return "paid";
   return "neutral";
 }
 
-function channelLabel(connection: SalesChannelConnection) {
-  if (connection.safeErrorCode) return "Needs attention";
-  if (connection.status === "connected") return "Connected";
-  return connection.status.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+/** A status the console has words for; any other is shown as the server names it. */
+function channelLabelKey(connection: SalesChannelConnection): MessageKey | null {
+  if (connection.safeErrorCode) return "integrations.status.attention";
+  if (isChannelConnected(connection.status)) return "integrations.status.connected";
+  if (connection.status === "paused") return "channels.health.paused";
+  return null;
 }
 
 export function IntegrationsPage() {
+  const { t, tm } = useI18n();
   const { connections, status: channelsStatus } = useSalesOperatorChannels();
   const { devices, status: devicesStatus } = useDevices();
   const desktop = getDesktopConnectionSummary(devices, devicesStatus);
@@ -35,39 +41,40 @@ export function IntegrationsPage() {
   return (
     <>
       <PageHeader
-        title="Integrations"
-        description="The external systems connected to this workspace."
+        title={t("integrations.title")}
+        description={t("integrations.subtitle")}
       />
 
       <section className="console-section" aria-labelledby="integrations-channels">
         <SectionHeader
-          title={<span id="integrations-channels">Customer channels</span>}
-          description="Business messaging accounts that Sales Operator can use."
+          title={<span id="integrations-channels">{t("integrations.channels.title")}</span>}
+          description={t("integrations.channels.text")}
           action={
             <Link className="console-link" href="/sales-operator/channels">
-              Manage channels <ArrowRight aria-hidden size={14} />
+              {t("integrations.channels.manage")} <ArrowRight aria-hidden size={14} />
             </Link>
           }
         />
 
         {channelsStatus === "loading" || channelsStatus === "idle" ? (
-          <div className="console-placeholder" aria-live="polite">Loading connected channels…</div>
+          <div className="console-placeholder" aria-live="polite">{t("integrations.channels.loading")}</div>
         ) : connections.length === 0 ? (
           <EmptyState
-            title="No channels connected yet"
+            title={t("integrations.channels.empty.title")}
             action={
               <Link className="account-button account-button--primary" href="/sales-operator/channels">
-                Connect a channel
+                {t("integrations.channels.connect")}
               </Link>
             }
           >
-            Connect a business messaging account so Sales Operator can handle incoming customer conversations.
+            {t("integrations.channels.empty.text")}
           </EmptyState>
         ) : (
           <ul className="integration-list">
             {connections.map((connection) => {
-              const meta = PROVIDER_META[connection.provider] ?? { label: connection.provider, icon: MessagesSquare };
+              const meta = PROVIDER_META[connection.provider] ?? { label: t("integrations.channel"), icon: MessagesSquare };
               const Icon = meta.icon;
+              const statusKey = channelLabelKey(connection);
               return (
                 <li key={connection.id} className="integration-row">
                   <span className="integration-row__icon" aria-hidden><Icon size={17} /></span>
@@ -75,7 +82,7 @@ export function IntegrationsPage() {
                     <strong>{connection.accountName || meta.label}</strong>
                     <small>{meta.label}{connection.linkedBusinessName ? ` · ${connection.linkedBusinessName}` : ""}</small>
                   </span>
-                  <StatusBadge tone={channelTone(connection)}>{channelLabel(connection)}</StatusBadge>
+                  <StatusBadge tone={channelTone(connection)}>{statusKey ? t(statusKey) : connection.status.replaceAll("_", " ")}</StatusBadge>
                 </li>
               );
             })}
@@ -85,38 +92,38 @@ export function IntegrationsPage() {
 
       <section className="console-section" aria-labelledby="integrations-devices">
         <SectionHeader
-          title={<span id="integrations-devices">Desktop devices</span>}
-          description="Computers authorized to run YDeck Desktop with this account."
+          title={<span id="integrations-devices">{t("integrations.devices.title")}</span>}
+          description={t("integrations.devices.text")}
           action={
             <Link className="console-link" href="/settings/devices">
-              Manage devices <ArrowRight aria-hidden size={14} />
+              {t("integrations.devices.manage")} <ArrowRight aria-hidden size={14} />
             </Link>
           }
         />
 
         {desktop.state === "loading" ? (
-          <div className="console-placeholder" aria-live="polite">Checking Desktop devices…</div>
+          <div className="console-placeholder" aria-live="polite">{t("integrations.devices.loading")}</div>
         ) : desktop.activeCount === 0 ? (
           <EmptyState
-            title="No Desktop device paired"
+            title={t("integrations.devices.empty.title")}
             action={
               <Link className="account-button account-button--primary" href="/settings/devices">
-                Pair a device
+                {t("integrations.devices.pair")}
               </Link>
             }
           >
-            Pair a computer to use YDeck Desktop with this workspace.
+            {t("integrations.devices.empty.text")}
           </EmptyState>
         ) : (
           <ul className="integration-list">
             <li className="integration-row">
               <span className="integration-row__icon" aria-hidden><Laptop size={17} /></span>
               <span className="integration-row__body">
-                <strong>{desktop.title}</strong>
-                <small>{desktop.detail}</small>
+                <strong>{tm(desktop.title)}</strong>
+                <small>{tm(desktop.detail)}</small>
               </span>
               <StatusBadge tone={desktop.state === "attention" ? "warning" : "paid"}>
-                {desktop.state === "attention" ? "Needs attention" : "Active"}
+                {t(desktop.state === "attention" ? "integrations.status.attention" : "integrations.status.active")}
               </StatusBadge>
             </li>
           </ul>

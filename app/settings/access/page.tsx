@@ -30,6 +30,18 @@ function roleDescription(role: string | undefined, permissionCount: number) {
   return permissionCount > 0 ? `${permissionCount} server-authorized capabilities are available.` : "Workspace permissions are unavailable.";
 }
 
+/**
+ * Turn an API value into something a person reads.
+ *
+ * "active", "owner" and "past_due" are identifiers. Rendering them directly put
+ * raw backend vocabulary on screen in lowercase, next to sentence-case copy.
+ */
+function humanLabel(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const words = value.replaceAll("_", " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export default function WorkspaceAccessPage() {
   const { workspace, membership, permissions, status, error, refreshWorkspace } = useWorkspace();
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
@@ -100,14 +112,14 @@ export default function WorkspaceAccessPage() {
                   label="Current workspace"
                   value={workspace.name}
                   detail={workspace.type === "personal" ? "Personal workspace" : "Organization workspace"}
-                  status={<StatusBadge tone={workspace.status === "active" ? "active" : workspace.status ?? "neutral"}>{workspace.status ?? "Active"}</StatusBadge>}
+                  status={<StatusBadge tone={workspace.status ?? "neutral"}>{humanLabel(workspace.status) ?? "Active"}</StatusBadge>}
                 />
                 <SettingsRow
                   icon={<ShieldCheck size={18} />}
                   label="Access level"
                   value={`${titleCase(membership?.role ?? "Workspace")} access`}
                   detail={roleDescription(membership?.role, permissions.length)}
-                  status={<StatusBadge tone={membership?.role ?? "neutral"}>{membership?.role ?? "Unavailable"}</StatusBadge>}
+                  status={<StatusBadge tone={membership?.role ?? "neutral"}>{humanLabel(membership?.role) ?? "Unavailable"}</StatusBadge>}
                 />
                 <SettingsRow
                   icon={<UsersRound size={18} />}
@@ -153,7 +165,7 @@ export default function WorkspaceAccessPage() {
                         <strong>{member.displayName ?? member.email ?? "Workspace member"}</strong>
                         <small>{member.email ?? "Email unavailable"}</small>
                       </div>
-                      <StatusBadge tone={member.role ?? "member"}>{member.role ?? "member"}</StatusBadge>
+                      <StatusBadge tone={member.role ?? "member"}>{humanLabel(member.role) ?? "Member"}</StatusBadge>
                     </div>
                   ))}
                 </div>
