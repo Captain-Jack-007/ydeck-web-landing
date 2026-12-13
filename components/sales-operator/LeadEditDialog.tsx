@@ -15,12 +15,41 @@ import { useI18n } from "@/src/providers/i18n-provider";
  * than repeated per cell.
  */
 
+/**
+ * Only the fields the person changed. A field sent at all is recorded as set
+ * by a person (and a sent `nextAction` drops the agent's translatable code),
+ * so an untouched field must stay out of the request.
+ */
 export type LeadEdits = {
+  interest?: string | null;
+  city?: string | null;
+  value?: { amount: number; currency: string } | null;
+  nextAction?: string | null;
+};
+
+type LeadEditValues = {
   interest: string | null;
   city: string | null;
   value: { amount: number; currency: string } | null;
   nextAction: string | null;
 };
+
+/** The edits that differ from the lead as loaded. Empty when nothing changed. */
+export function changedLeadEdits(
+  lead: Pick<SalesLead, "interest" | "city" | "value" | "nextAction">,
+  next: LeadEditValues,
+): LeadEdits {
+  const edits: LeadEdits = {};
+  if (next.interest !== (lead.interest ?? null)) edits.interest = next.interest;
+  if (next.city !== (lead.city ?? null)) edits.city = next.city;
+  if (next.nextAction !== (lead.nextAction ?? null)) edits.nextAction = next.nextAction;
+  const before = lead.value ?? null;
+  const sameValue = before === null || next.value === null
+    ? before === next.value
+    : before.amount === next.value.amount && before.currency === next.value.currency;
+  if (!sameValue) edits.value = next.value;
+  return edits;
+}
 
 function sourceKey(setBy: SalesLead["interestSetBy"]): MessageKey | null {
   if (setBy === "agent") return "leadEdit.source.agent";
@@ -37,6 +66,7 @@ export function LeadEditDialog({
   lead: SalesLead | null;
   busy: boolean;
   onCancel: () => void;
+  /** Called with only the changed fields; never called with none. */
   onSave: (edits: LeadEdits) => void;
 }) {
   const { t } = useI18n();
@@ -79,12 +109,19 @@ export function LeadEditDialog({
       value = { amount: parsed, currency: trimmedCurrency };
     }
 
-    onSave({
+    const edits = changedLeadEdits(lead, {
       interest: interest.trim() || null,
       city: city.trim() || null,
       value,
       nextAction: nextAction.trim() || null,
     });
+    // Nothing changed: there is nothing to save, and the server refuses an
+    // update with no fields.
+    if (Object.keys(edits).length === 0) {
+      onCancel();
+      return;
+    }
+    onSave(edits);
   };
 
   return (
@@ -103,13 +140,13 @@ export function LeadEditDialog({
 
         <div className="field">
           <label htmlFor="lead-interest">{t("leadEdit.interest")}</label>
-          <input className="input" id="lead-interest" value={interest} onChange={(e) => setInterest(e.target.value)} />
+          <input className="input" id="lead-interest" maxLength={240} value={interest} onChange={(e) => setInterest(e.target.value)} />
           {describeSource(lead.interestSetBy) ? <small>{describeSource(lead.interestSetBy)}</small> : null}
         </div>
 
         <div className="field">
           <label htmlFor="lead-city">{t("leadEdit.city")}</label>
-          <input className="input" id="lead-city" value={city} onChange={(e) => setCity(e.target.value)} />
+          <input className="input" id="lead-city" maxLength={120} value={city} onChange={(e) => setCity(e.target.value)} />
           {describeSource(lead.citySetBy) ? <small>{describeSource(lead.citySetBy)}</small> : null}
         </div>
 
@@ -127,7 +164,7 @@ export function LeadEditDialog({
 
         <div className="field">
           <label htmlFor="lead-next">{t("leadEdit.next")}</label>
-          <input className="input" id="lead-next" value={nextAction} onChange={(e) => setNextAction(e.target.value)} />
+          <input className="input" id="lead-next" maxLength={1000} value={nextAction} onChange={(e) => setNextAction(e.target.value)} />
           <small>
             {t(lead.nextActionSetBy === "agent" ? "leadEdit.next.agent" : "leadEdit.next.hint")}
           </small>

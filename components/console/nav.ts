@@ -65,7 +65,15 @@ export const NAV: NavGroup[] = [
         permission: "sales_operator.conversation.read",
         match: (p) => p.startsWith("/sales-operator/conversations"),
       },
-      { href: "/sales-operator/leads", label: "Leads", icon: "i-lead", feature: "leads", built: true },
+      {
+        href: "/sales-operator/leads",
+        label: "Leads",
+        icon: "i-lead",
+        feature: "leads",
+        built: true,
+        // Viewers lack it, and the list route refuses them.
+        permission: "sales_operator.lead.read",
+      },
       {
         href: "/sales-operator/channels",
         label: "Channels",

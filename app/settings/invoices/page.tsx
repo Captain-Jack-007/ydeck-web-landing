@@ -3,13 +3,22 @@
 import { useEffect, useState } from "react";
 import { Button, EmptyState, Panel, SettingsHeader, SkeletonBlock, StatusBadge, WorkspaceRequiredState } from "@/components/account/ui";
 import { BillingTabs } from "@/components/console/SectionTabs";
+import type { PublicInvoice } from "@/src/api/types";
 import { isAllowedBillingUrl } from "@/src/lib/billing-url";
 import { formatCurrencyMinor, formatDateTime } from "@/src/lib/format";
 import { useBilling } from "@/src/providers/billing-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
+/** What was paid once anything was paid; otherwise what is owed. */
+function invoiceAmount(invoice: PublicInvoice) {
+  if (invoice.amountPaid != null && invoice.amountPaid > 0) return invoice.amountPaid;
+  return invoice.amountDue ?? invoice.amountPaid ?? null;
+}
+
 export default function InvoicesPage() {
-  const { workspace } = useWorkspace();
+  const { workspace, hasPermission } = useWorkspace();
+  // The invoices route requires billing.manage; asking without it only returns a 403.
+  const canViewInvoices = hasPermission("billing.manage");
   const { invoices, refreshInvoices, invoiceStatus, invoiceError, summary } = useBilling();
   const [page, setPage] = useState(1);
   const [pagingAction, setPagingAction] = useState<"previous" | "next" | null>(null);
@@ -17,7 +26,7 @@ export default function InvoicesPage() {
 
   useEffect(() => {
     let active = true;
-    if (workspace?.id) {
+    if (workspace?.id && canViewInvoices) {
       void refreshInvoices(page).finally(() => {
         if (active) {
           setPagingAction(null);
@@ -29,7 +38,7 @@ export default function InvoicesPage() {
     return () => {
       active = false;
     };
-  }, [page, refreshInvoices, workspace?.id]);
+  }, [canViewInvoices, page, refreshInvoices, workspace?.id]);
 
   return (
     <>
@@ -43,6 +52,10 @@ export default function InvoicesPage() {
           title="Select a workspace to view invoices"
           description="Invoices are issued to workspaces, not individual browser sessions."
         />
+      ) : !canViewInvoices ? (
+        <EmptyState title="Invoices are visible to owners and admins">
+          Ask a workspace owner or admin if you need a copy of an invoice for {workspace.name}.
+        </EmptyState>
       ) : (
       <Panel title="Invoice history" description={`Invoices for ${workspace.name}`}>
         {invoiceStatus === "loading" || invoiceStatus === "idle" ? (
@@ -65,15 +78,15 @@ export default function InvoicesPage() {
             </div>
             {invoices.items.map((invoice) => (
               <div className="account-table-row invoice-table__row" role="row" key={invoice.id}>
-                <strong role="cell" data-label="Invoice">{invoice.number ?? "Invoice number unavailable"}</strong>
+                <strong role="cell" data-label="Invoice">{invoice.number ?? "Invoice"}</strong>
                 <span role="cell" data-label="Date">
                   {formatDateTime(invoice.createdAt ?? null)}
                   {invoice.periodStart || invoice.periodEnd ? <small>{formatDateTime(invoice.periodStart ?? null)} – {formatDateTime(invoice.periodEnd ?? null)}</small> : null}
                 </span>
                 <span role="cell" data-label="Amount">
-                  {invoice.currency && (invoice.amountPaidMinor ?? invoice.amountDueMinor) != null
-                    ? formatCurrencyMinor(invoice.amountPaidMinor ?? invoice.amountDueMinor ?? 0, invoice.currency)
-                    : "Unavailable"}
+                  {invoiceAmount(invoice) != null && invoice.currency
+                    ? formatCurrencyMinor(invoiceAmount(invoice) ?? 0, invoice.currency)
+                    : "—"}
                 </span>
                 <span role="cell" data-label="Status"><StatusBadge tone={invoice.status ?? "neutral"}>{invoice.status ? formatStatus(invoice.status) : "Unavailable"}</StatusBadge></span>
                 <span role="cell" data-label="Receipt">

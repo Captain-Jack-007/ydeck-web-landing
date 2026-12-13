@@ -7,7 +7,6 @@ import { LeadEditDialog, type LeadEdits } from "@/components/sales-operator/Lead
 import * as leadsApi from "@/src/api/sales-operator/leads";
 import type { SalesLead } from "@/src/api/sales-operator/leads";
 import { useAuth } from "@/src/providers/auth-provider";
-import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 import { initials } from "@/src/lib/initials";
 import { useI18n } from "@/src/providers/i18n-provider";
@@ -33,12 +32,16 @@ import { useI18n } from "@/src/providers/i18n-provider";
 export function LeadsView() {
   const { t } = useI18n();
   const { user } = useAuth();
-  const { workspace } = useWorkspace();
-  const { canManage } = useSalesOperatorChannels();
+  const { workspace, status: workspaceStatus, hasPermission } = useWorkspace();
+  // Each action is gated on the permission its route checks. Members manage
+  // leads; only owners and admins export.
+  const canManage = hasPermission("sales_operator.lead.manage");
+  const canExport = hasPermission("sales_operator.analytics.export");
   const workspaceId = workspace?.id ?? null;
 
   const [leads, setLeads] = useState<SalesLead[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [loadError, setLoadError] = useState<"forbidden" | "failed" | null>(null);
   const [stage, setStage] = useState<string>("All");
   const [search, setSearch] = useState("");
   const [owner, setOwner] = useState<"all" | "me" | "none">("all");
@@ -61,6 +64,7 @@ export function LeadsView() {
     if (!workspaceId) return;
     const list = await leadsApi.listLeads(workspaceId, query);
     setLeads(list.leads);
+    setLoadError(null);
     setStatus("ready");
   }, [query, workspaceId]);
 
@@ -68,7 +72,12 @@ export function LeadsView() {
     // Debounced: every keystroke would otherwise be a request, and a
     // one-character query is a guaranteed 400.
     if (searchTimer.current) clearTimeout(searchTimer.current);
-    searchTimer.current = setTimeout(() => { load().catch(() => setStatus("error")); }, 250);
+    searchTimer.current = setTimeout(() => {
+      load().catch((error: unknown) => {
+        setLoadError(error instanceof YDeckApiError && error.status === 403 ? "forbidden" : "failed");
+        setStatus("error");
+      });
+    }, 250);
     return () => { if (searchTimer.current) clearTimeout(searchTimer.current); };
   }, [load]);
 
@@ -93,11 +102,10 @@ export function LeadsView() {
       await leadsApi.updateLead(workspaceId, lead.id, { status: next, expectedRevision: lead.revision });
       await load();
     } catch (error) {
-      if (error instanceof YDeckApiError && error.status === 409) {
-        setNotice(t("leads.conflict"));
-        await load();
-      } else if (error instanceof YDeckApiError && error.status === 403) {
-        setNotice(t("leads.noPermission.stage"));
+      const key = error instanceof YDeckApiError ? leadsApi.leadWriteErrorKey(error, "stage") : null;
+      if (key) {
+        setNotice(t(key));
+        if (error instanceof YDeckApiError && error.status === 409) await load();
       } else {
         setNotice(error instanceof YDeckApiError ? error.message : t("common.failed"));
       }
@@ -116,15 +124,16 @@ export function LeadsView() {
       setEditingLead(null);
       await load();
     } catch (error) {
-      if (error instanceof YDeckApiError && error.status === 409) {
+      const key = error instanceof YDeckApiError ? leadsApi.leadWriteErrorKey(error, "edit") : null;
+      if (key && error instanceof YDeckApiError && error.status === 409) {
         // The agent can update a lead in the background, so a conflict here is
         // routine rather than a collision with a colleague. Refetch and let the
         // person look at the new values before retrying.
-        setNotice(t("leads.conflict"));
+        setNotice(t(key));
         setEditingLead(null);
         await load();
-      } else if (error instanceof YDeckApiError && error.status === 403) {
-        setNotice(t("leads.noPermission.edit"));
+      } else if (key) {
+        setNotice(t(key));
       } else {
         setNotice(error instanceof YDeckApiError ? error.message : t("common.failed"));
       }
@@ -138,6 +147,34 @@ export function LeadsView() {
     const key = leadsApi.leadStatusKey(value);
     return key ? t(key) : leadsApi.leadStatusLabel(value);
   };
+
+  // Viewers have no lead access; the list call would only be refused.
+  if ((workspaceStatus === "ready" && !hasPermission("sales_operator.lead.read")) || loadError === "forbidden") {
+    return (
+      <div className="card">
+        <div className="empty">
+          <div className="empty-mark"><Icon name="i-lead" /></div>
+          <b>{t("leads.error.noAccess.title")}</b>
+          <p>{t("leads.error.noAccess.text")}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (status === "error") {
+    return (
+      <div className="card">
+        <div className="empty">
+          <div className="empty-mark"><Icon name="i-alert" /></div>
+          <b>{t("leads.error.failed.title")}</b>
+          <p>{t("leads.error.failed.text")}</p>
+          <button className="btn" type="button" onClick={() => { setStatus("loading"); load().catch(() => setStatus("error")); }}>
+            {t("leads.error.retry")}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (status === "ready" && leads.length === 0 && !search && owner === "all") {
     return (
@@ -178,20 +215,28 @@ export function LeadsView() {
             ))}
           </div>
 
-          {/* Members and viewers get a 403 from the export route, so they are
-              not shown a button that would only refuse them. */}
-          {canManage && workspaceId ? (
-            <a
+          {/* Export needs analytics.export (owners and admins). Others are not
+              shown a button that would only refuse them. */}
+          {canExport && workspaceId ? (
+            <button
+              type="button"
               className="btn"
-              href={leadsApi.leadsExportUrl(workspaceId, {
-                ...(stage === "All" ? {} : { status: stage }),
-                ...(search.trim().length >= 2 ? { q: search.trim() } : {}),
-                ...(owner === "all" ? {} : { managerId: owner }),
-              })}
-              download
+              disabled={busy === "export"}
+              aria-busy={busy === "export"}
+              onClick={() => {
+                setNotice(null);
+                setBusy("export");
+                leadsApi.downloadLeadsExport(workspaceId, {
+                  ...(stage === "All" ? {} : { status: stage }),
+                  ...(search.trim().length >= 2 ? { q: search.trim() } : {}),
+                  ...(owner === "all" ? {} : { managerId: owner }),
+                })
+                  .catch((error: unknown) => setNotice(error instanceof YDeckApiError ? error.message : t("common.failed")))
+                  .finally(() => setBusy((current) => current === "export" ? null : current));
+              }}
             >
               {t("leads.export")}
-            </a>
+            </button>
           ) : null}
         </div>
       </div>
@@ -263,7 +308,7 @@ export function LeadsView() {
                       <FieldValue text={lead.city} setBy={lead.citySetBy} />
                     </td>
                     <td>
-                      {canManage && editing === lead.id ? (
+                      {canManage && !leadsApi.isClosedLead(lead) && editing === lead.id ? (
                         <select
                           className="input"
                           value={lead.status}
@@ -280,7 +325,7 @@ export function LeadsView() {
                             <option key={value} value={value}>{statusLabel(value)}</option>
                           ))}
                         </select>
-                      ) : canManage ? (
+                      ) : canManage && !leadsApi.isClosedLead(lead) ? (
                         <button
                           className="pill-btn"
                           type="button"
@@ -293,7 +338,10 @@ export function LeadsView() {
                           </span>
                         </button>
                       ) : (
-                        <span className={`pill ${leadsApi.leadStatusTone(lead.status)}`}>
+                        <span
+                          className={`pill ${leadsApi.leadStatusTone(lead.status)}`}
+                          title={canManage && leadsApi.isClosedLead(lead) ? t("leads.stage.closed") : undefined}
+                        >
                           {statusLabel(lead.status)}
                         </span>
                       )}

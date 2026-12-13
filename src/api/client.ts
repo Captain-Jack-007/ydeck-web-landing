@@ -153,12 +153,17 @@ export function normalizeApiError(response: Response, body: unknown) {
   });
 }
 
+/**
+ * Only the codes Cloud uses for a missing, expired or revoked access token.
+ * Other 401s are about the request itself — `CURRENT_PASSWORD_INVALID` on a
+ * mistyped password — and refreshing for those resent the request and could
+ * sign the user out over a typo. A 401 with no error body normalises to
+ * AUTH_REQUIRED, so it still refreshes.
+ */
+const ACCESS_TOKEN_ERROR_CODES = new Set(["AUTH_REQUIRED", "AUTH_SESSION_EXPIRED", "AUTH_SESSION_REVOKED"]);
+
 function shouldAttemptRefresh(error: YDeckApiError) {
-  return (
-    error.status === 401 ||
-    error.code === "AUTH_REQUIRED" ||
-    error.code === "AUTH_SESSION_EXPIRED"
-  );
+  return ACCESS_TOKEN_ERROR_CODES.has(error.code);
 }
 
 async function fetchJson<T>(
@@ -175,11 +180,30 @@ async function fetchJson<T>(
   return body as T;
 }
 
+const REFRESH_LOCK_NAME = "ydeck-auth-refresh";
+
+/**
+ * Cloud rotates the refresh cookie on every refresh and treats a reused,
+ * already-rotated cookie as theft: it ends the whole session. All tabs share
+ * one cookie, so two tabs refreshing at once would sign the user out. A
+ * browser-wide lock makes tabs take turns; the second tab then sends the
+ * cookie the first one just received. Browsers without Web Locks fall back to
+ * the old per-tab behaviour.
+ */
+function withCrossTabRefreshLock<T>(run: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== "undefined"
+    ? (navigator as Navigator & { locks?: LockManager }).locks
+    : undefined;
+  if (!locks?.request) return run();
+  return locks.request(REFRESH_LOCK_NAME, { mode: "exclusive" }, () => run()) as Promise<T>;
+}
+
 export async function refreshWebAccessToken(
   options: { throwOnFailure?: boolean; notify?: boolean } = {},
 ): Promise<string | null> {
   if (!refreshPromise) {
-    refreshPromise = (async () => {
+    refreshPromise = withCrossTabRefreshLock(async () => {
+      // Read inside the lock: another tab may have just rotated the cookies.
       const csrf = readCookie("ydeck_csrf");
       const result = await fetchJson<{ accessToken: string }>("/api/v1/auth/refresh", {
         method: "POST",
@@ -195,13 +219,14 @@ export async function refreshWebAccessToken(
         accessTokenRefreshedHandler?.();
       }
       return result.accessToken;
-    })();
+    });
   }
 
   try {
     return await refreshPromise;
   } catch (error) {
-    if (error instanceof YDeckApiError && shouldAttemptRefresh(error)) {
+    // Any refusal of the refresh itself (expired, revoked, reuse detected) means the session is gone.
+    if (error instanceof YDeckApiError && (error.status === 401 || shouldAttemptRefresh(error))) {
       clearApiAccessToken();
     }
     if (options.throwOnFailure) {
@@ -271,6 +296,51 @@ export async function apiRequest<T>(
     }
     throw error;
   }
+}
+
+/**
+ * Fetch a file (e.g. a CSV export) as raw bytes. Uses the same bearer token and
+ * refresh-once retry as apiRequest — a plain `<a href>` sends no token, and the
+ * API does not accept cookies for these routes.
+ */
+export async function apiDownload(
+  path: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<{ blob: Blob; filename: string | null }> {
+  const send = (token: string | null) => {
+    const headers = new Headers();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    return fetch(buildUrl(path), { method: "GET", credentials: "include", headers, signal: options.signal });
+  };
+  const token = getApiAccessToken();
+  let response = await send(token);
+  if (response.status === 401 && token) {
+    const nextToken = await refreshWebAccessToken();
+    if (nextToken) {
+      response = await send(nextToken);
+    } else {
+      unauthorizedHandler?.();
+    }
+  }
+  if (!response.ok) {
+    throw normalizeApiError(response, await parseResponseBody(response));
+  }
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const filename = disposition.match(/filename="?([^";]+)"?/i)?.[1] ?? null;
+  // blob() keeps the bytes as sent, including the BOM Excel needs for Cyrillic.
+  return { blob: await response.blob(), filename };
+}
+
+/** Hand a downloaded file to the browser's save flow. */
+export function saveDownloadedFile(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function getHumanErrorMessage(error: unknown) {
@@ -343,6 +413,45 @@ export function getHumanErrorMessage(error: unknown) {
       case "SUBSCRIPTION_REACTIVATION_NOT_ALLOWED":
       case "SUBSCRIPTION_STATE_CONFLICT":
         return `Unable to update billing right now. Please try again.${support}`;
+      case "HTTP_429":
+        return "Too many attempts. Wait a moment, then try again.";
+      case "ACCOUNT_DELETION_PENDING":
+        return "Your account is scheduled for deletion. Cancel the deletion in Account settings to keep using YDeck.";
+      case "ACCOUNT_SUSPENDED":
+      case "AUTH_ACCOUNT_SUSPENDED":
+        return `This account is suspended. Contact YDeck support for help.${support}`;
+      case "PASSWORD_ALREADY_CONFIGURED":
+        return "This account already has a password. Use Change password instead.";
+      case "BAD_REQUEST":
+      case "VALIDATION_FAILED":
+        return "Some of the details weren't accepted. Check what you entered and try again.";
+      case "BILLING_DISABLED":
+      case "BILLING_NOT_CONFIGURED":
+        return `Billing isn't available right now. Please try again later.${support}`;
+      case "CHECKOUT_ALREADY_IN_PROGRESS":
+        return "A checkout is already open for this workspace. Finish it in the other tab, or wait a few minutes and try again.";
+      case "ACTIVE_SUBSCRIPTION_EXISTS":
+        return "This workspace already has an active subscription. Change the plan from Billing instead.";
+      case "PLAN_NOT_FOUND":
+      case "PLAN_NOT_PURCHASABLE":
+        return "That plan isn't available. Choose another plan.";
+      case "BILLING_CUSTOMER_NOT_FOUND":
+      case "SUBSCRIPTION_NOT_FOUND":
+        return "This workspace doesn't have a subscription to manage yet.";
+      case "INVALID_RETURN_URL":
+        return `Unable to open billing right now. Please try again.${support}`;
+      case "AUTHENTICATION_REQUIRED":
+        return "Sign in to the YDeck web console to approve this device.";
+      case "API_VERSION_UNSUPPORTED":
+        return "This version of YDeck Desktop is no longer supported. Update YDeck Desktop, then try again.";
+      case "DESKTOP_API_DISABLED":
+        return `YDeck Desktop connections are temporarily unavailable. Please try again later.${support}`;
+      case "FEATURE_FLAG_DISABLED":
+        return "This feature isn't available for your workspace yet.";
+      case "ENTITLEMENT_REQUIRED":
+        return "Your plan doesn't include this feature. Upgrade in Billing to use it.";
+      case "WORKSPACE_PERMISSION_REQUIRED":
+        return "You don't have permission to do this in this workspace. Ask a workspace owner or admin.";
       case "INTERNAL":
       case "INTERNAL_ERROR":
       case "HTTP_500":
@@ -350,9 +459,51 @@ export function getHumanErrorMessage(error: unknown) {
       case "HTTP_503":
       case "HTTP_504":
         return `Something went wrong. Please try again.${support}`;
-      default:
+      default: {
+        const specific = specificServerMessage(error);
+        if (specific) return `${specific}${support}`;
+        if (error.code === "FORBIDDEN" || error.status === 403) {
+          return "You don't have permission to do this in this workspace. Ask a workspace owner or admin.";
+        }
+        if (error.code === "NOT_FOUND" || error.status === 404) {
+          return "We couldn't find that. It may have been removed. Refresh and try again.";
+        }
+        if (error.code === "CONFLICT" || error.status === 409) {
+          return "This changed since you loaded it. Refresh and try again.";
+        }
         return `Something went wrong. Please try again.${support}`;
+      }
     }
   }
   return "Something went wrong. Please try again.";
+}
+
+/** Default messages that say nothing beyond the status code. */
+const GENERIC_SERVER_MESSAGES = new Set([
+  "bad request",
+  "unauthorized",
+  "forbidden",
+  "not found",
+  "route not found",
+  "conflict",
+  "too many requests",
+  "internal server error",
+  "validation failed",
+  "authentication failed",
+  "the request failed.",
+  "something went wrong. please try again.",
+]);
+
+/**
+ * Cloud's 4xx messages are written for people ("User is already a member",
+ * "The new password must differ from the current password"). When the console
+ * has no copy of its own for a code, showing that beats a generic failure.
+ * 5xx messages are never shown: they can describe internals.
+ */
+function specificServerMessage(error: YDeckApiError): string | null {
+  if (error.status < 400 || error.status >= 500) return null;
+  const message = error.message?.trim();
+  if (!message || message.length > 300) return null;
+  if (GENERIC_SERVER_MESSAGES.has(message.toLowerCase())) return null;
+  return /[.!?]$/.test(message) ? message : `${message}.`;
 }

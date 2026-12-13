@@ -8,9 +8,32 @@ import { Alert, Button, ConfirmationDialog, EmptyState, Panel, SettingsHeader, S
 import { CreditsPanel } from "@/components/console/CreditsPanel";
 import { BillingTabs } from "@/components/console/SectionTabs";
 import { getHumanErrorMessage } from "@/src/api/client";
-import { formatCurrencyMinor, formatDateTime } from "@/src/lib/format";
+import { formatDateTime } from "@/src/lib/format";
 import { useBilling } from "@/src/providers/billing-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
+
+const PAYMENT_STATE_LABELS: Record<string, string> = {
+  not_required: "No payment required",
+  healthy: "Up to date",
+  action_required: "Action required",
+  past_due: "Past due",
+  unpaid: "Unpaid",
+  failed: "Payment failed",
+};
+
+function paymentStateLabel(state: string | undefined) {
+  return state ? PAYMENT_STATE_LABELS[state] ?? state.replaceAll("_", " ") : "No payment required";
+}
+
+function paymentNeedsAttention(state: string | undefined) {
+  return state === "action_required" || state === "past_due" || state === "unpaid" || state === "failed";
+}
+
+function paymentStateTone(state: string | undefined) {
+  if (state === "failed" || state === "unpaid" || state === "past_due") return "danger";
+  if (state === "action_required") return "warning";
+  return "neutral";
+}
 
 export default function BillingPage() {
   const { workspace } = useWorkspace();
@@ -88,7 +111,7 @@ export default function BillingPage() {
         />
       ) : (
         <>
-      {summary && (["past_due", "unpaid", "incomplete", "incomplete_expired"].includes(summary.subscription.status) || summary.payment?.status === "failed") ? (
+      {summary && (["past_due", "unpaid", "incomplete", "incomplete_expired"].includes(summary.subscription.status) || paymentNeedsAttention(summary.payment?.state)) ? (
         <Alert tone="warning" title="Billing needs attention">
           Payment or subscription setup is incomplete. Workspace access follows the confirmed server entitlement state.
         </Alert>
@@ -128,13 +151,14 @@ export default function BillingPage() {
               <SettingsRow
                 icon={<CreditCard size={18} />}
                 label="Payment state"
-                value={summary.payment?.status ? formatStatus(summary.payment.status) : "No payment required"}
-                detail={summary.payment?.amountDueMinor != null && summary.payment.currency
-                  ? `${formatCurrencyMinor(summary.payment.amountDueMinor, summary.payment.currency)} currently due`
-                  : summary.payment?.nextPaymentAt
-                    ? `Next payment ${formatDateTime(summary.payment.nextPaymentAt)}`
-                    : "No upcoming payment was reported."}
-                status={<StatusBadge tone={summary.payment?.status === "failed" ? "danger" : summary.payment?.status === "action_required" ? "warning" : "neutral"}>{summary.payment?.status ? formatStatus(summary.payment.status) : "Not required"}</StatusBadge>}
+                value={paymentStateLabel(summary.payment?.state)}
+                detail={[
+                  summary.payment?.nextBillingAt && summary.payment.state !== "not_required"
+                    ? `Next billing ${formatDateTime(summary.payment.nextBillingAt)}`
+                    : null,
+                  summary.payment?.lastPaidAt ? `Last paid ${formatDateTime(summary.payment.lastPaidAt)}` : null,
+                ].filter(Boolean).join(" · ") || "No upcoming payment was reported."}
+                status={<StatusBadge tone={paymentStateTone(summary.payment?.state)}>{paymentStateLabel(summary.payment?.state)}</StatusBadge>}
               />
               <SettingsRow
                 icon={<CalendarClock size={18} />}

@@ -87,9 +87,18 @@ export type ConversationListItem = SalesConversation & {
   customer: { displayName: string | null; username: string | null };
   channel: { provider: string; accountName: string | null; username: string | null };
   lead: { status: string; score: number } | null;
-  mode: "human_takeover" | "ai_active";
+  /** `handoff_requested`: the agent flagged it (kept by the server for older clients). */
+  mode: "human_takeover" | "handoff_requested" | "ai_active";
+  /** Where the conversation stands, as the server derives it. */
+  state?: "needs_person" | "agent_handling" | "taken_over" | "closed";
+  /** This person's unread count; the shared `unreadCount` is everyone's. */
+  unreadForCaller?: number;
   latestMessage: { text: string | null; kind: MessageKind; direction: MessageDirection | null; at: string } | null;
-  /** The server's own judgement. Never derived in the client from message text. */
+  /**
+   * The server's broad flag: take-over, the agent's flag, an open handoff — and
+   * any unread message. Too broad for the "Needs a person" pill; use
+   * needsPerson() for that.
+   */
   needsAttention: boolean;
 };
 
@@ -102,7 +111,7 @@ export type ReplyWindow = {
 };
 
 export type ConversationDetail = {
-  conversation: SalesConversation;
+  conversation: SalesConversation & { unreadForCaller?: number };
   messages: SalesMessage[];
   messagesPage: CursorPageInfo;
   lead: SalesLead | null;
@@ -142,6 +151,7 @@ export type SalesLead = {
 
 /** Only the filters the route accepts today. */
 export type ConversationListQuery = {
+  state?: "needs_person" | "agent_handling" | "taken_over" | "closed";
   status?: ConversationStatus;
   needsAttention?: boolean;
   humanTakeover?: boolean;
@@ -172,9 +182,14 @@ export function listConversations(workspaceId: string, query: ConversationListQu
   );
 }
 
+/**
+ * `markRead=false`: without it the server clears the shared unread counter —
+ * everyone's, Desktop users included — on every fetch, and the console polls
+ * this. Reading is marked per person with markConversationRead instead.
+ */
 export function getConversation(workspaceId: string, conversationId: string, signal?: AbortSignal) {
   return apiRequest<ConversationDetail>(
-    `${basePath(workspaceId)}/conversations/${encodeURIComponent(conversationId)}`,
+    `${basePath(workspaceId)}/conversations/${encodeURIComponent(conversationId)}?markRead=false`,
     { signal },
   );
 }
@@ -320,4 +335,34 @@ const PURPOSE_KEY: Record<string, MessageKey> = {
 export function automaticPurposeKey(message: Pick<SalesMessage, "actor" | "purpose">): MessageKey | null {
   if (message.actor !== "ai_agent" || !message.purpose) return null;
   return PURPOSE_KEY[message.purpose] ?? null;
+}
+
+/**
+ * The agent flagged this conversation for a person (no approved answer, a
+ * complaint, the customer asked for someone). Unlike `needsAttention`, an
+ * unread message alone does not count.
+ */
+export function needsPerson(item: Pick<ConversationListItem, "state" | "mode">): boolean {
+  if (item.state) return item.state === "needs_person";
+  return item.mode === "handoff_requested";
+}
+
+/**
+ * The messages that belong in the thread. An agent draft is stored as a
+ * message too: a pending one is shown in the draft box, not as a bubble, and a
+ * discarded one was never sent, so it is not shown at all.
+ */
+export function threadMessages(messages: SalesMessage[]): SalesMessage[] {
+  return messages.filter((message) => message.suggestionStatus !== "pending" && message.suggestionStatus !== "dismissed");
+}
+
+/**
+ * A conversation write the server refused by rule rather than for a stale
+ * revision. All three are 409s, and the generic "someone changed this" text
+ * would send the person to reload for nothing.
+ */
+export function conversationRuleErrorKey(code: string): MessageKey | null {
+  if (code === "WINDOW_CLOSED") return "conv.notice.windowClosed";
+  if (code === "HUMAN_HANDOFF_REQUIRED") return "conv.notice.handoffRequired";
+  return null;
 }

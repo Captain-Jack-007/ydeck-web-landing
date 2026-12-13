@@ -46,7 +46,8 @@ export async function revokeOtherSessions() {
   });
 }
 
-export async function revokeAllSessions(input: { confirmation: "REVOKE"; password?: string }) {
+/** The server schema is strict: the password field is `currentPassword`. */
+export async function revokeAllSessions(input: { confirmation: "REVOKE"; currentPassword?: string }) {
   return apiRequest<null>("/api/v1/account/sessions/revoke-all", {
     method: "POST",
     body: input,

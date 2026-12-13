@@ -70,7 +70,7 @@ export default function ProfilePage() {
     setFieldError(null);
     try {
       await saveProfile({
-        displayName: displayName || null,
+        displayName: displayName.trim() || null,
       });
       await refreshAccount();
       setFeedback({ tone: "success", message: "Your profile changes are saved." });

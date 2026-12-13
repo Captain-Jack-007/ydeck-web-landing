@@ -29,11 +29,11 @@ function describe(session: AccountSession) {
   const browser = session.browser?.trim() || session.deviceName?.trim() || null;
   const platform = session.platform?.trim() || null;
   const label = browser && platform ? `${browser} on ${platform}` : browser ?? platform ?? "Browser session";
-  return { label, location: session.location?.trim() || null };
+  return { label, location: session.approximateLocation?.trim() || null };
 }
 
 function timeOf(session: AccountSession) {
-  const raw = session.lastUsedAt ?? session.createdAt ?? null;
+  const raw = session.lastSeenAt ?? session.createdAt ?? null;
   const parsed = raw ? Date.parse(raw) : NaN;
   return Number.isFinite(parsed) ? parsed : 0;
 }
@@ -67,7 +67,7 @@ export function groupSessions(sessions: AccountSession[]): SessionGroup[] {
   return [...groups.values()]
     .map((group) => {
       const sorted = [...group.sessions].sort((a, b) => timeOf(b) - timeOf(a));
-      return { ...group, sessions: sorted, lastUsedAt: sorted[0]?.lastUsedAt ?? sorted[0]?.createdAt ?? null };
+      return { ...group, sessions: sorted, lastUsedAt: sorted[0]?.lastSeenAt ?? sorted[0]?.createdAt ?? null };
     })
     // The browser you are reading this in goes first; then most recently used.
     .sort((a, b) => {

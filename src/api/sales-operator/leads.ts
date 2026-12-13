@@ -1,4 +1,4 @@
-import { apiRequest } from "@/src/api/client";
+import { apiDownload, apiRequest, saveDownloadedFile } from "@/src/api/client";
 import type { MessageKey } from "@/src/i18n/keys";
 
 /**
@@ -179,12 +179,17 @@ export function updateLead(
  * The CSV export URL. Owners and admins only — members and viewers get 403, so
  * the control is hidden for them rather than shown and refused.
  *
- * Returned as a URL rather than fetched: the browser downloads it directly, so
- * the byte-order mark the server writes survives and Excel opens Cyrillic
- * correctly.
+ * Fetched with the bearer token (the route does not accept cookies) and read
+ * as raw bytes, so the byte-order mark the server writes survives and Excel
+ * opens Cyrillic correctly.
  */
 export function leadsExportUrl(workspaceId: string, query: Omit<LeadListQuery, "cursor" | "limit"> = {}) {
   return `${basePath(workspaceId)}/export.csv${queryString(query)}`;
+}
+
+export async function downloadLeadsExport(workspaceId: string, query: Omit<LeadListQuery, "cursor" | "limit"> = {}) {
+  const { blob, filename } = await apiDownload(leadsExportUrl(workspaceId, query));
+  saveDownloadedFile(blob, filename ?? "leads.csv");
 }
 
 /* --- Presentation ----------------------------------------------------------- */
@@ -262,4 +267,26 @@ export function lostReasonKey(lead: { status?: string; lostReason?: string | nul
 export function fitDots(score: number): number {
   if (!Number.isFinite(score) || score <= 0) return 0;
   return Math.max(1, Math.min(5, Math.ceil(score / 20)));
+}
+
+/**
+ * Stages a lead does not leave. The server refuses any move out of them
+ * (LEAD_TRANSITION_INVALID), so the console does not offer one.
+ */
+export const CLOSED_LEAD_STATUSES: ReadonlySet<string> = new Set(["converted", "lost", "spam", "blocked"]);
+
+export function isClosedLead(lead: Pick<SalesLead, "status">): boolean {
+  return CLOSED_LEAD_STATUSES.has(lead.status);
+}
+
+/**
+ * The message for a refused lead write. A 409 is not always a revision
+ * conflict: a closed lead refuses a stage change for good, and saying "someone
+ * changed this" would send the person to reload for nothing.
+ */
+export function leadWriteErrorKey(error: { status: number; code: string }, action: "stage" | "edit"): MessageKey | null {
+  if (error.code === "LEAD_TRANSITION_INVALID") return "leads.stage.closed";
+  if (error.status === 409) return "leads.conflict";
+  if (error.status === 403) return action === "stage" ? "leads.noPermission.stage" : "leads.noPermission.edit";
+  return null;
 }

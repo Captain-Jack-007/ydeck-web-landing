@@ -126,6 +126,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setError(null);
       return;
     }
+    // Cloud refuses workspace requests while account deletion is pending; the
+    // user is held on account settings until they cancel it.
+    if (user?.status === "deletion_pending") {
+      setWorkspaces([]);
+      setCurrent(null);
+      setStatus("idle");
+      setError(null);
+      return;
+    }
 
     let cancelled = false;
     // The previous value is deliberately kept while loading: clearing it first
@@ -151,7 +160,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     })();
 
     return () => { cancelled = true; };
-  }, [applyCurrent, authStatus, sessionVersion, user?.id]);
+  }, [applyCurrent, authStatus, sessionVersion, user?.id, user?.status]);
 
   /** Manual refresh, for retry buttons. Shares the same cancellation rule. */
   const refreshWorkspace = useCallback(async () => {

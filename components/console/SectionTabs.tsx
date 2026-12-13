@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useWorkspace } from "@/src/providers/workspace-provider";
 
 /**
  * Tabs for a group of pages that are one thing to the user.
@@ -53,6 +54,11 @@ export function AccountTabs() {
   return <SectionTabs items={ACCOUNT_TABS} label="Your account" />;
 }
 
+/** Invoices are owner/admin only (`billing.manage`), so the tab is hidden from everyone else. */
 export function BillingTabs() {
-  return <SectionTabs items={BILLING_TABS} label="Billing" />;
+  const { hasPermission } = useWorkspace();
+  const items = hasPermission("billing.manage")
+    ? BILLING_TABS
+    : BILLING_TABS.filter((item) => item.href !== "/settings/invoices");
+  return <SectionTabs items={items} label="Billing" />;
 }

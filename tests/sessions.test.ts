@@ -6,8 +6,8 @@ import type { AccountSession } from "@/src/api/types";
 const session = (overrides: Partial<AccountSession> & { id: string }): AccountSession => ({
   browser: "Chrome",
   platform: "macOS",
-  location: "Tashkent, UZ",
-  lastUsedAt: "2026-10-01T09:00:00Z",
+  approximateLocation: "Tashkent, UZ",
+  lastSeenAt: "2026-10-01T09:00:00Z",
   ...overrides,
 });
 
@@ -23,7 +23,7 @@ test("repeat sign-ins from one browser collapse to a single row", () => {
 test("a genuinely different sign-in stays its own row", () => {
   const groups = groupSessions([
     session({ id: "a" }),
-    session({ id: "b", browser: "Firefox", platform: "Windows", location: "Almaty, KZ" }),
+    session({ id: "b", browser: "Firefox", platform: "Windows", approximateLocation: "Almaty, KZ" }),
   ]);
   assert.equal(groups.length, 2);
   assert.ok(groups.some((group) => group.label === "Firefox on Windows"));
@@ -34,15 +34,15 @@ test("the same browser in a different place is not merged", () => {
   // so merging across it would hide exactly what they are looking for.
   const groups = groupSessions([
     session({ id: "a" }),
-    session({ id: "b", location: "Almaty, KZ" }),
+    session({ id: "b", approximateLocation: "Almaty, KZ" }),
   ]);
   assert.equal(groups.length, 2);
 });
 
 test("the current browser is listed first and keeps its flag", () => {
   const groups = groupSessions([
-    session({ id: "old", browser: "Firefox", lastUsedAt: "2026-09-01T09:00:00Z" }),
-    session({ id: "now", current: true, lastUsedAt: "2026-08-01T09:00:00Z" }),
+    session({ id: "old", browser: "Firefox", lastSeenAt: "2026-09-01T09:00:00Z" }),
+    session({ id: "now", current: true, lastSeenAt: "2026-08-01T09:00:00Z" }),
   ]);
   assert.equal(groups[0].current, true);
   assert.equal(groups[0].label, "Chrome on macOS");

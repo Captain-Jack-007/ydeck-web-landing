@@ -10,6 +10,7 @@ import {
   INSTAGRAM_DESKTOP_CHANNELS_URL,
   captureInstagramCompletionContext,
   clearInstagramCompletionContext,
+  instagramCallbackFailure,
   isDesktopDeepLinkEnabled,
   isInstagramSessionExpiredCode,
   markInstagramConfirmationStarted,
@@ -69,7 +70,7 @@ function ConnectedExperience({ connection }: { connection: SalesChannelConnectio
       <p className="instagram-completion__hint">
         {desktopEnabled
           ? "If YDeck doesn’t open, return to the YDeck Desktop app. You can also close this window."
-          : "Return to the YDeck Desktop app when you’re ready. You can also close this window."}
+          : "You can manage this connection from your channels."}
       </p>
     </section>
   );
@@ -100,10 +101,21 @@ export function InstagramAssetSelection() {
 
   useEffect(() => {
     const hasCallbackQuery = searchParams.has("metaStatus")
+      || searchParams.has("completionId")
       || searchParams.has("authorizationSessionId")
       || searchParams.has("flowWorkspaceId");
     if (hasCallbackQuery) {
-      const parsed = captureInstagramCompletionContext(new URLSearchParams(searchParams.toString()));
+      const query = new URLSearchParams(searchParams.toString());
+      const failure = instagramCallbackFailure(query);
+      if (failure) {
+        removeSensitiveQuery();
+        clearInstagramCompletionContext();
+        setCallbackError(failure.message);
+        // Cancelled shows as the error screen, with its own "cancelled" message.
+        setState(failure.state === "EXPIRED" ? "EXPIRED" : "ERROR");
+        return;
+      }
+      const parsed = captureInstagramCompletionContext(query);
       removeSensitiveQuery();
       if (!parsed.ok) {
         clearInstagramCompletionContext();

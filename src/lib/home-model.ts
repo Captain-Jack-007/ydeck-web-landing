@@ -204,7 +204,7 @@ export function resolvePlanRenewal(summary: WorkspaceBillingSummary | null, loca
     if (ends) return { key: "home.plan.ends", params: { date: ends } };
   }
 
-  const next = payment?.nextPaymentAt ?? subscription.currentPeriodEnd ?? null;
+  const next = payment?.nextBillingAt ?? subscription.currentPeriodEnd ?? null;
   const renews = next ? formatPlanDate(next, locale) : null;
   if (renews) return { key: "home.plan.renews", params: { date: renews } };
 

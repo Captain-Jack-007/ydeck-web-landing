@@ -18,7 +18,8 @@ import type { MessageKey, PluralKey } from "@/src/i18n/keys";
 export type SourceType = "text" | "qa" | "file" | "company_text" | "website" | "instagram";
 export type ApprovalStatus = "draft" | "pending_review" | "approved";
 export type ExtractionStatus = "pending" | "processing" | "ready" | "failed";
-export type ActiveState = "active" | "disabled";
+/** A turned-off source is `archived` on the server; its `state` reads "disabled". */
+export type ActiveState = "active" | "archived";
 export type SourceState = "processing" | "needs_review" | "ready" | "failed" | "disabled";
 
 export type KnowledgeSource = {
@@ -42,7 +43,8 @@ export type KnowledgeSource = {
     errorCode: string | null;
     completedAt: string | null;
   } | null;
-  processingError: string | null;
+  /** Why reading the source failed. An object, not text: render `.message`. */
+  processingError: { code: string; message: string } | null;
   approvedAt: string | null;
   processedAt: string | null;
   disabledAt: string | null;
@@ -451,4 +453,20 @@ export function followUpLines(followUp: WaitingCustomersFollowUp | null | undefi
   if (followUp.stillWaiting.length) lines.push({ plural: "knowledge.followUp.waiting", count: followUp.stillWaiting.length });
   if (followUp.notChecked) lines.push({ plural: "knowledge.followUp.background", count: followUp.notChecked });
   return lines;
+}
+
+/**
+ * Whether a source can be approved now. The server refuses (409
+ * KNOWLEDGE_NOT_APPROVED) until it has been read: extraction `ready` and the
+ * source neither failed nor still processing.
+ */
+export function canApproveSource(source: Pick<KnowledgeSource, "state" | "extractionStatus">): boolean {
+  return source.extractionStatus === "ready" && source.state !== "failed" && source.state !== "processing";
+}
+
+/** Why Approve is unavailable, or null when it is available. */
+export function approveBlockedKey(source: Pick<KnowledgeSource, "state" | "extractionStatus">): MessageKey | null {
+  if (canApproveSource(source)) return null;
+  if (source.state === "failed" || source.extractionStatus === "failed") return "knowledge.source.failedHint";
+  return "knowledge.source.readingHint";
 }

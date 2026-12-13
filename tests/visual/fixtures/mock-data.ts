@@ -77,7 +77,7 @@ export const sample = {
     emailVerified: true,
     passwordConfigured: true,
     authenticationMethods: ["email_password"],
-    passwordChangedAt: at(-50 * DAY),
+    lastPasswordChangedAt: at(-50 * DAY),
     activeSessionCount: 3,
   },
 
@@ -121,9 +121,9 @@ export const sample = {
   ],
 
   sessions: [
-    { id: "s1", current: true, clientType: "web", browser: "Chrome", platform: "macOS", location: "Tashkent", createdAt: at(-10 * DAY), lastUsedAt: at(0) },
-    { id: "s2", current: false, clientType: "mobile", browser: "Safari", platform: "iPhone", location: "Tashkent", createdAt: at(-20 * DAY), lastUsedAt: at(-5 * 60 * 60 * 1000) },
-    { id: "s3", current: false, clientType: "web", browser: "Chrome", platform: "Windows", location: "Samarkand", createdAt: at(-40 * DAY), lastUsedAt: at(-3 * DAY) },
+    { id: "s1", current: true, type: "web", browser: "Chrome", platform: "macOS", approximateLocation: "Tashkent", createdAt: at(-10 * DAY), lastSeenAt: at(0) },
+    { id: "s2", current: false, type: "web", browser: "Safari", platform: "iPhone", approximateLocation: "Tashkent", createdAt: at(-20 * DAY), lastSeenAt: at(-5 * 60 * 60 * 1000) },
+    { id: "s3", current: false, type: "web", browser: "Chrome", platform: "Windows", approximateLocation: "Samarkand", createdAt: at(-40 * DAY), lastSeenAt: at(-3 * DAY) },
   ],
 
   billing: {
@@ -136,7 +136,7 @@ export const sample = {
       status: "active",
       currentPeriodEnd: "2026-11-01T00:00:00.000Z",
     },
-    payment: { status: "ok", nextPaymentAt: "2026-11-01T00:00:00.000Z" },
+    payment: { state: "healthy", nextBillingAt: "2026-11-01T00:00:00.000Z", lastPaidAt: "2026-10-01T00:00:00.000Z", currency: "usd" },
     entitlements: { booleans: { "agents.sales_operator.instagram_enabled": true } },
     usage: [
       { metric: "monthly_slides", used: 412, limit: PLANS.business.slides, remaining: PLANS.business.slides - 412, periodEnd: "2026-11-01T00:00:00.000Z" },
@@ -147,9 +147,9 @@ export const sample = {
 
   invoices: {
     items: [
-      { id: "INV-0012", number: "INV-0012", status: "paid", amountPaidMinor: 14900, currency: "usd", createdAt: "2026-10-01T00:00:00.000Z" },
-      { id: "INV-0011", number: "INV-0011", status: "paid", amountPaidMinor: 14900, currency: "usd", createdAt: "2026-09-01T00:00:00.000Z" },
-      { id: "INV-0010", number: "INV-0010", status: "paid", amountPaidMinor: 2900, currency: "usd", createdAt: "2026-08-01T00:00:00.000Z" },
+      { id: "INV-0012", number: "INV-0012", status: "paid", amountPaid: 14900, currency: "usd", createdAt: "2026-10-01T00:00:00.000Z" },
+      { id: "INV-0011", number: "INV-0011", status: "paid", amountPaid: 14900, currency: "usd", createdAt: "2026-09-01T00:00:00.000Z" },
+      { id: "INV-0010", number: "INV-0010", status: "paid", amountPaid: 2900, currency: "usd", createdAt: "2026-08-01T00:00:00.000Z" },
     ],
     page: 1, limit: 10, total: 3, hasNextPage: false,
   },
@@ -421,7 +421,7 @@ export const fresh = {
     emailVerified: false,
     passwordConfigured: false,
     authenticationMethods: ["google"],
-    passwordChangedAt: null,
+    lastPasswordChangedAt: null,
     activeSessionCount: 1,
   },
 
@@ -446,7 +446,7 @@ export const fresh = {
   ],
 
   sessions: [
-    { id: "s1", current: true, clientType: "web", browser: "Chrome", platform: "macOS", location: "Tashkent", createdAt: at(-10 * DAY), lastUsedAt: at(0) },
+    { id: "s1", current: true, type: "web", browser: "Chrome", platform: "macOS", approximateLocation: "Tashkent", createdAt: at(-10 * DAY), lastSeenAt: at(0) },
   ],
 
   billing: {

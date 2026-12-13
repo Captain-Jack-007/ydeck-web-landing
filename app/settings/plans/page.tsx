@@ -60,10 +60,10 @@ export default function PlansPage() {
                 (item) => item.billingInterval === "monthly" || item.billingInterval === "annual",
               );
               const current = summary?.subscription?.planKey === plan.key;
-              const capabilities = Object.entries(plan.entitlements?.booleans ?? {})
+              const capabilities = Object.entries(plan.features ?? {})
                 .filter(([, enabled]) => enabled)
                 .map(([name]) => formatEntitlementName(name));
-              const limits = Object.entries(plan.entitlements?.limits ?? {}).map(
+              const limits = Object.entries(plan.limits ?? {}).map(
                 ([name, limit]) => `${formatEntitlementName(name)}: ${limit == null ? "Unlimited" : limit}`,
               );
               const entitlementDetails = [...capabilities, ...limits].slice(0, 5);

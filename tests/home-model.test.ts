@@ -256,7 +256,7 @@ test("the plan line states renewal, cancellation or a missing payment method", (
   assert.equal(resolvePlanRenewal(null), "No payment method");
   assert.equal(resolvePlanRenewal(billing()), "No payment method");
   assert.equal(
-    resolvePlanRenewal(billing({ payment: { nextPaymentAt: "2026-11-01T00:00:00Z" } })),
+    resolvePlanRenewal(billing({ payment: { nextBillingAt: "2026-11-01T00:00:00Z" } })),
     "Renews 1 Nov 2026",
   );
   assert.equal(

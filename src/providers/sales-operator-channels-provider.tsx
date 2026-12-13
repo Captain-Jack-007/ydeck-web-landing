@@ -55,8 +55,11 @@ type SalesOperatorChannelsContextValue = {
 
 const SalesOperatorChannelsContext = createContext<SalesOperatorChannelsContextValue | null>(null);
 
+/** Instagram returns to the console that started it. Cloud checks this origin against its allow-list. */
 function configuredWebOrigin() {
-  return process.env.NEXT_PUBLIC_YDECK_WEB_ORIGIN ?? "https://ydeck.app";
+  if (process.env.NEXT_PUBLIC_YDECK_WEB_ORIGIN) return process.env.NEXT_PUBLIC_YDECK_WEB_ORIGIN;
+  if (typeof window !== "undefined") return window.location.origin;
+  return "https://ydeck.app";
 }
 
 export function SalesOperatorChannelsProvider({ children }: { children: ReactNode }) {

@@ -73,7 +73,12 @@ export async function listInvoices(workspaceId: string, page = 1, limit = 25) {
     page: String(page),
     limit: String(limit),
   });
-  return apiRequest<Page<PublicInvoice>>(
+  const response = await apiRequest<Page<PublicInvoice> & { totalPages?: number }>(
     `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/billing/invoices?${params.toString()}`,
   );
+  // The route sends `totalPages`, not `hasNextPage`; without this the pager never appeared.
+  return {
+    ...response,
+    hasNextPage: response.hasNextPage ?? (typeof response.totalPages === "number" ? response.page < response.totalPages : undefined),
+  } satisfies Page<PublicInvoice>;
 }

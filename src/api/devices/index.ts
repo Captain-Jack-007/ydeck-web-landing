@@ -2,7 +2,8 @@ import { apiRequest } from "@/src/api/client";
 import type { AccountDesktopDevice, PairingApprovalResponse, PairingDenialResponse } from "@/src/api/types";
 
 const pairingPlatforms = ["macos", "windows", "linux", "unknown"] as const;
-const pairingArchitectures = ["arm64", "x64", "unknown"] as const;
+// Must match DESKTOP_ARCHITECTURES on the server; a universal macOS build reports "universal".
+const pairingArchitectures = ["arm64", "x64", "universal", "unknown"] as const;
 const pairingReleaseChannels = ["stable", "beta", "alpha", "nightly", "internal"] as const;
 
 function asRecord(value: unknown): Record<string, unknown> | null {

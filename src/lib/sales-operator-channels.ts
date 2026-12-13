@@ -101,6 +101,22 @@ const SAFE_ERROR_COPY: Record<string, { message: string; remediation: string; re
     remediation: "Ask a workspace administrator for channel-management access.",
     retryable: false,
   },
+  // What Cloud's workspace permission check actually sends (requireWorkspacePermission).
+  FORBIDDEN: {
+    message: "You do not have permission to do this in this workspace.",
+    remediation: "Ask a workspace owner or administrator for access.",
+    retryable: false,
+  },
+  RATE_LIMITED: {
+    message: "Too many requests in a short time.",
+    remediation: "Wait a moment, then try again.",
+    retryable: true,
+  },
+  HTTP_429: {
+    message: "Too many requests in a short time.",
+    remediation: "Wait a moment, then try again.",
+    retryable: true,
+  },
 };
 
 export type SafeChannelError = {
@@ -124,7 +140,10 @@ export function safeSalesOperatorError(error: unknown): SafeChannelError {
     remediation:
       known?.remediation
       ?? "There was a problem communicating with YDeck Cloud. Your existing connections haven't been changed. Try again in a moment.",
-    retryable: apiError?.retryable ?? known?.retryable ?? true,
+    // Cloud's top-level `retryable` is just "status >= 500 or 429", so a code
+    // this file knows (e.g. META_AUTH_CANCELLED: retry is the right move) keeps
+    // its own answer; the server flag only decides for unknown codes.
+    retryable: known?.retryable ?? apiError?.retryable ?? true,
     requestId: apiError?.requestId ?? null,
   };
 }
@@ -142,7 +161,11 @@ export function safeSalesOperatorErrorCode(code: string, requestId: string | nul
 
 export function buildInstagramReturnUrl(approvedOrigin: string, workspaceId: string) {
   const origin = new URL(approvedOrigin);
-  if (origin.protocol !== "https:") {
+  // http is accepted only for a local console; Cloud applies the same rule outside production.
+  const localDevelopment = origin.protocol === "http:"
+    && (origin.hostname === "localhost" || origin.hostname === "127.0.0.1")
+    && process.env.NODE_ENV !== "production";
+  if (origin.protocol !== "https:" && !localDevelopment) {
     throw new Error("Instagram connection requires an approved HTTPS web origin.");
   }
   const target = new URL(INSTAGRAM_RETURN_PATH, origin.origin);

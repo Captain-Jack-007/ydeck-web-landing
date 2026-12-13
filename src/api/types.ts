@@ -18,7 +18,7 @@ export type CurrentUser = {
   primaryEmail: string;
   displayName?: string;
   avatarUrl?: string | null;
-  status: "pending_verification" | "active" | "suspended" | "restricted" | "deleted";
+  status: "pending_verification" | "active" | "suspended" | "restricted" | "deletion_pending" | "deleted";
   emailVerified: boolean;
   authenticationMethods: AuthenticationMethod[];
   createdAt: string;
@@ -75,9 +75,10 @@ export type AccountSecuritySummary = {
   authenticationMethods?: AuthenticationMethod[];
   passwordConfigured?: boolean;
   activeSessionCount?: number;
-  desktopDeviceCount?: number;
-  passwordChangedAt?: string | null;
-  emailChangedAt?: string | null;
+  activeDesktopDeviceCount?: number;
+  lastPasswordChangedAt?: string | null;
+  lastEmailChangedAt?: string | null;
+  deletionPending?: boolean;
   deletionRequestedAt?: string | null;
   deletionScheduledFor?: string | null;
   accountStatus?: string;
@@ -87,13 +88,14 @@ export type AccountSecuritySummary = {
 export type AccountSession = {
   id: string;
   current?: boolean;
-  clientType?: "web" | "desktop" | "mobile" | string;
+  type?: "web" | "desktop" | string;
+  status?: string;
   deviceName?: string | null;
   platform?: string | null;
   browser?: string | null;
-  location?: string | null;
+  approximateLocation?: string | null;
   createdAt?: string;
-  lastUsedAt?: string | null;
+  lastSeenAt?: string | null;
   expiresAt?: string | null;
   revokedAt?: string | null;
   [key: string]: unknown;
@@ -126,10 +128,14 @@ export type WorkspaceMember = {
   userId?: string;
   displayName?: string | null;
   email?: string | null;
+  avatarUrl?: string | null;
   role?: string;
   status?: string;
+  joinedAt?: string | null;
   createdAt?: string | null;
   updatedAt?: string | null;
+  /** As sent by the members route; listWorkspaceMembers lifts these fields to the top level. */
+  user?: { id?: string; email?: string | null; displayName?: string | null; avatarUrl?: string | null } | null;
   [key: string]: unknown;
 };
 
@@ -147,15 +153,20 @@ export type PlanOffer = {
   [key: string]: unknown;
 };
 
+/** As GET /api/v1/plans sends it: entitlements are flat `features` / `limits` / `values` maps. */
 export type PublicPlan = {
+  id?: string;
   key: string;
   name?: string;
   planName?: string;
   label?: string | null;
+  type?: "free" | "paid" | "enterprise" | string;
   purchaseMode: "free" | "self_service" | "contact_sales" | string;
-  versionId?: string;
+  planVersionId?: string;
   offers?: PlanOffer[];
-  entitlements?: EntitlementSummary;
+  features?: Record<string, boolean>;
+  limits?: Record<string, number | null>;
+  values?: Record<string, string | null>;
   [key: string]: unknown;
 };
 
@@ -187,11 +198,14 @@ export type SubscriptionSummary = {
   [key: string]: unknown;
 };
 
+/** `state` comes from the server's paymentStateFor(subscription status). */
+export type PaymentState = "not_required" | "healthy" | "action_required" | "past_due" | "unpaid" | "failed";
+
 export type PaymentSummary = {
-  status?: "ok" | "failed" | "action_required" | "none" | string;
+  state?: PaymentState | string;
+  lastPaidAt?: string | null;
+  nextBillingAt?: string | null;
   currency?: string | null;
-  amountDueMinor?: number | null;
-  nextPaymentAt?: string | null;
   [key: string]: unknown;
 };
 
@@ -234,14 +248,19 @@ export type WorkspaceBillingSummary = {
   [key: string]: unknown;
 };
 
+/** Amounts are in the currency's minor unit (cents, tiyin), as the billing provider reports them. */
 export type PublicInvoice = {
   id: string;
+  /** The provider's invoice number; null for invoices recorded before it was stored. */
   number?: string | null;
   status?: string;
-  amountPaidMinor?: number | null;
-  amountDueMinor?: number | null;
+  amountDue?: number | null;
+  amountPaid?: number | null;
+  amountRemaining?: number | null;
   currency?: string | null;
   createdAt?: string;
+  dueAt?: string | null;
+  paidAt?: string | null;
   periodStart?: string | null;
   periodEnd?: string | null;
   hostedInvoiceUrl?: string | null;
@@ -254,6 +273,7 @@ export type Page<T> = {
   page: number;
   limit: number;
   total?: number;
+  totalPages?: number;
   hasNextPage?: boolean;
 };
 
@@ -262,7 +282,7 @@ export type AccountDesktopDevice = {
   publicId?: string | null;
   name?: string | null;
   platform?: "macos" | "windows" | "linux" | "unknown" | string;
-  architecture?: "arm64" | "x64" | "unknown" | string;
+  architecture?: "arm64" | "x64" | "universal" | "unknown" | string;
   appVersion?: string | null;
   appBuild?: string | null;
   releaseChannel?: "stable" | "beta" | "alpha" | "nightly" | "internal" | string;
@@ -282,7 +302,7 @@ export type PairingApprovalResponse = {
   device: {
     name?: string;
     platform: "macos" | "windows" | "linux" | "unknown";
-    architecture: "arm64" | "x64" | "unknown";
+    architecture: "arm64" | "x64" | "universal" | "unknown";
     appVersion: string;
     appBuild?: string;
     releaseChannel: "stable" | "beta" | "alpha" | "nightly" | "internal";

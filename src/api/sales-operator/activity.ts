@@ -95,6 +95,7 @@ const LABELLED = new Set([
   "sales_agent.suggestion_created",
   "sales_operator.automated_message.sent",
   "sales_operator.manager_message.sent",
+  "sales_operator.manager_message.queued",
   "sales_operator.handoff.taken_over",
   "sales_operator.conversation.close",
   "sales_operator.conversation.reopen",

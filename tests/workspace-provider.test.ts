@@ -31,8 +31,8 @@ test("workspace loading cancels through effect cleanup, not a shared counter", a
 
 test("the load effect re-runs for every input that can change the answer", async () => {
   const provider = await readFile(new URL("../src/providers/workspace-provider.tsx", import.meta.url), "utf8");
-  const deps = provider.match(/\}, \[applyCurrent, authStatus, sessionVersion, user\?\.id\]\);/g) ?? [];
-  assert.ok(deps.length >= 1, "sign-in, session refresh and user change must all re-resolve the workspace");
+  const deps = provider.match(/\}, \[applyCurrent, authStatus, sessionVersion, user\?\.id, user\?\.status\]\);/g) ?? [];
+  assert.ok(deps.length >= 1, "sign-in, session refresh, user change and account status (deletion cancelled) must all re-resolve the workspace");
 });
 
 test("loading keeps the previous workspace so a session refresh does not flicker", async () => {

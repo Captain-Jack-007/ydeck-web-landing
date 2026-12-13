@@ -91,8 +91,8 @@ export default function SecurityPage() {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const busy = busyAction !== null || pendingSessionId !== null;
   const recentSecurityActivity = [
-    security?.passwordChangedAt ? { label: "Password changed", at: security.passwordChangedAt } : null,
-    security?.emailChangedAt ? { label: "Email changed", at: security.emailChangedAt } : null,
+    security?.lastPasswordChangedAt ? { label: "Password changed", at: security.lastPasswordChangedAt } : null,
+    security?.lastEmailChangedAt ? { label: "Email changed", at: security.lastEmailChangedAt } : null,
   ]
     .filter((item): item is { label: string; at: string } => item !== null)
     .sort((first, second) => new Date(second.at).getTime() - new Date(first.at).getTime())[0];
@@ -282,7 +282,7 @@ export default function SecurityPage() {
               value={passwordConfigured ? "Configured" : "Not set"}
               tone={passwordConfigured ? "success" : "warning"}
               icon={<KeyRound size={18} />}
-              detail={security?.passwordChangedAt ? `Last changed ${formatDateTime(security.passwordChangedAt)}` : "Use a unique password for YDeck."}
+              detail={security?.lastPasswordChangedAt ? `Last changed ${formatDateTime(security.lastPasswordChangedAt)}` : "Use a unique password for YDeck."}
               action={<Link href="#password-security">{passwordConfigured ? "Change" : "Set password"}</Link>}
             />
             <SecuritySignal
@@ -294,7 +294,7 @@ export default function SecurityPage() {
             />
             <SecuritySignal
               label="Desktop devices"
-              value={`${security?.desktopDeviceCount ?? 0} connected`}
+              value={`${security?.activeDesktopDeviceCount ?? 0} connected`}
               icon={<Laptop size={18} />}
               detail="Authorized YDeck Desktop installations."
               action={<Link href="/settings/devices">Manage</Link>}

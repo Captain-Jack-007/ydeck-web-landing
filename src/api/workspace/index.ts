@@ -41,5 +41,22 @@ export async function listWorkspaceMembers(workspaceId: string) {
     `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/members`,
   ).then((response) => (
     Array.isArray(response) ? response : response.members ?? response.data ?? []
-  ));
+  ).map(flattenMember));
+}
+
+/**
+ * The route nests the person under `user` ({ id, role, status, joinedAt,
+ * user: { id, email, displayName, avatarUrl } }). Lift those fields so every
+ * row shows a name and email instead of "Workspace member".
+ */
+export function flattenMember(member: WorkspaceMember): WorkspaceMember {
+  const user = member.user;
+  if (!user) return member;
+  return {
+    ...member,
+    userId: member.userId ?? user.id,
+    displayName: member.displayName ?? user.displayName ?? null,
+    email: member.email ?? user.email ?? null,
+    avatarUrl: member.avatarUrl ?? user.avatarUrl ?? null,
+  };
 }

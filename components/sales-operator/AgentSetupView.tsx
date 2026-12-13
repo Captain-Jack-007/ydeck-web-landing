@@ -503,8 +503,8 @@ export function AgentSetupView() {
                                   <button
                                     className="btn primary sm"
                                     type="button"
-                                    disabled={busy !== null || source.state === "failed"}
-                                    title={source.state === "failed" ? t("knowledge.source.failedHint") : undefined}
+                                    disabled={busy !== null || !knowledgeApi.canApproveSource(source)}
+                                    title={(() => { const key = knowledgeApi.approveBlockedKey(source); return key ? t(key) : undefined; })()}
                                     onClick={() => void run(
                                       source.id,
                                       () => knowledgeApi.approveKnowledgeSource(workspaceId!, source.id),

@@ -33,8 +33,9 @@ import { useI18n } from "@/src/providers/i18n-provider";
  *     if the detail response carries an escalation, which it does not yet
  *   - live updates (2.7): this polls, through one hook
  *
- * "Needs a person" comes from the server's own `needsAttention`. It is never
- * derived in the client from message text.
+ * "Needs a person" comes from the server's own attention state (needsPerson()),
+ * never derived in the client from message text. The broader `needsAttention`
+ * also fires on an unread message, so it only drives the "Needs you" list.
  *
  * Spam is the agent's call: it marks the conversation and sends nothing. Those
  * conversations are closed, so they have a filter of their own, and "Not spam"
@@ -68,7 +69,10 @@ export function ConversationsView() {
   const { t, locale } = useI18n();
   const { user } = useAuth();
   const { workspace, status: workspaceStatus, hasPermission } = useWorkspace();
-  const { connections, canManage } = useSalesOperatorChannels();
+  const { connections } = useSalesOperatorChannels();
+  // Taking over, sending or discarding a draft and "not spam" all need
+  // conversation.reply on the server — members have it, viewers do not.
+  const canReply = hasPermission("sales_operator.conversation.reply");
   const workspaceId = workspace?.id ?? null;
   const you = user?.displayName?.trim() || t("conv.author.you");
   const displayName = (item: ConversationListItem) => item.customer.displayName || item.customer.username || t("conv.customer");
@@ -99,9 +103,9 @@ export function ConversationsView() {
   const messagesRef = useRef<HTMLDivElement>(null);
 
   const query = useMemo(() => (
-    // The server has no derived `state` filter yet, so "needs you" uses the
-    // flag it does expose and "agent" is the complement, filtered client-side
-    // over the page we already have.
+    // "Needs you" is the server's needsAttention list: taken over, flagged by
+    // the agent, a draft waiting or a failed send. "Agent" is filtered
+    // client-side over the page we already have.
     filter === "human"
       ? { needsAttention: true, limit: 30 }
       : filter === "spam" ? { status: "spam" as const, limit: 30 } : { limit: 30 }
@@ -126,6 +130,12 @@ export function ConversationsView() {
     if (!workspaceId || !currentId) return;
     const response = await conversationsApi.getConversation(workspaceId, currentId);
     setDetail(response);
+    // The fetch no longer marks anything read, so a message that arrives while
+    // the thread is open is marked read here, for this person only.
+    const lastMessage = response.messages.at(-1);
+    if ((response.conversation.unreadForCaller ?? 0) > 0 && lastMessage) {
+      conversationsApi.markConversationRead(workspaceId, currentId, lastMessage.id).catch(() => {});
+    }
   }, [currentId, workspaceId]);
 
   useEffect(() => {
@@ -161,7 +171,12 @@ export function ConversationsView() {
       await action();
       await Promise.all([loadList(), loadDetail()]);
     } catch (error) {
-      if (error instanceof YDeckApiError && error.status === 409) {
+      // These 409s are rules, not a stale revision: reloading would not help.
+      const ruleKey = error instanceof YDeckApiError ? conversationsApi.conversationRuleErrorKey(error.code) : null;
+      if (ruleKey) {
+        setNotice(t(ruleKey));
+        await Promise.all([loadList(), loadDetail()]);
+      } else if (error instanceof YDeckApiError && error.status === 409) {
         setNotice(t("common.conflict"));
         await Promise.all([loadList(), loadDetail()]);
       } else if (error instanceof YDeckApiError && error.status === 403) {
@@ -182,7 +197,10 @@ export function ConversationsView() {
     if (filter === "spam") return item.status === "spam";
     // The unfiltered list still returns spam; it belongs under its own filter.
     if (item.status === "spam") return false;
-    return filter === "all" ? true : filter === "human" ? item.needsAttention : !item.needsAttention;
+    if (filter === "all" || filter === "human") return true;
+    // "Agent": what the agent is handling on its own. An unread message alone
+    // does not take a conversation out of this list.
+    return item.state ? item.state === "agent_handling" : !item.needsAttention;
   });
 
   const conversation = detail?.conversation ?? null;
@@ -226,7 +244,8 @@ export function ConversationsView() {
   }
 
   if (listStatus === "ready" && items.length === 0 && filter === "all") {
-    const hasChannel = connections.length > 0;
+    // A disconnected channel is not one the customer can write through.
+    const hasChannel = connections.some((connection) => connection.status !== "disconnected");
     return (
       <div className="card">
         <div className="empty">
@@ -285,7 +304,7 @@ export function ConversationsView() {
                   <span style={{ minWidth: 0 }}>
                     <span className="n">
                       {displayName(item)}
-                      {item.needsAttention ? <span className="flag" title={t("conv.needsPerson")} /> : null}
+                      {conversationsApi.needsPerson(item) ? <span className="flag" title={t("conv.needsPerson")} /> : null}
                     </span>
                     <span className="p">{item.latestMessage?.text ?? t("conv.noMessages")}</span>
                   </span>
@@ -330,7 +349,7 @@ export function ConversationsView() {
                 </div>
                 {isSpam
                   ? <span className="pill idle">{t("conv.pill.spam")}</span>
-                  : current.needsAttention
+                  : conversationsApi.needsPerson(current)
                   ? <span className="pill crit">{t("conv.pill.needsPerson")}</span>
                   : heldByMe
                     ? <span className="pill warn">{t("conv.pill.mine")}</span>
@@ -342,8 +361,8 @@ export function ConversationsView() {
                     <button
                       className="btn"
                       type="button"
-                      disabled={busy !== null || !canManage}
-                      title={canManage ? t("conv.notSpam.hint") : t("conv.ownersOnly")}
+                      disabled={busy !== null || !canReply}
+                      title={canReply ? t("conv.notSpam.hint") : t("conv.ownersOnly")}
                       onClick={() => void run("not-spam", () => conversationsApi.setConversationState(
                         workspaceId!, current.id, "not-spam", conversation?.revision,
                       ))}
@@ -365,8 +384,8 @@ export function ConversationsView() {
                     <button
                       className="btn primary"
                       type="button"
-                      disabled={busy !== null || !canManage}
-                      title={canManage ? undefined : t("conv.takeOver.hint")}
+                      disabled={busy !== null || !canReply}
+                      title={canReply ? undefined : t("conv.takeOver.hint")}
                       onClick={() => void run("take-over", () => conversationsApi.takeOverConversation(
                         workspaceId!, current.id, conversation?.revision,
                       ))}
@@ -396,7 +415,7 @@ export function ConversationsView() {
           ) : null}
 
           <div className="msgs" ref={messagesRef} aria-live="polite">
-            {(detail?.messages ?? []).map((message) => (
+            {conversationsApi.threadMessages(detail?.messages ?? []).map((message) => (
               message.kind === "system_event" || message.actor === "system" ? (
                 <div className="m sys" key={message.id}>{message.text}</div>
               ) : (
@@ -420,7 +439,7 @@ export function ConversationsView() {
                   <button
                     className="btn primary sm"
                     type="button"
-                    disabled={busy !== null || !canManage}
+                    disabled={busy !== null || !canReply}
                     onClick={() => void run("approve", () => conversationsApi.approveSuggestion(
                       workspaceId!, detail.pendingSuggestion!.id,
                     ))}
@@ -430,7 +449,7 @@ export function ConversationsView() {
                   <button
                     className="btn sm"
                     type="button"
-                    disabled={busy !== null || !canManage}
+                    disabled={busy !== null || !canReply}
                     onClick={() => {
                       setDraft(detail.pendingSuggestion?.text ?? "");
                       void run("take-over", () => conversationsApi.takeOverConversation(
@@ -443,7 +462,7 @@ export function ConversationsView() {
                   <button
                     className="btn sm"
                     type="button"
-                    disabled={busy !== null || !canManage}
+                    disabled={busy !== null || !canReply}
                     onClick={() => void run("reject", () => conversationsApi.rejectSuggestion(
                       workspaceId!, detail.pendingSuggestion!.id,
                     ))}

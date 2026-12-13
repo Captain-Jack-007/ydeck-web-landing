@@ -15,6 +15,8 @@ import {
 import {
   INSTAGRAM_COMPLETION_TTL_MS,
   INSTAGRAM_DESKTOP_CHANNELS_URL,
+  captureInstagramCompletionContext,
+  instagramCallbackFailure,
   instagramErrorExperience,
   parseInstagramCompletionContext,
   readInstagramCompletionContext,
@@ -69,8 +71,12 @@ test("Instagram begin sends the exact provider and approved HTTPS return route o
   assert.equal(validateCloudAuthorizationUrl(result.authorizationUrl), result.authorizationUrl);
 });
 
-test("Instagram return routes require HTTPS and Cloud authorization URLs are never constructed locally", () => {
-  assert.throws(() => buildInstagramReturnUrl("http://localhost:3005", "workspace-a"), /HTTPS/);
+test("Instagram return routes require HTTPS (local console excepted) and Cloud authorization URLs are never constructed locally", () => {
+  assert.equal(
+    buildInstagramReturnUrl("http://localhost:3005", "workspace-a"),
+    "http://localhost:3005/sales-operator/channels/instagram/return?flowWorkspaceId=workspace-a",
+  );
+  assert.throws(() => buildInstagramReturnUrl("http://ydeck.app", "workspace-a"), /HTTPS/);
   assert.throws(() => validateCloudAuthorizationUrl("javascript:alert(1)"), /invalid authorization URL/i);
   assert.equal(validateCloudAuthorizationUrl("https://www.facebook.com/dialog/oauth?state=cloud"), "https://www.facebook.com/dialog/oauth?state=cloud");
 });
@@ -455,4 +461,39 @@ test("responsive and accessibility contracts are present on channel and asset co
   assert.match(selection, /type="radio"/);
   assert.match(card, /aria-live="polite"/);
   assert.match(card, /ConfirmationDialog/);
+});
+
+test("the web return reads what Cloud actually sends: metaStatus=success with completionId", () => {
+  const values = new Map<string, string>();
+  const previousSessionStorage = globalThis.sessionStorage;
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { values.set(key, value); },
+      removeItem: (key: string) => { values.delete(key); },
+    },
+  });
+  try {
+    const now = Date.parse("2026-10-24T10:00:00.000Z");
+    const parsed = captureInstagramCompletionContext(
+      new URLSearchParams("flowWorkspaceId=workspace-a&metaStatus=success&completionId=opaque_completion_123"),
+      now,
+    );
+    assert.deepEqual(parsed, {
+      ok: true,
+      context: { authorizationSessionId: "opaque_completion_123", flowWorkspaceId: "workspace-a", expiresAt: now + INSTAGRAM_COMPLETION_TTL_MS },
+    });
+    assert.equal(readInstagramCompletionContext(now)?.authorizationSessionId, "opaque_completion_123");
+  } finally {
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: previousSessionStorage });
+  }
+});
+
+test("a failed or cancelled authorization returned to the web shows its own message", () => {
+  assert.equal(instagramCallbackFailure(new URLSearchParams("metaStatus=success&completionId=x")), null);
+  const cancelled = instagramCallbackFailure(new URLSearchParams("flowWorkspaceId=w&metaStatus=error&reason=cancelled"));
+  assert.equal(cancelled?.reason, "cancelled");
+  assert.match(cancelled?.message ?? "", /cancelled/i);
+  assert.equal(instagramCallbackFailure(new URLSearchParams("metaStatus=error&reason=<script>"))?.reason, "unknown");
 });
