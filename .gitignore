@@ -1,6 +1,10 @@
 .next/
 node_modules/
 out/
+*.tsbuildinfo
+*.bak
+ui-inventory.zip
+.codex/
 
 .env
 .env*.local

@@ -40,7 +40,7 @@ node -e "require('dotenv').config(); const {MongoClient}=require('mongodb'); Mon
 | # | Question | Why it matters | Blocks |
 |---|---|---|---|
 | Q4 | **Approve the lead stage mapping** in the table above. | Filters, counts and win-rate depend on it. | 4.1 |
-| Q7 | **Member limits**: enforce `team_members` now? What happens to existing workspaces over the limit? | Not enforced today (L-7). | 7.2 |
+| Q7 | **Member limits**: enforce `team_members` now? What happens to existing workspaces over the limit? | Not enforced today. | 7.2 |
 | Q8 | **Can members (not admins) approve agent drafts and take over?** Today `member` has `sales_operator.conversation.reply`. | Drives permission checks on send/approve. | 2.4 |
 | Q9 | **Bot disclosure**: always tell the customer they're talking to an automated assistant, or only where legally required? Meta recommends always (`meta-platform-rules.md` §8). | Affects first reply wording in en/ru/uz. | 3.4 |
 | Q10 | **Human Agent tag (7-day reply window)**: apply for Meta's Human Agent feature? Requires App Review + Business Verification. | Without it, members cannot reply after 24 h. | 2.4 (optional) |
@@ -49,4 +49,4 @@ node -e "require('dotenv').config(); const {MongoClient}=require('mongodb'); Mon
 | Q14 | **Notifications**: who is notified on handoff — assignee, all `reply` holders, or a configurable on-call list? Digest email wanted? | Notification fan-out. | 6.2 |
 | Q15 | **Invitations for users without an account**: allow sign-up via invite link? Which roles may invite? | Accept flow + auth. | 7.1 |
 | Q16 | **Instagram App Review scope**: keep `instagram_business_manage_comments` / `manage_insights` (social-intelligence flow) or submit messaging only? | Must match what the reviewer can see (`meta-platform-rules.md` §7). | — |
-| Q17 | **Legacy APIs**: may we retire `/v1/devices/*` (6-digit public activation, M-4) and the `/api/*` compat routes with weaker permission checks (`routes.md` findings 2–5)? | Security clean-up vs. old Desktop builds. | 1.x follow-up |
+| Q17 | **Legacy APIs**: may we retire `/v1/devices/*` (6-digit public activation) and the `/api/*` compat routes with weaker permission checks (`routes.md` findings 2–5)? | Security clean-up vs. old Desktop builds. | 1.x follow-up |
