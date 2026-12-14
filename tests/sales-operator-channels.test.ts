@@ -18,7 +18,9 @@ import {
   captureInstagramCompletionContext,
   instagramCallbackFailure,
   instagramErrorExperience,
+  markInstagramConfirmationStarted,
   parseInstagramCompletionContext,
+  pendingInstagramCompletion,
   readInstagramCompletionContext,
   resolveConnectedInstagramChannel,
   saveInstagramCompletionContext,
@@ -496,4 +498,59 @@ test("a failed or cancelled authorization returned to the web shows its own mess
   assert.equal(cancelled?.reason, "cancelled");
   assert.match(cancelled?.message ?? "", /cancelled/i);
   assert.equal(instagramCallbackFailure(new URLSearchParams("metaStatus=error&reason=<script>"))?.reason, "unknown");
+});
+
+test("an Instagram approval left unconfirmed is offered again on Channels, only for its own workspace", () => {
+  const values = new Map<string, string>();
+  const previousSessionStorage = globalThis.sessionStorage;
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    },
+  });
+  try {
+    const now = Date.parse("2026-12-14T13:58:56.000Z");
+    const context = {
+      authorizationSessionId: "opaque-session",
+      flowWorkspaceId: "workspace-a",
+      expiresAt: now + INSTAGRAM_COMPLETION_TTL_MS,
+    };
+    saveInstagramCompletionContext(context);
+    // The person opened Workflow before pressing Connect: Channels must not look empty.
+    assert.equal(pendingInstagramCompletion("workspace-a", now)?.authorizationSessionId, "opaque-session");
+    assert.equal(pendingInstagramCompletion("workspace-b", now), null);
+    assert.equal(pendingInstagramCompletion("workspace-a", now + INSTAGRAM_COMPLETION_TTL_MS), null);
+
+    saveInstagramCompletionContext(markInstagramConfirmationStarted(context, ["ig-1"]));
+    assert.equal(pendingInstagramCompletion("workspace-a", now), null);
+  } finally {
+    if (previousSessionStorage) {
+      Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: previousSessionStorage });
+    } else {
+      Reflect.deleteProperty(globalThis, "sessionStorage");
+    }
+  }
+});
+
+test("the confirm step says the account is not connected yet and never fails silently", async () => {
+  const selection = await readFile(new URL("../components/sales-operator/InstagramAssetSelection.tsx", import.meta.url), "utf8");
+  const provider = await readFile(new URL("../src/providers/sales-operator-channels-provider.tsx", import.meta.url), "utf8");
+  const page = await readFile(new URL("../components/sales-operator/ChannelsView.tsx", import.meta.url), "utf8");
+
+  assert.match(selection, /Finish connecting Instagram/);
+  assert.match(selection, /isn’t connected to/);
+  // A press with no request must show why, not return with nothing on screen.
+  assert.doesNotMatch(selection, /if \(!completionContext \|\| !selectedAsset[^\n]*\) return;/);
+  assert.match(selection, /if \(!completionContext\) \{\s*setCallbackError/);
+  // Every confirm refusal that sends nothing to Cloud names its reason.
+  const confirmBody = provider.slice(provider.indexOf("const confirmInstagramAssets"), provider.indexOf("const run = (async () => {\n      setPendingAction(\"instagram:confirm\")"));
+  assert.doesNotMatch(confirmBody, /\) return null;/);
+  assert.match(confirmBody, /return refuse\(/);
+  // Channels offers to finish an approval that was left unconfirmed.
+  assert.match(page, /pendingInstagramCompletion\(workspace\.id\)/);
+  assert.match(page, /t\("channels\.pending\.action"\)/);
+  assert.equal(en["channels.pending.action"], "Finish connecting");
 });

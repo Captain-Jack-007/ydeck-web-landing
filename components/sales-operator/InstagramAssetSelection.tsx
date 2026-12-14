@@ -230,7 +230,19 @@ export function InstagramAssetSelection() {
   }
 
   async function confirmSelection() {
-    if (!completionContext || !selectedAsset || submissionRef.current || pendingAction) return;
+    if (submissionRef.current || pendingAction) return;
+    // Never leave a press with no visible result: the account stays
+    // unconnected, so say why instead of silently doing nothing.
+    if (!completionContext) {
+      setCallbackError("This Instagram connection request is no longer available. Start again from YDeck.");
+      setState("EXPIRED");
+      return;
+    }
+    if (!selectedAsset) {
+      setCallbackError("Choose the Instagram account to connect, then press Connect Instagram again.");
+      setState("ERROR");
+      return;
+    }
     submissionRef.current = true;
     setState("CONFIRMING");
     const submittedContext = markInstagramConfirmationStarted(completionContext, [selectedAsset.externalAccountId]);
@@ -284,8 +296,11 @@ export function InstagramAssetSelection() {
         <span className="instagram-assets__icon"><Camera aria-hidden size={22} /></span>
         <div>
           <span>Instagram connection</span>
-          <h1 id="instagram-assets-title">{assets.length === 1 ? "Confirm Instagram account" : "Choose an Instagram account"}</h1>
-          <p>Connect an eligible Instagram Professional account to <strong>{workspace?.name ?? "this workspace"}</strong>. Automated replies will remain off.</p>
+          <h1 id="instagram-assets-title">{assets.length === 1 ? "Finish connecting Instagram" : "Choose an Instagram account"}</h1>
+          <p>
+            Instagram approved access. The account isn’t connected to <strong>{workspace?.name ?? "this workspace"}</strong> until
+            you press <strong>{assets.length === 1 ? "Connect Instagram" : "Connect selected account"}</strong> below. Automated replies will remain off.
+          </p>
         </div>
       </header>
 
