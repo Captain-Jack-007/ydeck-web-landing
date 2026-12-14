@@ -10,6 +10,7 @@ import { useAuth } from "@/src/providers/auth-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 import { initials } from "@/src/lib/initials";
 import { useI18n } from "@/src/providers/i18n-provider";
+import { Bone, Loading } from "@/components/console/Skeleton";
 
 /**
  * Leads, ported from V.leads() in docs/redesign/ydeck-console.html.
@@ -248,6 +249,12 @@ export function LeadsView() {
         </div>
       ) : null}
 
+      {/* While the first list is on the way the counts are unknown, not 0. */}
+      {status === "loading" ? (
+        <Loading className="chips" label={t("leads.title")}>
+          {[56, 84, 72].map((width, index) => <Bone key={index} w={width} h={30} r={999} />)}
+        </Loading>
+      ) : (
       <div className="chips">
         {stages.map((value) => (
           <button
@@ -262,6 +269,7 @@ export function LeadsView() {
           </button>
         ))}
       </div>
+      )}
 
       <div className="card">
         <div className="tbl-wrap">
@@ -273,7 +281,13 @@ export function LeadsView() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((lead) => {
+              {status === "loading" ? Array.from({ length: 5 }, (_, row) => (
+                <tr key={`sk-${row}`} aria-hidden>
+                  <td><div className="cell-p"><Bone w={28} h={28} r={999} /><Bone w={`${60 - (row % 3) * 10}%`} h={12} /></div></td>
+                  {Array.from({ length: 6 }, (_, col) => <td key={col}><Bone w={`${45 + ((row + col) % 3) * 15}%`} h={12} /></td>)}
+                  <td />
+                </tr>
+              )) : rows.map((lead) => {
                 const name = lead.customer?.displayName || lead.customer?.username || t("leads.customer");
                 const dots = leadsApi.fitDots(lead.score);
                 // The agent's two fixed lines are translated; a person's own line, or the one that
@@ -373,7 +387,7 @@ export function LeadsView() {
                   </tr>
                 );
               })}
-              {rows.length === 0 ? (
+              {status !== "loading" && rows.length === 0 ? (
                 <tr><td colSpan={8} className="empty">{t("leads.noMatch")}</td></tr>
               ) : null}
             </tbody>

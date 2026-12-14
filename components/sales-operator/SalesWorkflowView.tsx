@@ -10,6 +10,7 @@ import { isSalesAgentNotAdded } from "@/src/lib/agent-status";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
+import { WorkflowSkeleton } from "@/components/console/Skeleton";
 
 /**
  * The Sales Agent tool's first section: where the work stands, from setup to a
@@ -52,7 +53,7 @@ export function SalesWorkflowView() {
     return () => controller.abort();
   }, [load]);
 
-  if (status === "loading") return <div className="card so-workflow" aria-busy="true" aria-label={t("salesWorkflow.loading")} />;
+  if (status === "loading") return <WorkflowSkeleton label={t("salesWorkflow.loading")} />;
 
   // A workspace without the agent gets the one action that fixes it: add it here.
   if (agentNotAdded || status === "notInstalled") return <SalesAgentNotAddedRow />;

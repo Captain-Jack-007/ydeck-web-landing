@@ -195,7 +195,7 @@ test("the Agents and Integrations pages only use classes a stylesheet defines", 
   // These pages once rendered as bare text because their styles were gone.
   const css = (await Promise.all(["app/console.css", "app/settings/settings-production.css", "app/ui.css", "app/shell.css"].map(read))).join("\n");
   const defined = new Set([...css.matchAll(/\.(-?[A-Za-z_][\w-]*)/g)].map((match) => match[1]));
-  for (const file of ["components/console/AgentsPage.tsx", "components/console/AgentCard.tsx", "components/console/IntegrationsPage.tsx", "components/console/PageHeader.tsx"]) {
+  for (const file of ["components/console/AgentsPage.tsx", "components/console/AgentCard.tsx", "components/console/IntegrationsPage.tsx", "components/console/PageHeader.tsx", "components/console/Skeleton.tsx"]) {
     const source = await read(file);
     for (const match of source.matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})/g)) {
       const names = (match[1] ?? match[2] ?? "").replace(/\$\{[^}]*\}/g, " ").split(/\s+/).filter(Boolean);

@@ -2,6 +2,7 @@
 
 import { AgentCard } from "@/components/console/AgentCard";
 import { PageHeader, SectionHeader } from "@/components/console/PageHeader";
+import { AgentGridSkeleton, Loading } from "@/components/console/Skeleton";
 import { SalesAgentNotAddedRow } from "@/components/sales-operator/AddSalesAgent";
 import { isSalesAgentNotAdded } from "@/src/lib/agent-status";
 import { AGENTS, resolveAgentStatus } from "@/src/lib/agents";
@@ -38,11 +39,17 @@ export function AgentsPage() {
       <section className="sec" aria-labelledby="agents-installed">
         <SectionHeader title={<span id="agents-installed">{t("agents.installed")}</span>} />
         {agentNotAdded ? <SalesAgentNotAddedRow /> : null}
-        <div className="agent-grid">
-          {installed.map((agent) => (
-            <AgentCard key={agent.id} agent={agent} status={resolveAgentStatus(agent, context)} />
-          ))}
-        </div>
+        {/* Until the channels are in, an installed agent's state is unknown:
+            a skeleton, not a card that says "Checking" or "Set up". */}
+        {channelsStatus === "idle" || channelsStatus === "loading" ? (
+          <Loading><AgentGridSkeleton count={installed.length || 1} /></Loading>
+        ) : (
+          <div className="agent-grid">
+            {installed.map((agent) => (
+              <AgentCard key={agent.id} agent={agent} status={resolveAgentStatus(agent, context)} />
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="sec" aria-labelledby="agents-upcoming">

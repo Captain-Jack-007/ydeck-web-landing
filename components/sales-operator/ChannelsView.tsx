@@ -15,6 +15,7 @@ import { INSTAGRAM_RETURN_PATH, isChannelConnected } from "@/src/lib/sales-opera
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
+import { Bone, CardSkeleton, Loading } from "@/components/console/Skeleton";
 
 /**
  * Channels, ported from V.channels() and chCard() in
@@ -354,7 +355,14 @@ export function ChannelsView() {
     </div>
   ) : null);
 
-  const list = connections.length ? (
+  // Until the first answer, the list is a skeleton: "No channels connected"
+  // drawn on the way read as a real answer.
+  const list = (status === "idle" || status === "loading") && connections.length === 0 ? (
+    <Loading label={t("integrations.channels.loading")}>
+      <div className="sec-h"><Bone w={110} h={14} /></div>
+      <div className="stack"><CardSkeleton rows={2} avatar heading={false} /></div>
+    </Loading>
+  ) : connections.length ? (
     <>
       {group("Instagram", instagramConnections)}
       {group(t("channels.group.messenger"), facebookConnections)}

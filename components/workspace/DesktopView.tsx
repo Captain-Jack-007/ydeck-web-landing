@@ -11,6 +11,7 @@ import type { MessageKey } from "@/src/i18n/keys";
 import { INTL_LOCALE } from "@/src/i18n/locales";
 import { useDevices } from "@/src/providers/device-provider";
 import { useI18n } from "@/src/providers/i18n-provider";
+import { Bone, Loading } from "@/components/console/Skeleton";
 
 /**
  * Desktop overview, ported from V.desktop() in docs/redesign/ydeck-console.html.
@@ -73,7 +74,10 @@ export function DesktopView() {
   const { t, tn, locale } = useI18n();
   const number = (value: number) => value.toLocaleString(INTL_LOCALE[locale]);
   const { summary, status: billingStatus } = useBilling();
-  const { devices } = useDevices();
+  const { devices, status: devicesStatus } = useDevices();
+  // Until both answer, the page does not say "No computer" or count 0 slides.
+  const devicesLoading = devicesStatus === "idle" || devicesStatus === "loading";
+  const billingLoading = billingStatus === "idle" || billingStatus === "loading";
   const [platform, setPlatform] = useState<DesktopPlatform>("unknown");
 
   useEffect(() => { setPlatform(getBrowserPlatform()); }, []);
@@ -90,7 +94,7 @@ export function DesktopView() {
   const planName = summary?.subscription.planName ?? summary?.subscription.planKey ?? null;
 
   // Step 1 until a computer is paired, 2 once it is, 4 once slides exist.
-  const step = computers ? (slides ? 4 : 2) : 1;
+  const step = devicesLoading || billingLoading ? 0 : computers ? (slides ? 4 : 2) : 1;
   const percent = limit ? Math.min(100, (slides / limit) * 100) : 0;
 
   return (
@@ -102,9 +106,13 @@ export function DesktopView() {
           <p>{t("desktop.hero.text")}</p>
           <div className="muted" style={{ display: "flex", gap: 16, marginTop: 14, flexWrap: "wrap" }}>
             <span>
-              <span className={`pill ${computers ? "ok" : "idle"}`}>
-                {computers ? tn("desktop.computers", computers) : t("desktop.noComputer")}
-              </span>
+              {devicesLoading ? (
+                <Loading className="sk-inline-wrap"><Bone className="sk-inline" w={96} h={22} r={999} /></Loading>
+              ) : (
+                <span className={`pill ${computers ? "ok" : "idle"}`}>
+                  {computers ? tn("desktop.computers", computers) : t("desktop.noComputer")}
+                </span>
+              )}
             </span>
             <Link className="link" href="/settings/devices">
               {t("desktop.manageDevices")} <Icon name="i-arrow" size={14} />
@@ -152,7 +160,7 @@ export function DesktopView() {
             <div className="usage-row">
               <div className="l">
                 <span>{t("desktop.month.slides")}</span>
-                <span>{limit ? `${number(slides)} / ${number(limit)}` : "—"}</span>
+                <span>{billingLoading ? <Bone className="sk-inline" w={64} h={12} /> : limit ? `${number(slides)} / ${number(limit)}` : "—"}</span>
               </div>
               <div
                 className={`meter${percent >= 90 ? " warn" : ""}`}

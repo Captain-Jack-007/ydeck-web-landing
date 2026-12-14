@@ -675,3 +675,37 @@
 .console .integration-row__icon { width: 34px; height: 34px; border-radius: 10px; background: var(--sel); color: var(--blue-ink); display: grid; place-items: center; flex: none; }
 .console .integration-row__body { flex: 1; min-width: 0; display: grid; }
 .console .integration-row__body small { color: var(--muted); font-size: 12.5px; }
+
+/* --- Loading skeletons ------------------------------------------------------
+   Drawn while a page's data is on the way, so nothing reads as 0 before the
+   server has answered. Errors keep their own states; they are never a skeleton. */
+.console .sk { display: block; flex: none; max-width: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--hover) 0%, var(--line) 50%, var(--hover) 100%); background-size: 200% 100%; animation: sk-shimmer 1.4s ease-in-out infinite; }
+.console .sk-wrap { display: contents; }
+.console .sk-wrap.sk-page { display: block; }
+.console .sk-lines { display: grid; gap: 8px; min-width: 0; flex: 1; }
+.console .sk-card .card-h { min-height: 50px; }
+.console .sk-rows { list-style: none; margin: 0; padding: 4px 18px 8px; }
+.console .sk-rows li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.console .sk-rows li:last-child { border-bottom: 0; }
+.console .kpi .sk + .sk { margin-top: 10px; }
+.console .agent-card.sk-card .agent-card__body { display: grid; gap: 8px; }
+.console .sk-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; padding: 14px 18px 18px; }
+.console .sk-tile { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
+.console .sk-table { display: grid; }
+.console .sk-table__row { display: grid; gap: 18px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.console .sk-table__head { padding-top: 12px; padding-bottom: 12px; }
+.console .sk-table__row:last-child { border-bottom: 0; }
+.console .sk-inline { display: inline-block; vertical-align: middle; }
+@keyframes sk-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .console .sk { animation: none; } }
+.console .sk-wrap.so-workflow { display: grid; gap: 16px; }
+.console .sec-wait b { display: block; color: var(--fg); }
+.console .sec-wait p { margin: 4px 0 0; }
+.console .sk-wrap.chips { display: flex; }
+.console .sk-bubble--in { align-self: flex-start; }
+.console .sk-bubble--agent { align-self: flex-end; }
+.console .sk-wrap.sk-lines { display: grid; }
+.console .list li.sk-wrap { display: block; }
+.console .list .sk-rows { padding: 0 14px; }
+.console .sk-wrap.sk-inline-wrap { display: inline-block; vertical-align: middle; }
+.console .sk-bubble { max-width: 74%; }
