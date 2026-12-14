@@ -112,7 +112,7 @@ export function HomeView() {
   const memberCount = useMemberCount(workspace?.id ?? null);
   const grouped = groupDevices(devices);
   const desktop = getDesktopConnectionSummary(devices, devicesStatus);
-  const agent = resolveAgentStatus({ channels: connections, status: channelsStatus, instagramEnabled });
+  const agent = resolveAgentStatus({ channels: connections, status: channelsStatus, instagramEnabled, errorCode: channelsError?.code });
   const connectedChannels = connections.filter((channel) => isChannelConnected(channel.status)).length;
 
   const securityLoaded = securityStatus === "ready" || securityStatus === "error";

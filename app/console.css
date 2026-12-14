@@ -115,6 +115,36 @@
 .console .menu-btn { display: none; }
 .console .um-wrap { position: relative; }
 .console .me { width: 36px; height: 36px; border-radius: 50%; background: #F0C9A8; color: #5B2E0E; display: grid; place-items: center; font-weight: 700; font-size: 13px; border: 0; cursor: pointer; }
+/* Open tabs, ported from the Desktop app's WorkspaceTabsBar: Home pinned
+   first as the parent workflow, each opened agent or page a tab after it. The
+   active tab joins the page below it, as a browser tab does. */
+.console .wtabs { display: flex; align-items: flex-end; gap: 8px; padding: 8px 20px 0; background: var(--surface); border-bottom: 1px solid var(--line); min-height: 44px; }
+.console .wtabs-list { display: flex; align-items: flex-end; gap: 2px; min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none; }
+.console .wtabs-list::-webkit-scrollbar { display: none; }
+.console .wtab { position: relative; display: flex; align-items: center; min-width: 0; max-width: 240px; flex: 0 1 auto; border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; margin-bottom: -1px; color: var(--muted); }
+.console .wtab:hover { background: var(--hover); color: var(--fg); }
+.console .wtab.is-active { background: var(--bg); border-color: var(--line); color: var(--fg); }
+.console .wtab.is-dragging { opacity: .5; }
+.console .wtab.is-pinned { flex-shrink: 0; }
+.console .wtab-main { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 8px 12px; text-decoration: none; color: inherit; font-size: 13px; font-weight: 600; }
+.console .wtab:not(.is-pinned) .wtab-main { padding-right: 4px; }
+.console .wtab-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.console .wtab-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--faint); font-weight: 500; }
+.console .wtab-meta::before { content: "·"; margin-right: 6px; }
+.console .wtab-close { display: grid; place-items: center; width: 22px; height: 22px; margin-right: 6px; border: 0; border-radius: 6px; background: none; color: var(--faint); cursor: pointer; flex-shrink: 0; }
+.console .wtab-close:hover { background: var(--line); color: var(--fg); }
+.console .wtabs-new, .console .wtabs-icon { display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 4px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; flex-shrink: 0; }
+.console .wtabs-new:hover, .console .wtabs-icon:hover { background: var(--hover); color: var(--fg); }
+.console .wtabs-end { position: relative; }
+.console .wtabs-pop { right: 0; top: 36px; width: 300px; display: grid; gap: 6px; }
+.console .wtabs-pop .input { width: 100%; border: 1px solid var(--line-strong); border-radius: 9px; padding: 7px 10px; background: var(--surface); color: var(--fg); }
+.console .wtabs-pop-list { display: grid; gap: 2px; max-height: 320px; overflow-y: auto; }
+.console .wtabs-pop-list .pi { display: flex; align-items: center; gap: 4px; padding: 0; }
+.console .wtabs-pop-list .pi a { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 7px 8px; color: var(--fg); text-decoration: none; }
+.console .wtabs-pop-list .pi a span { display: grid; min-width: 0; }
+.console .wtabs-pop-list .pi small { color: var(--muted); font-size: 12px; }
+.console .wtabs-pop-list .pi.is-active { background: var(--sel, var(--hover)); }
+.console .wtabs-pop-empty { margin: 6px 8px; color: var(--muted); font-size: 13px; }
 .console .view { flex: 1; overflow-y: auto; padding: 24px 28px 64px; }
 .console .view-in { max-width: 1240px; margin: 0 auto; }
 .console .pop { position: absolute; z-index: 50; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--pop); padding: 6px; min-width: 240px; }
@@ -481,6 +511,8 @@
 }
 @media (max-width: 680px) {
   .console .top { padding: 10px 16px; }
+  .console .wtabs { padding: 6px 10px 0; }
+  .console .wtab-meta { display: none; }
   .console .search { display: none; }
   .console .view { padding: 16px 16px 72px; }
   .console .cards-2,

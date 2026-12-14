@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, IconSprite } from "@/components/console/IconSprite";
+import { WorkspaceTabsBar } from "@/components/console/WorkspaceTabsBar";
 import { groupFor, navLabelKey, titleFor, visibleNav } from "@/components/console/nav";
 import { LOCALES, LOCALE_NAMES } from "@/src/i18n/locales";
 import { useFeatures } from "@/src/providers/features-provider";
@@ -39,7 +40,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user, signOut } = useAuth();
   const { workspace, workspaces, selectWorkspace, permissions } = useWorkspace();
   const { summary } = useBilling();
-  const { connections, status: channelsStatus, instagramEnabled, overview } = useSalesOperatorChannels();
+  const { connections, status: channelsStatus, instagramEnabled, overview, error: channelsError } = useSalesOperatorChannels();
   const features = useFeatures();
   const { t, locale, setLocale } = useI18n();
   /** A navigation word in the person's language; one the dictionary does not have stays as written. */
@@ -48,7 +49,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return key ? t(key) : label ?? "";
   };
 
-  const agent = resolveAgentStatus({ channels: connections, status: channelsStatus, instagramEnabled });
+  const agent = resolveAgentStatus({ channels: connections, status: channelsStatus, instagramEnabled, errorCode: channelsError?.code });
   // Conversations a person still has to answer, from the overview endpoint.
   const waiting = overview?.waitingForManager ?? 0;
 
@@ -247,6 +248,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </header>
+
+        <WorkspaceTabsBar />
 
         <main className="view" tabIndex={-1}>
           <div className="view-in">{children}</div>

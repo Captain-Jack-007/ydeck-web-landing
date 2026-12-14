@@ -741,10 +741,6 @@
 
 /* Sales Agent as one tool: its sections as tabs inside the tool, and the
    workflow page it opens on. */
-.console .so-tool-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin: 0 0 16px; }
-.console .so-tool-tabs a { display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 600; font-size: 13.5px; text-decoration: none; }
-.console .so-tool-tabs a:hover { color: var(--fg); }
-.console .so-tool-tabs a[aria-current="page"] { color: var(--fg); border-bottom-color: var(--fg); }
 .console .so-workflow { display: grid; gap: 16px; }
 .console .so-workflow .readiness__steps li.current .readiness__num { border-color: var(--fg); color: var(--fg); }
 .console .so-workflow__stages { list-style: none; margin: 0; padding: 16px 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
@@ -754,3 +750,29 @@
 .console .so-workflow__stages span { color: var(--muted); font-size: 13px; }
 .console .so-workflow__stages li[data-outcome="won"] b { color: var(--ok); }
 .console .so-workflow__stages li[data-outcome="lost"] b { color: var(--muted); }
+.console .so-workflow__attention { list-style: none; margin: 0; padding: 16px 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.console .so-workflow__attention a { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; color: var(--fg); }
+.console .so-workflow__attention a:hover { border-color: var(--faint); }
+.console .so-workflow__attention b { font-size: 20px; }
+.console .so-workflow__attention span { color: var(--muted); font-size: 13px; }
+
+/* The tool, laid out like the Desktop's Sales Operator workspace: a header
+   naming the agent and its state, then its sections on the left. */
+.console .so-tool { display: grid; gap: 16px; }
+.console .so-tool__head { display: flex; align-items: center; gap: 12px; }
+.console .so-tool__mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.console .so-tool__id { display: grid; line-height: 1.25; }
+.console .so-tool__id small { font: 500 11px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--faint); }
+.console .so-tool__id b { font-size: 16px; }
+.console .so-tool__state { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.console .so-tool__shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: start; }
+.console .so-tool__nav { position: sticky; top: 0; display: grid; gap: 2px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.console .so-tool__nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; color: var(--muted); font-weight: 600; font-size: 13.5px; text-decoration: none; }
+.console .so-tool__nav a:hover { background: var(--hover); color: var(--fg); }
+.console .so-tool__nav a[aria-current="page"] { background: var(--sel, var(--hover)); color: var(--fg); }
+.console .so-tool__main { min-width: 0; }
+@media (max-width: 960px) {
+  .console .so-tool__shell { grid-template-columns: minmax(0, 1fr); }
+  .console .so-tool__nav { position: static; display: flex; overflow-x: auto; }
+  .console .so-tool__nav a { white-space: nowrap; }
+}

@@ -116,6 +116,31 @@ export function SalesWorkflowView() {
           ))}
         </ol>
       </div>
+
+      {/* What waits on a person, as in the Desktop overview's Attention panel. */}
+      <div className="card">
+        <div className="card-h"><h2>{t("salesWorkflow.attentionCard.title")}</h2></div>
+        <ul className="so-workflow__attention">
+          <li data-attention="needs">
+            <Link href={sectionHref("conversations")}>
+              <b className="tnum">{workflow.attention.needsAttention}</b>
+              <span>{t("salesWorkflow.attentionCard.needs")}</span>
+            </Link>
+          </li>
+          <li data-attention="handoffs">
+            <Link href={sectionHref("conversations")}>
+              <b className="tnum">{workflow.attention.activeHandoffs}</b>
+              <span>{t("salesWorkflow.attentionCard.handoffs")}</span>
+            </Link>
+          </li>
+          <li data-attention="followups">
+            <Link href={sectionHref("leads")}>
+              <b className="tnum">{workflow.attention.followUpsWaiting}</b>
+              <span>{t("salesWorkflow.attentionCard.followUps")}</span>
+            </Link>
+          </li>
+        </ul>
+      </div>
     </div>
   );
 }

@@ -11,11 +11,12 @@ import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channel
 export function AgentsPage() {
   const { t } = useI18n();
   const { devices, status: devicesStatus } = useDevices();
-  const { connections, status: channelsStatus } = useSalesOperatorChannels();
+  const { connections, status: channelsStatus, error: channelsError } = useSalesOperatorChannels();
 
   const context = {
     channels: connections,
     channelsStatus,
+    channelsErrorCode: channelsError?.code,
     desktop: getDesktopConnectionSummary(devices, devicesStatus),
   };
 
