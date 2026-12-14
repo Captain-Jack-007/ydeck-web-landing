@@ -114,7 +114,8 @@ test("Settings is a page of its own, and the profile menu stays short", async ()
     assert.equal(isSettingsPath(path), false, path);
   }
   // The menu: the account, the workspaces, Settings and sign out. Nothing else.
-  const menu = shell.slice(shell.indexOf('className="pop me-pop"'), shell.indexOf('className="me-btn"'));
+  const menu = shell.slice(shell.indexOf('className="pop me-pop"'), shell.indexOf("{sideOpen ? <div className=\"scrim\""));
+  assert.ok(menu.length > 0, "the menu is found");
   assert.match(menu, /href=\{SETTINGS_HREF\}/);
   assert.match(menu, /selectWorkspace/);
   assert.match(menu, /signOut/);
@@ -122,7 +123,19 @@ test("Settings is a page of its own, and the profile menu stays short", async ()
   assert.ok(existsSync(new URL("../app/settings/general/page.tsx", import.meta.url)), "the language sits on Settings' General page");
   // No visible scrollbar in a sidebar or the menu.
   const css = await read("app/console.css");
-  assert.match(css, /\.console \.side, \.console \.me-pop[^{]*\{ scrollbar-width: none;/);
+  assert.match(css, /\.console \.side, \.console \.me-pop[^{]*\{ scrollbar-width: none;/);});
+
+test("The profile menu floats outside the sidebar, so its edge never cuts it", async () => {
+  const shell = await read("components/console/AppShell.tsx");
+  const side = shell.slice(shell.indexOf("<aside"), shell.indexOf("</aside>"));
+  assert.match(side, /className="me-btn"/, "the button stays at the foot of the sidebar");
+  assert.doesNotMatch(side, /me-pop/, "the menu is not inside the sidebar");
+  assert.ok(shell.indexOf('className="pop me-pop"') > shell.indexOf("</aside>"), "the menu comes after the sidebar");
+  assert.match(shell, /getBoundingClientRect\(\)/, "it is placed from the profile button");
+  assert.match(shell, /mePopRef\.current\?\.contains\(target\)/, "a click inside the menu keeps it open");
+  const css = await read("app/console.css");
+  assert.match(css, /\.console \.me-pop \{ position: fixed;/);
+  assert.match(css, /\.console \.side \{[^}]*overflow-x: hidden;/, "the sidebar never scrolls sideways");
 });
 
 test("Settings' sidebar has a search, the account, then sections in groups", async () => {

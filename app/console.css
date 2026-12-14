@@ -77,7 +77,7 @@
 .console :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 /* The tab bar spans the window above every sidebar; below it, the sidebar of the open tab and the page. */
 .console { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100%; }
-.console .side { grid-row: 2; grid-column: 1; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 14px 12px 10px; gap: 14px; min-height: 0; overflow-y: auto; z-index: 30; }
+.console .side { grid-row: 2; grid-column: 1; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 14px 12px 10px; gap: 14px; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; z-index: 30; }
 .console .brand { display: flex; align-items: center; gap: 10px; align-self: stretch; flex: none; width: var(--side-w); margin-left: -16px; padding: 0 22px; border-right: 1px solid var(--line); color: var(--fg); text-decoration: none; }
 .console .brand .sym { width: 26px; height: 26px; flex: none; }
 .console .brand .wm { height: 21px; width: auto; color: var(--fg); }
@@ -99,9 +99,17 @@
 .console .me-btn b { display: block; font-size: 13.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .console .me-btn small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .console .me-av { width: 30px; height: 30px; border-radius: 50%; background: var(--sel); color: var(--blue-ink); display: grid; place-items: center; font-weight: 700; font-size: 12px; flex: none; }
-.console .me-pop { left: 0; right: 0; bottom: calc(100% + 6px); max-height: calc(100vh - 140px); overflow-y: auto; }
+/* The menu floats above the page, outside the sidebar; AppShell sets its place from the profile button. */
+.console .me-pop { position: fixed; max-height: calc(100vh - 120px); overflow-y: auto; }
+.console .me-pop .who { grid-template-columns: minmax(0, 1fr); }
+.console .me-pop .who b, .console .me-pop .who span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.console .me-pop .pi > span:not(.ws-av):not(.chk) { min-width: 0; }
+.console .me-pop .pi .chk { flex: none; }
 .console .me-pop .pi[aria-current="page"] { background: var(--sel); font-weight: 600; }
-.console .nav a .dot { margin-left: auto; }
+.console .nav a .dot { margin-left: auto; flex: none; }
+/* A long name ends in "…" inside its row; it never pushes the row past the sidebar's edge. */
+.console .nav a { min-width: 0; }
+.console .nav a > span:not(.count):not(.dot):not(.nx) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Inside an agent: the agent's own sidebar, in place of the workspace's.
    A way back to Home, the agent's name, then its sections. */
 .console .agent-id { display: flex; align-items: center; gap: 10px; padding: 2px 10px 12px; border-bottom: 1px solid var(--line); }
