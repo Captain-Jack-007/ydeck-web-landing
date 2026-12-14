@@ -140,8 +140,22 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav className="nav" aria-label="Main">
           {visibleNav(features, permissions).map((group, index) => (
             <div key={group.label ?? `g${index}`} style={{ display: "contents" }}>
-              {group.label ? <h6>{word(group.label)}</h6> : null}
-              {group.items.map((item) => {
+              {group.tool ? (() => {
+                // One agent, one entry: its sections open inside the tool.
+                const tool = group.tool;
+                const active = tool.match(pathname);
+                return (
+                  <Link key={tool.href} href={tool.href} aria-current={active ? "page" : undefined}>
+                    <Icon name={tool.icon} />
+                    <span>{word(group.label)}</span>
+                    {group.items.some((item) => item.href === "/sales-operator/conversations") && waiting > 0 ? (
+                      <span className="count" aria-label={t("nav.waiting", { count: waiting })}>{waiting}</span>
+                    ) : null}
+                  </Link>
+                );
+              })() : null}
+              {!group.tool && group.label ? <h6>{word(group.label)}</h6> : null}
+              {!group.tool && group.items.map((item) => {
                 const active = item.match ? item.match(pathname) : pathname === item.href;
                 return (
                   <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}>

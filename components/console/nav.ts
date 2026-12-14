@@ -44,7 +44,17 @@ export type NavItem = {
   match?: (pathname: string) => boolean;
 };
 
-export type NavGroup = { label?: string; crumb?: string; items: NavItem[] };
+/**
+ * A group that is one agent opened as one tool.
+ *
+ * The sidebar shows the tool as a single entry; its items become the tool's own
+ * sections, shown as tabs inside it (components/sales-operator/SalesOperatorShell.tsx).
+ * The items keep their flags and permissions, so a section the person cannot
+ * use is hidden in the tool exactly as it was in the sidebar.
+ */
+export type NavTool = { href: string; icon: string; match: (pathname: string) => boolean };
+
+export type NavGroup = { label?: string; crumb?: string; tool?: NavTool; items: NavItem[] };
 
 export const NAV: NavGroup[] = [
   {
@@ -55,7 +65,16 @@ export const NAV: NavGroup[] = [
   },
   {
     label: "Sales Agent",
+    // Opens as one tool, with these as its sections. The sections follow the
+    // ones the Sales Agent package declares for itself (its `surface`).
+    tool: { href: "/sales-operator", icon: "i-agent", match: (p) => p === "/sales-operator" || p.startsWith("/sales-operator/") },
     items: [
+      {
+        href: "/sales-operator",
+        label: "Workflow",
+        icon: "i-check",
+        match: (p) => p === "/sales-operator",
+      },
       {
         href: "/sales-operator/conversations",
         label: "Conversations",
@@ -130,6 +149,19 @@ export function visibleNav(
 }
 
 /**
+ * The sections of the tool whose group has this label, with the same flags and
+ * permissions as the sidebar. Empty when the person can use none of them.
+ */
+export function toolSections(
+  label: string,
+  features: FeatureFlags = FEATURES_OFF,
+  permissions: readonly string[] = [],
+): NavItem[] {
+  const group = visibleNav(features, permissions).find((candidate) => candidate.label === label && candidate.tool);
+  return group?.items ?? [];
+}
+
+/**
  * Top-bar title and breadcrumb per route, copied from the mock's ROUTES table.
  *
  * Kept separate from the sidebar labels because the mock uses different words
@@ -138,6 +170,7 @@ export function visibleNav(
  */
 const ROUTES: Record<string, [title: string, crumb: string]> = {
   "/workspace": ["Home", "Overview"],
+  "/sales-operator": ["Workflow", "Sales Agent"],
   "/sales-operator/conversations": ["Conversations", "Sales Agent"],
   "/sales-operator/leads": ["Leads", "Sales Agent"],
   "/sales-operator/channels": ["Channels", "Sales Agent"],
@@ -188,6 +221,7 @@ export function titleFor(pathname: string): string {
 
 const LABEL_KEYS: Record<string, MessageKey> = {
   "Home": "nav.home",
+  "Workflow": "nav.workflow",
   "Conversations": "nav.conversations",
   "Leads": "nav.leads",
   "Channels": "nav.channels",
