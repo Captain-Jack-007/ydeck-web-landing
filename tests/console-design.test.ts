@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { NAV, isSettingsPath } from "@/components/console/nav";
+import { NAV, SETTINGS_HREF, isSettingsPath, settingsSections } from "@/components/console/nav";
 
 const read = (path: string) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -107,7 +107,7 @@ test("Settings is a page of its own, and the profile menu stays short", async ()
   assert.match(shell, /isSettingsPath\(pathname\)/);
   assert.match(shell, /settingsSections\(permissions\)/);
   assert.match(shell, /\{ownNav \?\? homeNav\}/);
-  for (const path of ["/settings/profile", "/settings/language", "/settings/access", "/settings/plans", "/activity", "/desktop-portal", "/settings/devices"]) {
+  for (const path of ["/settings/profile", "/settings/general", "/settings/access", "/settings/plans", "/activity", "/desktop-portal", "/settings/devices"]) {
     assert.ok(isSettingsPath(path), path);
   }
   for (const path of ["/workspace", "/agents", "/sales-operator/agent"]) {
@@ -119,10 +119,26 @@ test("Settings is a page of its own, and the profile menu stays short", async ()
   assert.match(menu, /selectWorkspace/);
   assert.match(menu, /signOut/);
   assert.doesNotMatch(menu, /LOCALES|\/settings\/security|\/settings\/access|\/desktop-portal/);
-  assert.ok(existsSync(new URL("../app/settings/language/page.tsx", import.meta.url)), "the language has its own Settings page");
+  assert.ok(existsSync(new URL("../app/settings/general/page.tsx", import.meta.url)), "the language sits on Settings' General page");
   // No visible scrollbar in a sidebar or the menu.
   const css = await read("app/console.css");
   assert.match(css, /\.console \.side, \.console \.me-pop[^{]*\{ scrollbar-width: none;/);
+});
+
+test("Settings' sidebar has a search, the account, then sections in groups", async () => {
+  // Settings opens on General, which has no heading; the rest come in groups, privacy last.
+  assert.equal(SETTINGS_HREF, "/settings/general");
+  const sections = settingsSections(["workspace.billing.read", "workspace.members.read", "workspace.audit.read"]);
+  assert.equal(sections[0].label, undefined);
+  assert.deepEqual(sections[0].items.map((item) => item.href), ["/settings/general"]);
+  assert.deepEqual(sections.slice(1).map((group) => group.label), ["Your account", "Workspace", "Desktop", "Privacy and data"]);
+  assert.deepEqual(sections.at(-1)!.items.map((item) => item.href), ["/settings/account"]);
+  const shell = await read("components/console/AppShell.tsx");
+  const nav = shell.slice(shell.indexOf("const settingsNav"), shell.indexOf("const ownNav"));
+  assert.match(nav, /className="set-search"/);
+  assert.match(nav, /type="search"/);
+  assert.match(nav, /className="set-me" href="\/settings\/profile"/);
+  assert.match(nav, /settingsGroups\.length === 0/);
 });
 
 test("an agent's sidebar lists its pages flat, with its setup under one heading", async () => {

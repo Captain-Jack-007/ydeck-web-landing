@@ -40,6 +40,11 @@ export const uzLatn: Dictionary = {
 
   "nav.home": "Bosh sahifa",
   "nav.settings": "Sozlamalar",
+  "nav.general": "Umumiy",
+  "nav.group.privacy": "Maxfiylik va maʼlumotlar",
+  "settings.general.text": "YDeckʼning hamma joyida siz uchun amal qiladigan sozlamalar, masalan til.",
+  "settings.search": "Sozlamalardan qidirish",
+  "settings.searchEmpty": "Bunday sozlama topilmadi.",
   "settings.language.text": "YDeck interfeysi tili. U profilingizda saqlanadi va boshqa qurilmalarda ham amal qiladi.",
   "nav.addAgent": "Agent qo‘shish",
   "nav.group.setup": "Sozlash",

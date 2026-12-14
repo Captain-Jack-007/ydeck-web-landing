@@ -39,6 +39,7 @@ export function AppShell({ children, agentNav }: {
   const pathname = usePathname() ?? "";
   const [sideOpen, setSideOpen] = useState(false);
   const [meOpen, setMeOpen] = useState(false);
+  const [settingsQuery, setSettingsQuery] = useState("");
   const menuRef = useRef<HTMLButtonElement>(null);
   const meRef = useRef<HTMLDivElement>(null);
 
@@ -46,7 +47,7 @@ export function AppShell({ children, agentNav }: {
   const { workspace, workspaces, selectWorkspace, permissions } = useWorkspace();
   const { summary } = useBilling();
   const { connections, status: channelsStatus, instagramEnabled, overview, error: channelsError } = useSalesOperatorChannels();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   /** A navigation word in the person's language; one the dictionary does not have stays as written. */
   const word = (label: string | null | undefined) => {
     const key = navLabelKey(label);
@@ -116,17 +117,43 @@ export function AppShell({ children, agentNav }: {
     </nav>
   );
 
-  // Every page of Settings shares one sidebar: its own sections, grouped.
+  // Every page of Settings shares one sidebar: a search, who you are, then
+  // its sections in groups. Each section is a page of its own.
+  const query = settingsQuery.trim().toLocaleLowerCase(locale);
+  const settingsGroups = settingsSections(permissions)
+    .map((group) => ({
+      ...group,
+      items: query
+        ? group.items.filter((item) => (
+          [word(item.label), group.label ? word(group.label) : ""].some((text) => text.toLocaleLowerCase(locale).includes(query))
+        ))
+        : group.items,
+    }))
+    .filter((group) => group.items.length > 0);
   const settingsNav = !agentNav && isSettingsPath(pathname) ? (
     <>
-      <div className="agent-id">
-        <span className="agent-id__mark" aria-hidden><Icon name="i-gear" size={18} /></span>
-        <span className="agent-id__text"><span className="agent-id__name">{t("nav.settings")}</span></span>
-      </div>
+      <label className="set-search">
+        <Icon name="i-search" size={16} />
+        <input
+          type="search"
+          value={settingsQuery}
+          placeholder={t("settings.search")}
+          aria-label={t("settings.search")}
+          onChange={(event) => setSettingsQuery(event.target.value)}
+          onKeyDown={(event) => { if (event.key === "Escape" && settingsQuery) { event.stopPropagation(); setSettingsQuery(""); } }}
+        />
+      </label>
+      <Link className="set-me" href="/settings/profile" aria-current={pathname === "/settings/profile" ? "page" : undefined}>
+        <span className="me-av">{workspaceInitials(personName)}</span>
+        <span className="set-me__text">
+          <b>{personName}</b>
+          <small>{wsName} · {planName}</small>
+        </span>
+      </Link>
       <nav className="nav" aria-label={t("nav.settings")}>
-        {settingsSections(permissions).map((group) => (
-          <Fragment key={group.label}>
-            <h6>{word(group.label)}</h6>
+        {settingsGroups.map((group, index) => (
+          <Fragment key={group.label ?? index}>
+            {group.label ? <h6>{word(group.label)}</h6> : null}
             {group.items.map((item) => (
               <Link key={item.href} href={item.href} aria-current={isActive(item) ? "page" : undefined}>
                 <Icon name={item.icon} />
@@ -135,6 +162,7 @@ export function AppShell({ children, agentNav }: {
             ))}
           </Fragment>
         ))}
+        {settingsGroups.length === 0 ? <p className="set-none">{t("settings.searchEmpty")}</p> : null}
       </nav>
     </>
   ) : null;

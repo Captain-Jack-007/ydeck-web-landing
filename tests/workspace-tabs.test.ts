@@ -24,7 +24,7 @@ test("Home is the parent tab and an agent opens as one tab whatever section is o
   assert.equal(workflow?.id, leads?.id, "sections open inside the agent's tab, like a folder");
   assert.equal(tabFor("/settings/plans")?.id, tabFor("/settings/billing")?.id, "billing's pages share one tab");
   // Settings is one tab, whichever of its pages is open.
-  for (const path of ["/settings/profile", "/settings/language", "/settings/access", "/activity", "/desktop-portal", "/settings/devices"]) {
+  for (const path of ["/settings/profile", "/settings/general", "/settings/access", "/activity", "/desktop-portal", "/settings/devices"]) {
     assert.equal(tabFor(path)?.id, "settings", path);
     assert.equal(tabFor(path)?.kind, "settings", path);
   }

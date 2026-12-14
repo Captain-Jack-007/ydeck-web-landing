@@ -99,13 +99,17 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    // Settings opens here. Like the first rows of a settings window, it has
+    // no heading of its own.
+    place: "settings",
+    items: [{ href: "/settings/general", label: "General", icon: "i-sliders" }],
+  },
+  {
     label: "Your account",
     place: "settings",
     items: [
       { href: "/settings/profile", label: "Profile", icon: "i-user" },
       { href: "/settings/security", label: "Security", icon: "i-shield" },
-      { href: "/settings/language", label: "Language", icon: "i-globe" },
-      { href: "/settings/account", label: "Account & data", icon: "i-gear" },
     ],
   },
   {
@@ -129,6 +133,11 @@ export const NAV: NavGroup[] = [
       { href: "/desktop-portal", label: "Desktop app", icon: "i-desktop" },
       { href: "/settings/devices", label: "Devices", icon: "i-laptop" },
     ],
+  },
+  {
+    label: "Privacy and data",
+    place: "settings",
+    items: [{ href: "/settings/account", label: "Account & data", icon: "i-trash" }],
   },
   {
     label: "Agents",
@@ -163,13 +172,13 @@ export function toolSections(
   return group?.items ?? [];
 }
 
-/** The Settings page's sections: account, workspace and Desktop, with the same permissions as the sidebar. */
+/** Settings' sections in order: General, account, workspace, Desktop, privacy. Same permissions as the sidebar. */
 export function settingsSections(permissions: readonly string[] = []): NavGroup[] {
   return visibleNav(permissions).filter((group) => group.place === "settings");
 }
 
 /** Where the profile menu's "Settings" goes. */
-export const SETTINGS_HREF = "/settings/profile";
+export const SETTINGS_HREF = "/settings/general";
 
 /** True on every page of Settings, which shows the Settings sidebar instead of Home's. */
 export function isSettingsPath(pathname: string): boolean {
@@ -204,8 +213,8 @@ const ROUTES: Record<string, [title: string, crumb: string]> = {
   "/settings/invoices": ["Billing", "Workspace"],
   "/settings/profile": ["Profile", "Your account"],
   "/settings/security": ["Security", "Your account"],
-  "/settings/account": ["Account & data", "Your account"],
-  "/settings/language": ["Language", "Your account"],
+  "/settings/account": ["Account & data", "Privacy and data"],
+  "/settings/general": ["General", "Settings"],
   "/integrations": ["Integrations", "Workspace"],
   "/admin": ["Growth", "Admin"],
   "/admin/users": ["Users", "Admin"],
@@ -261,6 +270,8 @@ const LABEL_KEYS: Record<string, MessageKey> = {
   "Desktop": "nav.group.desktop",
   "Workspace": "nav.group.workspace",
   "Your account": "nav.group.account",
+  "Privacy and data": "nav.group.privacy",
+  "General": "nav.general",
   "Profile": "shell.title.profile",
   "Security": "shell.title.security",
   "Account & data": "shell.title.accountData",
@@ -288,6 +299,6 @@ export function newTabChoices(permissions: readonly string[] = []): NewTabChoice
     }
     return group.items
       .filter((item) => item.href !== "/workspace")
-      .map((item) => ({ href: item.href, label: item.label, icon: item.icon, group: group.label ?? null, agent: false }));
+      .map((item) => ({ href: item.href, label: item.label, icon: item.icon, group: group.label ?? (group.place === "settings" ? "Settings" : null), agent: false }));
   });
 }

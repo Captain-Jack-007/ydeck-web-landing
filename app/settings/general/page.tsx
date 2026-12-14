@@ -6,18 +6,19 @@ import { LOCALES, LOCALE_NAMES } from "@/src/i18n/locales";
 import { useI18n } from "@/src/providers/i18n-provider";
 
 /**
- * The console's language, on Settings rather than in the profile menu.
+ * General: where Settings opens. For now it holds the console's language,
+ * which used to sit in the profile menu.
  *
  * Each language is named in itself: someone looking for theirs may not read
  * the one in use. The choice is saved to the profile by the i18n provider, so
  * it follows the person to another device.
  */
-export default function LanguagePage() {
+export default function GeneralSettingsPage() {
   const { t, locale, setLocale } = useI18n();
   return (
     <>
-      <SettingsHeader title={t("shell.language")} description={t("settings.language.text")} />
-      <Panel>
+      <SettingsHeader title={t("nav.general")} description={t("settings.general.text")} />
+      <Panel title={t("shell.language")} description={t("settings.language.text")}>
         <div className="settings-row-list lang-list" role="radiogroup" aria-label={t("shell.language")}>
           {LOCALES.map((code) => (
             <button

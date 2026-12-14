@@ -36,6 +36,11 @@ export const ru: Dictionary = {
 
   "nav.home": "Главная",
   "nav.settings": "Настройки",
+  "nav.general": "Общие",
+  "nav.group.privacy": "Конфиденциальность и данные",
+  "settings.general.text": "Параметры, которые действуют для вас во всём YDeck, например язык.",
+  "settings.search": "Поиск в настройках",
+  "settings.searchEmpty": "Таких настроек нет.",
   "settings.language.text": "Язык интерфейса YDeck. Он сохраняется в профиле и действует на других устройствах.",
   "nav.addAgent": "Добавить агента",
   "nav.group.setup": "Настройка",
