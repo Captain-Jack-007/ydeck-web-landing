@@ -43,16 +43,20 @@ test("Sales Agent pages show their shape while loading and never an empty or zer
   assert.match(workflow, /status === "loading"\) return <WorkflowSkeleton/);
 
   const leads = await read("components/sales-operator/LeadsView.tsx");
-  assert.match(leads, /status === "loading" \? \(\s*<Loading className="chips"/, "stage counts wait for the list");
-  assert.match(leads, /status !== "loading" && rows\.length === 0/, "no 'no match' row while loading");
+  assert.match(leads, /if \(status === "loading"\) \{\s*return <Loading[^>]*><CardSkeleton rows=\{3\} avatar heading=\{false\} \/><\/Loading>;/,
+    "one plain card until the list answers: the table or the empty card come after");
 
   const conversations = await read("components/sales-operator/ConversationsView.tsx");
   assert.match(conversations, /listStatus === "ready" && visible\.length === 0/, "no 'no match' while loading");
   assert.match(conversations, /listStatus === "error" && items\.length === 0/, "a failed list says so");
-  assert.match(conversations, /detailLoading \|\| listLoading \? \(/);
+  assert.match(conversations, /if \(listLoading\) \{\s*return <Loading><CardSkeleton rows=\{3\} avatar heading=\{false\} \/><\/Loading>;/,
+    "one plain card until the list answers, not the three-panel inbox");
+  assert.doesNotMatch(conversations, /detailLoading \|\| listLoading/, "thread and lead panels wait only for a selected conversation");
+  assert.match(conversations, /const detailLoading = Boolean\(currentId\)/);
 
   const channels = await read("components/sales-operator/ChannelsView.tsx");
-  assert.match(channels, /\(status === "idle" \|\| status === "loading"\) && connections\.length === 0 \? \(\s*<Loading/);
+  assert.match(channels, /\(status === "idle" \|\| status === "loading"\) && connections\.length === 0 \? \(\s*<Loading[^>]*>\s*<CardSkeleton rows=\{2\} avatar heading=\{false\} \/>\s*<\/Loading>/,
+    "one card, the same shape as the empty card");
 
   const setup = await read("components/sales-operator/AgentSetupView.tsx");
   assert.match(setup, /status === "loading" \? \(\s*<Loading/);
