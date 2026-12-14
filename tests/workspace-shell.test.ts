@@ -353,14 +353,14 @@ test("root route renders the public landing instead of the protected workspace",
   assert.match(authReturn, /DEFAULT_AUTH_RETURN_TO = "\/workspace"/);
 });
 
-test("public landing navigation exposes authentication and the working Sales Operator entry point", async () => {
+test("public landing navigation exposes sign-in and a sign-up path for Try Sales Agent", async () => {
   const landing = await readFile(
     new URL("../components/ydeck/YDeckPage.tsx", import.meta.url),
     "utf8",
   );
 
   assert.match(landing, /href="\/auth\/sign-in"/);
-  assert.match(landing, /"\/sales-operator\/channels"/);
+  assert.match(landing, /"\/auth\/sign-up"/);
   const landingCopy = await readFile(
     new URL("../components/ydeck/landingCopy.ts", import.meta.url),
     "utf8",

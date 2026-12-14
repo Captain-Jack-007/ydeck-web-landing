@@ -2,6 +2,8 @@
 
 import { AgentCard } from "@/components/console/AgentCard";
 import { PageHeader, SectionHeader } from "@/components/console/PageHeader";
+import { SalesAgentNotAddedRow } from "@/components/sales-operator/AddSalesAgent";
+import { isSalesAgentNotAdded } from "@/src/lib/agent-status";
 import { AGENTS, resolveAgentStatus } from "@/src/lib/agents";
 import { getDesktopConnectionSummary } from "@/src/lib/desktop-portal";
 import { useDevices } from "@/src/providers/device-provider";
@@ -20,6 +22,9 @@ export function AgentsPage() {
     desktop: getDesktopConnectionSummary(devices, devicesStatus),
   };
 
+  // The Sales Agent card links to its own page, which can only say "not
+  // added". The way to add it sits here, above the cards.
+  const agentNotAdded = channelsStatus === "error" && isSalesAgentNotAdded(channelsError?.code);
   const installed = AGENTS.filter((agent) => agent.availability === "available");
   const upcoming = AGENTS.filter((agent) => agent.availability === "coming_soon");
 
@@ -32,6 +37,7 @@ export function AgentsPage() {
 
       <section className="console-section" aria-labelledby="agents-installed">
         <SectionHeader title={<span id="agents-installed">{t("agents.installed")}</span>} />
+        {agentNotAdded ? <SalesAgentNotAddedRow /> : null}
         <div className="agent-grid">
           {installed.map((agent) => (
             <AgentCard key={agent.id} agent={agent} status={resolveAgentStatus(agent, context)} />

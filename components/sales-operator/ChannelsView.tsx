@@ -1,6 +1,9 @@
 "use client";
 
 import { Icon } from "@/components/console/IconSprite";
+import { SalesAgentNotAddedRow } from "@/components/sales-operator/AddSalesAgent";
+import { contactEmail } from "@/components/ydeck/constants";
+import { isSalesAgentNotAdded } from "@/src/lib/agent-status";
 import { ConfirmationDialog } from "@/components/account/ui";
 import { useState } from "react";
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
@@ -235,6 +238,7 @@ export function ChannelsView() {
           <div>
             <b>{t("channels.gated.title")}</b>
             <p>{t("channels.gated.text")}</p>
+            <a className="link" href={`mailto:${contactEmail}?subject=${encodeURIComponent("Instagram access")}`}>{t("channels.gated.action")}</a>
           </div>
         </div>
       ) : null}
@@ -249,6 +253,17 @@ export function ChannelsView() {
       ) : null}
     </>
   );
+
+  // Not a fault: this workspace has no Sales Agent yet, so there are no
+  // channels to load. Offer the way to add it instead of a Cloud error.
+  if (status === "error" && isSalesAgentNotAdded(error?.code)) {
+    return (
+      <>
+        {head}
+        <SalesAgentNotAddedRow />
+      </>
+    );
+  }
 
   // Cloud is unreachable and we have nothing cached: say so and change nothing.
   if (status === "error" && connections.length === 0) {

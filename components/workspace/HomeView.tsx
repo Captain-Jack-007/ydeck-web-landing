@@ -3,17 +3,20 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
+import { AddSalesAgentButton } from "@/components/sales-operator/AddSalesAgent";
 import { useFeature } from "@/src/providers/features-provider";
 import { listWorkspaceMembers } from "@/src/api/workspace";
-import { groupDevices, resolveAgentStatus } from "@/src/lib/agent-status";
+import { groupDevices, isSalesAgentNotAdded, resolveAgentStatus } from "@/src/lib/agent-status";
 import { getDesktopConnectionSummary } from "@/src/lib/desktop-portal";
 import {
+  isSetupComplete,
   resolveAutoReplies,
   resolveChecklist,
   resolveHomeMeters,
   resolveHomeSubtitle,
   resolvePlanName,
   resolvePlanRenewal,
+  setupProgress,
 } from "@/src/lib/home-model";
 import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 import { overviewAttentionItems } from "@/src/lib/sales-operator-overview";
@@ -120,16 +123,19 @@ export function HomeView() {
   const methods = security?.authenticationMethods ?? user?.authenticationMethods ?? null;
   const passwordConfigured = security?.passwordConfigured ?? (methods ? methods.includes("email_password") : null);
 
+  const autoReplies = resolveAutoReplies(connections);
+  // Setup is what a web user can finish here: a verified email, a channel and
+  // replies turned on. The Desktop app and teammates live on their own cards.
   const steps = resolveChecklist({
-    computerCount: grouped.computerCount,
     emailVerified,
     passwordConfigured,
     connectedChannelCount: connectedChannels,
-    memberCount,
+    automatedReplies: autoReplies,
     authenticationMethods: methods,
   });
-  const done = steps.filter((step) => step.done).length;
-  const setupComplete = done === steps.length;
+  const { done, total } = setupProgress(steps);
+  const setupComplete = isSetupComplete(steps);
+  const agentNotAdded = channelsStatus === "error" && isSalesAgentNotAdded(channelsError?.code);
 
   // Server-reported items first: a failed reply or a customer waiting is more
   // urgent than anything derived locally.
@@ -158,7 +164,6 @@ export function HomeView() {
   const slides = meters.find((meter) => meter.id === "slides");
   const firstName = user?.displayName?.trim().split(/\s+/)[0] ?? null;
   const olderPairings = grouped.pairingCount - grouped.computerCount;
-  const autoReplies = resolveAutoReplies(connections);
 
   /* --- The two side cards, identical in both branches ---------------------- */
 
@@ -258,9 +263,11 @@ export function HomeView() {
       </div>
       {!setupComplete ? (
         <div className="end">
-          <Link className="btn primary" href="/sales-operator/channels">
-            <Icon name="i-chan" /> {t("home.connect")}
-          </Link>
+          {agentNotAdded ? <AddSalesAgentButton primary /> : (
+            <Link className="btn primary" href="/sales-operator/channels">
+              <Icon name="i-chan" /> {t("home.connect")}
+            </Link>
+          )}
         </div>
       ) : null}
     </div>
@@ -278,7 +285,7 @@ export function HomeView() {
               <div className="card-h">
                 <h2>{t("home.setup.title")}</h2>
                 <div className="end">
-                  <span className="mono muted" style={{ fontSize: 12.5 }}>{t("home.setup.done", { done, total: steps.length })}</span>
+                  <span className="mono muted" style={{ fontSize: 12.5 }}>{t("home.setup.done", { done, total })}</span>
                 </div>
               </div>
               <div className="card-b" style={{ paddingBottom: 4 }}>
@@ -288,10 +295,10 @@ export function HomeView() {
                     role="progressbar"
                     aria-valuenow={done}
                     aria-valuemin={0}
-                    aria-valuemax={steps.length}
+                    aria-valuemax={total}
                     aria-label={t("home.setup.progress")}
                   >
-                    <i style={{ width: `${(done / steps.length) * 100}%` }} />
+                    <i style={{ width: `${total ? (done / total) * 100 : 100}%` }} />
                   </div>
                 </div>
               </div>
@@ -299,7 +306,11 @@ export function HomeView() {
                 {steps.map((step) => (
                   <li key={step.id} className={step.done ? "done" : ""}>
                     <span className="ck">{step.done ? <Icon name="i-check" size={14} /> : null}</span>
-                    <div><b>{t(step.title)}</b><p>{tm(step.text)}</p></div>
+                    <div>
+                      <b>{t(step.title)}</b>
+                      {step.optional ? <span className="pill idle" style={{ marginLeft: 8 }}>{t("home.setup.optional")}</span> : null}
+                      <p>{tm(step.text)}</p>
+                    </div>
                     {step.done ? null : <Link className="btn sm" href={step.href}>{t(step.action)}</Link>}
                   </li>
                 ))}

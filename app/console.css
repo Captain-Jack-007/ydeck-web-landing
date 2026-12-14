@@ -551,3 +551,12 @@
   height: 100dvh;
 }
 
+
+/* A compact "next step" row: one mark, one line of copy, one primary action.
+   Shared by Home, Agents and the Sales Agent tool. */
+.console .so-next { display: flex; align-items: center; gap: 14px; padding: 16px 18px; flex-wrap: wrap; }
+.console .so-next__mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--sel); color: var(--blue-ink); flex: none; }
+.console .so-next__copy { flex: 1 1 280px; min-width: 0; }
+.console .so-next__copy h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.console .so-next__copy p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+.console .so-next__note { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--muted); }
