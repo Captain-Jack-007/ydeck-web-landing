@@ -5,7 +5,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Icon } from "@/components/console/IconSprite";
 import { NAV, groupFor, navLabelKey, newTabChoices, titleFor } from "@/components/console/nav";
-import { useFeatures } from "@/src/providers/features-provider";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 import {
@@ -37,7 +36,6 @@ export function WorkspaceTabsBar() {
   const pathname = usePathname() ?? HOME_HREF;
   const router = useRouter();
   const { workspace, permissions } = useWorkspace();
-  const features = useFeatures();
   const { t } = useI18n();
   const workspaceId = workspace?.id ?? null;
   const [state, setState] = useState<WorkspaceTabsState>(INITIAL_TABS);
@@ -208,7 +206,7 @@ export function WorkspaceTabsBar() {
       {newOpen ? (
         <div ref={newPopRef} className="pop wtabs-newpop" role="menu" aria-label={t("tabs.new")} style={{ left: newLeft }}>
           <div className="ph">{t("tabs.newHeading")}</div>
-          {newTabChoices(features, permissions).map((choice) => {
+          {newTabChoices(permissions).map((choice) => {
             const target = tabFor(choice.href);
             const open = target ? state.tabs.find((tab) => tab.id === target.id) : undefined;
             return (

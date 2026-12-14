@@ -1,8 +1,7 @@
 /**
  * Build a static, offline preview of the signed-in console with sample data.
  *
- *   npx tsx scripts/preview/build.ts            # features as in production
- *   npx tsx scripts/preview/build.ts --dev      # features as in .env.development
+ *   npx tsx scripts/preview/build.ts
  *
  * Writes index.html to $PREVIEW_OUT, or to ydeck-console-preview in the
  * system temp folder: one file, scripts, styles and fonts
@@ -20,25 +19,11 @@ import tailwind from "@tailwindcss/postcss";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { resolveFeatures } from "../../src/lib/features";
 
 const here = __dirname;
 const root = resolve(here, "../..");
 // Outside the repository by default, so nothing built here can be committed by accident.
 const out = process.env.PREVIEW_OUT ? resolve(process.env.PREVIEW_OUT) : join(tmpdir(), "ydeck-console-preview");
-const dev = process.argv.includes("--dev");
-
-function envFile(path: string): Record<string, string> {
-  if (!existsSync(path)) return {};
-  return Object.fromEntries(
-    readFileSync(path, "utf8").split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line && !line.startsWith("#") && line.includes("="))
-      .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]),
-  );
-}
-
-const features = resolveFeatures(dev ? envFile(join(root, ".env.development")) : {});
 
 async function js(): Promise<string> {
   const result = await build({
@@ -61,7 +46,6 @@ async function js(): Promise<string> {
       "process.env.NODE_ENV": '"production"',
       "process.env.NEXT_PUBLIC_YDECK_API_BASE_URL": '"https://preview.invalid"',
       "process.env.NEXT_PUBLIC_CONSOLE_PREVIEW": '"1"',
-      PREVIEW_FEATURES: JSON.stringify(features),
       "process.env": "{}",
     },
     logLevel: "warning",
@@ -108,7 +92,7 @@ const html = `<!DOCTYPE html>
 `;
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, "index.html"), html);
-console.log(`Wrote ${join(out, "index.html")} (${Math.round(html.length / 1024)} KB, features: ${dev ? "development" : "production"})`);
+console.log(`Wrote ${join(out, "index.html")} (${Math.round(html.length / 1024)} KB)`);
 }
 
 main().catch((error) => {

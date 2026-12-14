@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
 import { AddSalesAgentButton } from "@/components/sales-operator/AddSalesAgent";
-import { useFeature } from "@/src/providers/features-provider";
 import { listWorkspaceMembers } from "@/src/api/workspace";
 import { groupDevices, isSalesAgentNotAdded, resolveAgentStatus } from "@/src/lib/agent-status";
 import { getDesktopConnectionSummary } from "@/src/lib/desktop-portal";
@@ -98,7 +97,6 @@ function Meter({ label, used, limit, zero }: { label: string; used: number; limi
 }
 
 export function HomeView() {
-  const conversationsEnabled = useFeature("conversations");
   const { user } = useAuth();
   const { workspace } = useWorkspace();
   const { security, securityStatus } = useAccount();
@@ -140,7 +138,7 @@ export function HomeView() {
   // Server-reported items first: a failed reply or a customer waiting is more
   // urgent than anything derived locally.
   const attention = [
-    ...overviewAttentionItems(overview, { conversationsAvailable: conversationsEnabled }),
+    ...overviewAttentionItems(overview, { conversationsAvailable: true }),
     ...resolveAttentionItems({
       channels: connections, channelsStatus, channelsError, desktop, devices, instagramEnabled, now: Date.now(),
     }),
@@ -187,7 +185,7 @@ export function HomeView() {
             <Link className={connectedChannels ? "btn sm" : "btn primary sm"} href="/sales-operator/channels">
               {connectedChannels ? t("nav.channels") : t("home.connect")}
             </Link>
-            {conversationsEnabled && waiting !== null && waiting > 0 ? (
+            {waiting !== null && waiting > 0 ? (
               <Link className="btn sm" href="/sales-operator/conversations">{t("nav.conversations")}</Link>
             ) : null}
           </div>
@@ -380,47 +378,6 @@ export function HomeView() {
             )}
           </div>
 
-          {/* The mock marks both of these "Next". They need conversation data no
-              endpoint provides, so the layout is here and the figures are not —
-              and the whole block is behind the preview flag. */}
-          {conversationsEnabled ? (
-            <>
-              <div data-mask="kpis">
-                <div className="sec-h">
-                  <h3>{t("home.results.title")}</h3>
-                  <span className="tag-next">{t("home.next")}</span>
-                  <span className="muted" style={{ fontSize: 13 }}>{t("home.results.note")}</span>
-                </div>
-                <div className="kpis">
-                  {([
-                    ["home.kpi.conversations", "home.kpi.last14"],
-                    ["home.kpi.handled", "home.kpi.ofAll"],
-                    ["home.kpi.qualified", "home.kpi.last14"],
-                    ["home.kpi.firstReply", "home.kpi.noComparison"],
-                  ] as [MessageKey, MessageKey][]).map(([label, note]) => (
-                    <div className="card kpi" key={label}>
-                      <span className="lbl">{t(label)}</span>
-                      <span className="val">—</span>
-                      <span className="delta">{t(note)}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="card" data-mask="chart">
-                <div className="card-h">
-                  <h2>{t("home.chart.title")}</h2>
-                  <span className="tag-next">{t("home.next")}</span>
-                  <span className="sub">{t("home.chart.sub")}</span>
-                </div>
-                <div className="empty">
-                  <div className="empty-mark"><Icon name="i-activity" /></div>
-                  <b>{t("home.chart.empty.title")}</b>
-                  <p>{t("home.chart.empty.text")}</p>
-                </div>
-              </div>
-            </>
-          ) : null}
         </div>
 
         <div className="stack">{productCards}{planCard}</div>

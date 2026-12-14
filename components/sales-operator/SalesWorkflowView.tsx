@@ -6,8 +6,6 @@ import { Icon } from "@/components/console/IconSprite";
 import { YDeckApiError } from "@/src/api/client";
 import { getSalesWorkflow, packageText, sectionHref, stepHref, type SalesWorkflow } from "@/src/api/sales-operator/workflow";
 import { SalesAgentNotAddedRow } from "@/components/sales-operator/AddSalesAgent";
-import { featureForPath } from "@/src/lib/features";
-import { useFeatures } from "@/src/providers/features-provider";
 import { isSalesAgentNotAdded } from "@/src/lib/agent-status";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
@@ -24,17 +22,9 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
 export function SalesWorkflowView() {
   const { workspace } = useWorkspace();
   const { t, tn, locale } = useI18n();
-  const features = useFeatures();
-  // A section whose page is switched off in this deployment answers with a bare
-  // "not found". Link only to sections that exist here.
-  const openableHref = (href: string) => {
-    const feature = featureForPath(href);
-    return feature === null || features[feature];
-  };
-  const openable = (section: string) => openableHref(sectionHref(section));
-  const sectionLink = (section: string, children: React.ReactNode, className?: string) => (openable(section)
-    ? <Link className={className} href={sectionHref(section)}>{children}</Link>
-    : <span className={className}>{children}</span>);
+  const sectionLink = (section: string, children: React.ReactNode, className?: string) => (
+    <Link className={className} href={sectionHref(section)}>{children}</Link>
+  );
   // The channels route is the authority on whether the agent is added; the
   // workflow route may not exist yet on an older server.
   const { status: channelsStatus, error: channelsError } = useSalesOperatorChannels();
@@ -103,12 +93,10 @@ export function SalesWorkflowView() {
                   <b>{title}</b>
                   <p>{t(step.state === "done" ? "salesWorkflow.step.done" : step.state === "current" ? "salesWorkflow.step.current" : "salesWorkflow.step.todo")}</p>
                 </div>
-                {step.state !== "done" && openableHref(stepHref(step)) ? (
+                {step.state !== "done" ? (
                   <Link className={step.state === "current" ? "btn primary" : "btn"} href={stepHref(step)} aria-label={t("salesWorkflow.open", { title })}>
                     {t("salesWorkflow.openShort")}
                   </Link>
-                ) : step.state !== "done" ? (
-                  <span className="muted" style={{ fontSize: 13 }}>{t("salesWorkflow.step.notHere")}</span>
                 ) : null}
               </li>
             );

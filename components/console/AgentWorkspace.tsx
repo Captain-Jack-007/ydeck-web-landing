@@ -7,7 +7,6 @@ import { AppShell } from "@/components/console/AppShell";
 import { Icon } from "@/components/console/IconSprite";
 import { NAV, navLabelKey, toolSections } from "@/components/console/nav";
 import type { MessageKey } from "@/src/i18n/keys";
-import { useFeatures } from "@/src/providers/features-provider";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
@@ -35,11 +34,10 @@ export function AgentWorkspace({ agent, state, counts = {}, children }: {
   children: ReactNode;
 }) {
   const pathname = usePathname() ?? "";
-  const features = useFeatures();
   const { permissions } = useWorkspace();
   const { t } = useI18n();
   const group = NAV.find((candidate) => candidate.label === agent && candidate.tool);
-  const sections = toolSections(agent, features, permissions);
+  const sections = toolSections(agent, permissions);
   const word = (label: string) => {
     const key = navLabelKey(label);
     return key ? t(key) : label;

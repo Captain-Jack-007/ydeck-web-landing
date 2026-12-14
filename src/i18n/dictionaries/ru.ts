@@ -74,7 +74,6 @@ export const ru: Dictionary = {
   "salesWorkflow.step.done": "Готово",
   "salesWorkflow.step.current": "Следующий шаг",
   "salesWorkflow.step.todo": "После шагов выше",
-  "salesWorkflow.step.notHere": "Пока недоступно",
   "salesWorkflow.open": "Открыть: {title}",
   "salesWorkflow.openShort": "Открыть",
   "salesWorkflow.pipeline.title": "От лида до сделки",

@@ -1,13 +1,10 @@
 import type { MessageKey } from "@/src/i18n/keys";
-import { FEATURES_OFF, type Feature, type FeatureFlags } from "@/src/lib/features";
 
 /**
  * Console navigation.
  *
- * Mirrors the NAV constant in docs/redesign/ydeck-console.html. Pages with a
- * `feature` flag are real pages wired to real routes; the flag only holds each
- * one back until the server deploy serving it is live, so none of them carries
- * a "Next" tag.
+ * Mirrors the NAV constant in docs/redesign/ydeck-console.html. Every page
+ * listed here is a real page wired to a live server route.
  *
  * URLs are unchanged from before the redesign: this is a navigation change,
  * not a routing change. The Desktop app, Meta OAuth and emails link to these.
@@ -18,18 +15,8 @@ export type NavItem = {
   label: string;
   icon: string;
   /**
-   * The flag that holds this page back until the server deploy serving it is
-   * live. A flagged page is a real page, so it carries no "Next" tag — it is
-   * either there or it is not.
-   */
-  feature?: Feature;
-  /**
-   * False until the page exists.
-   *
-   * The flag governs rollout, not existence, so with the flag on in
-   * development an unbuilt page still appeared in the sidebar and led to a
-   * 404. A link that cannot work must not be shown; set this true in the same
-   * change that adds the route.
+   * False until the page exists. A link that cannot work must not be shown;
+   * set this true in the same change that adds the route.
    */
   built?: boolean;
   /**
@@ -44,7 +31,7 @@ export type NavItem = {
   match?: (pathname: string) => boolean;
   /**
    * Pages shown as tabs inside this section, the first being the section's own
-   * page. Each tab keeps its own flag and permission, like any item.
+   * page. Each tab keeps its own permission, like any item.
    */
   tabs?: NavItem[];
 };
@@ -54,7 +41,7 @@ export type NavItem = {
  *
  * The sidebar shows the tool as a single entry; its items become the tool's own
  * sections, shown as tabs inside it (components/sales-operator/SalesOperatorShell.tsx).
- * The items keep their flags and permissions, so a section the person cannot
+ * The items keep their permissions, so a section the person cannot
  * use is hidden in the tool exactly as it was in the sidebar.
  */
 export type NavTool = { href: string; icon: string; match: (pathname: string) => boolean };
@@ -74,8 +61,8 @@ const WORKFLOW_TABS: NavItem[] = [
     icon: "i-chan",
     match: (p) => p.startsWith("/sales-operator/channels"),
   },
-  { href: "/sales-operator/knowledge", label: "Company knowledge", icon: "i-book", feature: "agentSetup", built: true },
-  { href: "/sales-operator/agent", label: "Agent settings", icon: "i-sliders", feature: "agentSetup", built: true },
+  { href: "/sales-operator/knowledge", label: "Company knowledge", icon: "i-book", built: true },
+  { href: "/sales-operator/agent", label: "Agent settings", icon: "i-sliders", built: true },
 ];
 
 export const NAV: NavGroup[] = [
@@ -103,7 +90,6 @@ export const NAV: NavGroup[] = [
         href: "/sales-operator/conversations",
         label: "Conversations",
         icon: "i-chat",
-        feature: "conversations",
         built: true,
         permission: "sales_operator.conversation.read",
         match: (p) => p.startsWith("/sales-operator/conversations"),
@@ -112,7 +98,6 @@ export const NAV: NavGroup[] = [
         href: "/sales-operator/leads",
         label: "Leads",
         icon: "i-lead",
-        feature: "leads",
         built: true,
         // Viewers lack it, and the list route refuses them.
         permission: "sales_operator.lead.read",
@@ -130,7 +115,7 @@ export const NAV: NavGroup[] = [
     label: "Workspace",
     items: [
       { href: "/agents", label: "Agents", icon: "i-agent" },
-      { href: "/activity", label: "Activity log", icon: "i-activity", feature: "activity", built: true },
+      { href: "/activity", label: "Activity log", icon: "i-activity", built: true },
       { href: "/settings/access", label: "Members", icon: "i-members" },
       {
         href: "/settings/billing",
@@ -142,22 +127,12 @@ export const NAV: NavGroup[] = [
   },
 ];
 
-/**
- * Groups with flagged-off pages removed.
- *
- * Flags are passed in rather than imported: they are resolved on the server and
- * delivered through context, and a module-level read in client code would see
- * nothing.
- */
-export function visibleNav(
-  features: FeatureFlags = FEATURES_OFF,
-  permissions: readonly string[] = [],
-): NavGroup[] {
-  // All three must hold: the page exists, its rollout flag is on, and the
-  // person holds the permission the API requires for it.
+/** Groups with the pages this person cannot use removed. */
+export function visibleNav(permissions: readonly string[] = []): NavGroup[] {
+  // Both must hold: the page exists, and the person holds the permission the
+  // API requires for it.
   const shown = (item: NavItem) => (
     item.built !== false
-    && (!item.feature || features[item.feature])
     && (!item.permission || permissions.includes(item.permission))
   );
   return NAV.map((group) => ({
@@ -167,15 +142,14 @@ export function visibleNav(
 }
 
 /**
- * The sections of the tool whose group has this label, with the same flags and
+ * The sections of the tool whose group has this label, with the same
  * permissions as the sidebar. Empty when the person can use none of them.
  */
 export function toolSections(
   label: string,
-  features: FeatureFlags = FEATURES_OFF,
   permissions: readonly string[] = [],
 ): NavItem[] {
-  const group = visibleNav(features, permissions).find((candidate) => candidate.label === label && candidate.tool);
+  const group = visibleNav(permissions).find((candidate) => candidate.label === label && candidate.tool);
   return group?.items ?? [];
 }
 
@@ -273,14 +247,11 @@ export function navLabelKey(label: string | null | undefined): MessageKey | null
 export type NewTabChoice = { href: string; label: string; icon: string; group: string | null; agent: boolean };
 
 /**
- * What the tab bar's "+" offers, with the same flags and permissions as the
+ * What the tab bar's "+" offers, with the same permissions as the
  * sidebar. Home is left out: it is the pinned first tab and always open.
  */
-export function newTabChoices(
-  features: FeatureFlags = FEATURES_OFF,
-  permissions: readonly string[] = [],
-): NewTabChoice[] {
-  return visibleNav(features, permissions).flatMap((group): NewTabChoice[] => {
+export function newTabChoices(permissions: readonly string[] = []): NewTabChoice[] {
+  return visibleNav(permissions).flatMap((group): NewTabChoice[] => {
     if (group.tool) {
       return [{ href: group.tool.href, label: group.label ?? "", icon: group.tool.icon, group: null, agent: true }];
     }

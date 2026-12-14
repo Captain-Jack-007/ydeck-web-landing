@@ -3,7 +3,6 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { titleFor, toolSections, visibleNav } from "@/components/console/nav";
 import { packageText, parseSalesWorkflow, sectionHref, stepHref } from "@/src/api/sales-operator/workflow";
-import { FEATURES_OFF } from "@/src/lib/features";
 
 const title = (en: string) => ({ en, ru: `${en} ru`, uz: `${en} uz` });
 
@@ -103,7 +102,7 @@ test("each section the package names opens a real page, and an unknown one opens
 });
 
 test("Sales Agent is one entry in the sidebar, with its sections inside the tool", async () => {
-  const group = visibleNav(FEATURES_OFF, []).find((candidate) => candidate.label === "Sales Agent");
+  const group = visibleNav([]).find((candidate) => candidate.label === "Sales Agent");
   assert.ok(group?.tool, "Sales Agent opens as a tool");
   assert.equal(group.tool.href, "/sales-operator");
   for (const path of ["/sales-operator", "/sales-operator/leads", "/sales-operator/channels/instagram/return"]) {
@@ -113,13 +112,13 @@ test("Sales Agent is one entry in the sidebar, with its sections inside the tool
   assert.equal(titleFor("/sales-operator"), "Workflow");
 
   // One workflow: the setup and the settings are its tabs, not sections of their own.
-  // Gated sections and tabs stay gated inside the tool.
-  const viewerSections = toolSections("Sales Agent", FEATURES_OFF, []);
+  // Sections the person may not use stay hidden inside the tool; every role
+  // may read the setup and the settings, so all four tabs always show.
+  const viewerSections = toolSections("Sales Agent", []);
   assert.deepEqual(viewerSections.map((item) => item.href), ["/sales-operator"]);
-  assert.deepEqual(viewerSections[0]!.tabs?.map((tab) => tab.href), ["/sales-operator", "/sales-operator/channels"]);
+  assert.deepEqual(viewerSections[0]!.tabs?.map((tab) => tab.href), ["/sales-operator", "/sales-operator/channels", "/sales-operator/knowledge", "/sales-operator/agent"]);
   const everythingSections = toolSections(
     "Sales Agent",
-    { ...FEATURES_OFF, conversations: true, leads: true, agentSetup: true },
     ["sales_operator.conversation.read", "sales_operator.lead.read"],
   );
   assert.deepEqual(everythingSections.map((item) => item.href), ["/sales-operator", "/sales-operator/conversations", "/sales-operator/leads"]);
@@ -141,7 +140,7 @@ test("Sales Agent is one entry in the sidebar, with its sections inside the tool
   const shell = await readFile(new URL("../components/sales-operator/SalesOperatorShell.tsx", import.meta.url), "utf8");
   assert.match(shell, /agent="Sales Agent"/);
   const agentWorkspace = await readFile(new URL("../components/console/AgentWorkspace.tsx", import.meta.url), "utf8");
-  assert.match(agentWorkspace, /toolSections\(agent, features, permissions\)/);
+  assert.match(agentWorkspace, /toolSections\(agent, permissions\)/);
   const appShell = await readFile(new URL("../components/console/AppShell.tsx", import.meta.url), "utf8");
   assert.match(appShell, /group\.tool/);
 });

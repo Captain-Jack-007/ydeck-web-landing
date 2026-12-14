@@ -7,7 +7,6 @@ import { Icon, IconSprite } from "@/components/console/IconSprite";
 import { WorkspaceTabsBar } from "@/components/console/WorkspaceTabsBar";
 import { navLabelKey, visibleNav } from "@/components/console/nav";
 import { LOCALES, LOCALE_NAMES } from "@/src/i18n/locales";
-import { useFeatures } from "@/src/providers/features-provider";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { resolveAgentStatus } from "@/src/lib/agent-status";
 import { workspaceDisplayName, workspaceInitials } from "@/src/lib/workspace-name";
@@ -53,7 +52,6 @@ export function AppShell({ children, agentNav }: {
   const { workspace, workspaces, selectWorkspace, permissions } = useWorkspace();
   const { summary } = useBilling();
   const { connections, status: channelsStatus, instagramEnabled, overview, error: channelsError } = useSalesOperatorChannels();
-  const features = useFeatures();
   const { t, locale, setLocale } = useI18n();
   /** A navigation word in the person's language; one the dictionary does not have stays as written. */
   const word = (label: string | null | undefined) => {
@@ -153,7 +151,7 @@ export function AppShell({ children, agentNav }: {
         </div>
 
         <nav className="nav" aria-label="Main">
-          {visibleNav(features, permissions).map((group, index) => (
+          {visibleNav(permissions).map((group, index) => (
             <div key={group.label ?? `g${index}`} style={{ display: "contents" }}>
               {group.tool ? (() => {
                 // One agent, one entry: its sections open inside the tool.
