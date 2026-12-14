@@ -5,6 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
 import { YDeckApiError } from "@/src/api/client";
 import { getSalesWorkflow, packageText, sectionHref, type SalesWorkflow } from "@/src/api/sales-operator/workflow";
+import { SalesAgentNotAddedRow } from "@/components/sales-operator/AddSalesAgent";
+import { featureForPath } from "@/src/lib/features";
+import { useFeatures } from "@/src/providers/features-provider";
 import { isSalesAgentNotAdded } from "@/src/lib/agent-status";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
@@ -21,6 +24,16 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
 export function SalesWorkflowView() {
   const { workspace } = useWorkspace();
   const { t, tn, locale } = useI18n();
+  const features = useFeatures();
+  // A section whose page is switched off in this deployment answers with a bare
+  // "not found". Link only to sections that exist here.
+  const openable = (section: string) => {
+    const feature = featureForPath(sectionHref(section));
+    return feature === null || features[feature];
+  };
+  const sectionLink = (section: string, children: React.ReactNode, className?: string) => (openable(section)
+    ? <Link className={className} href={sectionHref(section)}>{children}</Link>
+    : <span className={className}>{children}</span>);
   // The channels route is the authority on whether the agent is added; the
   // workflow route may not exist yet on an older server.
   const { status: channelsStatus, error: channelsError } = useSalesOperatorChannels();
@@ -50,21 +63,19 @@ export function SalesWorkflowView() {
 
   if (status === "loading") return <div className="card so-workflow" aria-busy="true" aria-label={t("salesWorkflow.loading")} />;
 
-  if (agentNotAdded || status !== "ready" || !workflow) {
-    // A workspace may not have the agent, and an older server has no workflow
-    // yet. Either way this is the one thing to do on the page, so it is the
-    // primary action, in a compact row rather than a page-wide empty card.
-    const notInstalled = agentNotAdded || status === "notInstalled";
+  // A workspace without the agent gets the one action that fixes it: add it here.
+  if (agentNotAdded || status === "notInstalled") return <SalesAgentNotAddedRow />;
+
+  if (status !== "ready" || !workflow) {
+    // An older server has no workflow yet; the other sections still work.
     return (
       <div className="card so-next">
-        <span className="so-next__mark" aria-hidden><Icon name={notInstalled ? "i-agent" : "i-chan"} /></span>
+        <span className="so-next__mark" aria-hidden><Icon name="i-chan" /></span>
         <div className="so-next__copy">
-          <h2>{t(notInstalled ? "salesWorkflow.notInstalled.title" : "salesWorkflow.unavailable.title")}</h2>
-          <p>{t(notInstalled ? "salesWorkflow.notInstalled.text" : "salesWorkflow.unavailable.text")}</p>
+          <h2>{t("salesWorkflow.unavailable.title")}</h2>
+          <p>{t("salesWorkflow.unavailable.text")}</p>
         </div>
-        <Link className="btn primary" href={notInstalled ? "/agents" : "/sales-operator/channels"}>
-          {t(notInstalled ? "salesWorkflow.notInstalled.action" : "salesWorkflow.unavailable.action")}
-        </Link>
+        <Link className="btn primary" href="/sales-operator/channels">{t("salesWorkflow.unavailable.action")}</Link>
       </div>
     );
   }
@@ -91,10 +102,12 @@ export function SalesWorkflowView() {
                   <b>{title}</b>
                   <p>{t(step.state === "done" ? "salesWorkflow.step.done" : step.state === "current" ? "salesWorkflow.step.current" : "salesWorkflow.step.todo")}</p>
                 </div>
-                {step.state !== "done" ? (
+                {step.state !== "done" && openable(step.section) ? (
                   <Link className={step.state === "current" ? "btn primary" : "btn"} href={sectionHref(step.section)} aria-label={t("salesWorkflow.open", { title })}>
                     {t("salesWorkflow.openShort")}
                   </Link>
+                ) : step.state !== "done" ? (
+                  <span className="muted" style={{ fontSize: 13 }}>{t("salesWorkflow.step.notHere")}</span>
                 ) : null}
               </li>
             );
@@ -108,17 +121,17 @@ export function SalesWorkflowView() {
           <span className="sub">{tn("salesWorkflow.pipeline.open", workflow.openItems)}</span>
           {attention > 0 ? (
             <div className="end">
-              <Link className="pill warn" href={sectionHref("conversations")}>{tn("salesWorkflow.attention", attention)}</Link>
+              {sectionLink("conversations", tn("salesWorkflow.attention", attention), "pill warn")}
             </div>
           ) : null}
         </div>
         <ol className="so-workflow__stages">
           {workflow.stages.map((stage) => (
             <li key={stage.id} data-stage={stage.id} data-outcome={stage.outcome ?? undefined}>
-              <Link href={sectionHref(stage.section)}>
+              {sectionLink(stage.section, <>
                 <b className="tnum">{stage.count}</b>
                 <span>{packageText(stage.title, locale)}</span>
-              </Link>
+              </>, "so-workflow__tile")}
             </li>
           ))}
         </ol>
@@ -129,22 +142,22 @@ export function SalesWorkflowView() {
         <div className="card-h"><h2>{t("salesWorkflow.attentionCard.title")}</h2></div>
         <ul className="so-workflow__attention">
           <li data-attention="needs">
-            <Link href={sectionHref("conversations")}>
+            {sectionLink("conversations", <>
               <b className="tnum">{workflow.attention.needsAttention}</b>
               <span>{t("salesWorkflow.attentionCard.needs")}</span>
-            </Link>
+            </>, "so-workflow__tile")}
           </li>
           <li data-attention="handoffs">
-            <Link href={sectionHref("conversations")}>
+            {sectionLink("conversations", <>
               <b className="tnum">{workflow.attention.activeHandoffs}</b>
               <span>{t("salesWorkflow.attentionCard.handoffs")}</span>
-            </Link>
+            </>, "so-workflow__tile")}
           </li>
           <li data-attention="followups">
-            <Link href={sectionHref("leads")}>
+            {sectionLink("leads", <>
               <b className="tnum">{workflow.attention.followUpsWaiting}</b>
               <span>{t("salesWorkflow.attentionCard.followUps")}</span>
-            </Link>
+            </>, "so-workflow__tile")}
           </li>
         </ul>
       </div>

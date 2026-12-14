@@ -49,8 +49,10 @@ test("landing navigation sends authenticated users to the console", async () => 
   assert.match(page, /const \{ status: authStatus \} = useAuth\(\)/);
   assert.match(page, /authStatus === "authenticated"/);
   assert.match(page, /authStatus === "unauthenticated" \|\| authStatus === "error"/);
-  // Authenticated visitors go to the workspace; everyone else to the agent.
-  assert.match(page, /isAuthenticated \? "\/workspace" : "\/sales-operator\/channels"/);
+  // Authenticated visitors go to the workspace; everyone else to sign-up,
+  // because the agent's pages sit behind sign-in and sent guests to a login
+  // form with no way to make an account.
+  assert.match(page, /isAuthenticated \? "\/workspace" : "\/auth\/sign-up"/);
   const copy = await source("../components/ydeck/landingCopy.ts");
   assert.match(copy, /console: "Go to workspace"/);
   assert.match(copy, /console: "В рабочее пространство"/);

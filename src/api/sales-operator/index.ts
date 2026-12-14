@@ -53,6 +53,17 @@ function basePath(workspaceId: string) {
   return `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/sales-operator`;
 }
 
+/**
+ * Add Sales Agent to a workspace. The server decides whether the plan and the
+ * release allow it; a refusal comes back as an error code the caller explains.
+ */
+export function installSalesAgent(workspaceId: string) {
+  return apiRequest<unknown>(`${basePath(workspaceId)}/install`, {
+    method: "POST",
+    body: { releaseChannel: "beta" },
+  });
+}
+
 export function listChannelConnections(workspaceId: string, signal?: AbortSignal) {
   return apiRequest<{ connections: SalesChannelConnection[] }>(`${basePath(workspaceId)}/channels`, { signal });
 }

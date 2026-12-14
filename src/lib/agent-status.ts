@@ -122,3 +122,32 @@ export function groupDevices<T extends { name?: string | null; status?: string; 
     staleCount: activeComputers.reduce((total, computer) => total + computer.older.length, 0),
   };
 }
+
+/**
+ * What to tell a person whose "Add Sales Agent" was refused, and where to send
+ * them next. Every refusal ends in an action: plans, an owner, or a request
+ * for access. None of them leaves the person on the same page with no way on.
+ */
+export type AddSalesAgentRefusal = {
+  message: MessageKey;
+  next: "plans" | "contact" | "owner" | "retry";
+};
+
+export function resolveAddSalesAgentRefusal(code: string | null | undefined, status?: number): AddSalesAgentRefusal {
+  switch (code) {
+    case "SALES_OPERATOR_ENTITLEMENT_REQUIRED":
+    case "ENTITLEMENT_REQUIRED":
+      return { message: "addAgent.error.plan", next: "plans" };
+    case "SALES_OPERATOR_FEATURE_DISABLED":
+    case "FEATURE_FLAG_DISABLED":
+    case "SALES_OPERATOR_RELEASE_UNAVAILABLE":
+    case "SALES_OPERATOR_RELEASE_INVALID":
+      return { message: "addAgent.error.notOpen", next: "contact" };
+    case "WORKSPACE_PERMISSION_REQUIRED":
+    case "FORBIDDEN":
+      return { message: "addAgent.error.owner", next: "owner" };
+    default:
+      if (status === 403) return { message: "addAgent.error.owner", next: "owner" };
+      return { message: "addAgent.error.generic", next: "retry" };
+  }
+}
