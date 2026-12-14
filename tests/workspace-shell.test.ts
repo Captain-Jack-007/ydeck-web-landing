@@ -265,7 +265,8 @@ test("every signed-in screen uses one shell with the same navigation", async () 
   // Inside an agent the same sidebar also carries side--agent (AgentWorkspace).
   assert.match(shell, /className=\{`side\$\{agentNav \? " side--agent" : ""\}`\}/);
   assert.match(shell, /className="nav"/);
-  assert.match(shell, /className="side-foot"/);
+  // The profile button sits at the foot of every sidebar, like a chat app.
+  assert.match(shell, /className="me-wrap"/);
 
   // /workspace must guard like every other route. Guarding itself lost the
   // returnTo param and crashed the router before it was initialised.
@@ -274,7 +275,7 @@ test("every signed-in screen uses one shell with the same navigation", async () 
   // Sections no longer bring their own chrome.
   assert.match(consoleShell, /AppShell/);
 
-  // Sidebar carries the workspace switcher and the live agent status.
+  // The profile menu carries the workspace switcher; the sidebar the live agent status.
   assert.match(shell, /selectWorkspace/);
   assert.match(shell, /resolveAgentStatus/);
 

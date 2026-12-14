@@ -101,7 +101,7 @@ test("each section the package names opens a real page, and an unknown one opens
   assert.equal(sectionHref("something-new"), "/sales-operator");
 });
 
-test("Sales Agent is one entry in the sidebar, with its sections inside the tool", async () => {
+test("Sales Agent is one entry in the Home sidebar, with its own sidebar inside the tool", async () => {
   const group = visibleNav([]).find((candidate) => candidate.label === "Sales Agent");
   assert.ok(group?.tool, "Sales Agent opens as a tool");
   assert.equal(group.tool.href, "/sales-operator");
@@ -109,26 +109,29 @@ test("Sales Agent is one entry in the sidebar, with its sections inside the tool
     assert.equal(group.tool.match(path), true, path);
   }
   assert.equal(group.tool.match("/sales-operator-other"), false);
-  assert.equal(titleFor("/sales-operator"), "Workflow");
+  assert.equal(titleFor("/sales-operator"), "Overview");
 
-  // One workflow: the setup and the settings are its tabs, not sections of their own.
-  // Sections the person may not use stay hidden inside the tool; every role
-  // may read the setup and the settings, so all four tabs always show.
+  // The agent's own sidebar is one flat list: daily work first, then the
+  // setup pages under a "Setup" heading. Sections the person may not use stay
+  // hidden; every role may read the setup and the settings, so those show.
   const viewerSections = toolSections("Sales Agent", []);
-  assert.deepEqual(viewerSections.map((item) => item.href), ["/sales-operator"]);
-  assert.deepEqual(viewerSections[0]!.tabs?.map((tab) => tab.href), ["/sales-operator", "/sales-operator/channels", "/sales-operator/knowledge", "/sales-operator/agent"]);
+  assert.deepEqual(viewerSections.map((item) => item.href), ["/sales-operator", "/sales-operator/channels", "/sales-operator/knowledge", "/sales-operator/agent"]);
   const everythingSections = toolSections(
     "Sales Agent",
     ["sales_operator.conversation.read", "sales_operator.lead.read"],
   );
-  assert.deepEqual(everythingSections.map((item) => item.href), ["/sales-operator", "/sales-operator/conversations", "/sales-operator/leads"]);
-  const workflow = everythingSections[0]!;
-  assert.deepEqual(workflow.tabs?.map((tab) => tab.href), ["/sales-operator", "/sales-operator/channels", "/sales-operator/knowledge", "/sales-operator/agent"]);
-  // The Workflow entry stays lit on every one of its tabs.
-  for (const path of ["/sales-operator", "/sales-operator/channels/instagram/return", "/sales-operator/knowledge", "/sales-operator/agent"]) {
-    assert.equal(workflow.match?.(path), true, path);
-  }
-  assert.equal(workflow.match?.("/sales-operator/leads"), false);
+  assert.deepEqual(everythingSections.map((item) => item.href), [
+    "/sales-operator", "/sales-operator/conversations", "/sales-operator/leads",
+    "/sales-operator/channels", "/sales-operator/knowledge", "/sales-operator/agent",
+  ]);
+  assert.deepEqual(everythingSections.filter((item) => item.heading).map((item) => [item.href, item.heading]), [["/sales-operator/channels", "Setup"]]);
+  // Overview is lit only on its own page; Channels stays lit on its sub-pages.
+  const [overviewItem] = everythingSections;
+  assert.equal(overviewItem!.match?.("/sales-operator"), true);
+  assert.equal(overviewItem!.match?.("/sales-operator/leads"), false);
+  assert.equal(overviewItem!.match?.("/sales-operator/knowledge"), false);
+  const channels = everythingSections.find((item) => item.href === "/sales-operator/channels")!;
+  assert.equal(channels.match?.("/sales-operator/channels/instagram/return"), true);
   assert.equal(titleFor("/sales-operator/knowledge"), "Company knowledge");
 
   // Teaching, prices and the test are done on Company knowledge.

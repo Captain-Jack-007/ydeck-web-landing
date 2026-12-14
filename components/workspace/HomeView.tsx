@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
 import { AddSalesAgentButton } from "@/components/sales-operator/AddSalesAgent";
+import * as activityApi from "@/src/api/sales-operator/activity";
+import type { ActivityEvent } from "@/src/api/sales-operator/activity";
 import { listWorkspaceMembers } from "@/src/api/workspace";
 import { groupDevices, isSalesAgentNotAdded, resolveAgentStatus } from "@/src/lib/agent-status";
 import { getDesktopConnectionSummary } from "@/src/lib/desktop-portal";
@@ -23,6 +25,7 @@ import { workspaceDisplayName } from "@/src/lib/workspace-name";
 import { resolveAttentionItems } from "@/src/lib/workspace-attention";
 import type { MessageKey } from "@/src/i18n/keys";
 import { INTL_LOCALE } from "@/src/i18n/locales";
+import { initials } from "@/src/lib/initials";
 import { useAccount } from "@/src/providers/account-provider";
 import { useAuth } from "@/src/providers/auth-provider";
 import { useBilling } from "@/src/providers/billing-provider";
@@ -32,17 +35,16 @@ import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channel
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
 /**
- * Home, ported from V.home() in docs/redesign/ydeck-console.html.
+ * Home: the workspace's own page, not an agent's.
  *
- * Same elements, nesting, class names and copy as the mock; demo values are
- * replaced with real hooks. The mock branches on its "Workspace data" toggle;
- * here the same branch is decided by the data — an unfinished setup gets the
- * checklist, a finished one gets the attention list.
+ * Top to bottom: a greeting with "Add an agent", four counts the server
+ * actually reports, then two columns. The left one is what needs a person
+ * (the setup checklist until setup is done, then the attention list) and the
+ * recent activity feed. The right one is the agents in this workspace and the
+ * plan, with the Desktop app as one row of the plan.
  *
- * Two blocks in the mock's finished-workspace branch ("Sales Agent results" and
- * "Conversations per day") need conversation data no endpoint provides. The
- * mock marks them "Next" itself. They render as layout with no figures, behind
- * the preview flag, so nothing is invented and nothing fake ships.
+ * Every figure comes from an existing endpoint. Counts with no endpoint yet
+ * (leads this week, handled by the agent) are left out rather than faked.
  */
 
 function greetingFor(hour: number): MessageKey {
@@ -92,6 +94,76 @@ function Meter({ label, used, limit, zero }: { label: string; used: number; limi
       >
         <i style={{ width: `${percent}%` }} />
       </div>
+    </div>
+  );
+}
+
+const RECENT = 6;
+
+/** The newest few events from the activity log, with a link to the full log. */
+function RecentActivity({ workspaceId }: { workspaceId: string | null }) {
+  const { t, tm, locale } = useI18n();
+  const { user } = useAuth();
+  const [events, setEvents] = useState<ActivityEvent[] | null>(null);
+
+  useEffect(() => {
+    if (!workspaceId) { setEvents(null); return; }
+    let active = true;
+    activityApi.listActivity(workspaceId, { limit: RECENT })
+      .then((response) => { if (active) setEvents(response.activity.slice(0, RECENT)); })
+      .catch(() => { if (active) setEvents([]); });
+    return () => { active = false; };
+  }, [workspaceId]);
+
+  const groups = events ? activityApi.groupByDay(events, new Date(), locale) : [];
+
+  return (
+    <div className="card">
+      <div className="card-h">
+        <h2>{t("home.activity.recent")}</h2>
+        <div className="end">
+          <Link className="link" href="/activity">{t("home.activity.all")} <Icon name="i-arrow" size={14} /></Link>
+        </div>
+      </div>
+      {events === null ? (
+        <div className="card-b"><p className="muted" style={{ margin: 0 }}>{t("home.subtitle.checking")}</p></div>
+      ) : events.length === 0 ? (
+        <div className="empty">
+          <div className="empty-mark"><Icon name="i-activity" /></div>
+          <b>{t("home.activity.empty.title")}</b>
+          <p>{t("home.activity.empty.text")}</p>
+        </div>
+      ) : (
+        <ul className="tl">
+          {groups.map((group) => (
+            <div key={group.day} style={{ display: "contents" }}>
+              <li className="day">{tm(group.label)}</li>
+              {group.events.map((event) => {
+                const kind = activityApi.actorKind(event);
+                const detail = activityApi.activityDetail(event);
+                return (
+                  <li className="ev" key={event.id}>
+                    <time dateTime={event.at}>{activityApi.timeLabel(event.at)}</time>
+                    {kind === "agent" ? (
+                      <span className="who agent"><svg aria-hidden><use href="#yw" /></svg></span>
+                    ) : kind === "person" ? (
+                      <span className="who person">
+                        {event.actorUserId === user?.id ? initials(user?.displayName) : <Icon name="i-user" size={15} />}
+                      </span>
+                    ) : (
+                      <span className="who system"><Icon name="i-gear" size={15} /></span>
+                    )}
+                    <div className="tx">
+                      {tm(activityApi.activityLabel(event))}
+                      {detail ? <small>{detail}</small> : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </div>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -159,78 +231,44 @@ export function HomeView() {
   });
 
   const meters = resolveHomeMeters({ usage: summary?.usage ?? [], memberCount, connectedChannelCount: connectedChannels });
-  const slides = meters.find((meter) => meter.id === "slides");
   const firstName = user?.displayName?.trim().split(/\s+/)[0] ?? null;
   const olderPairings = grouped.pairingCount - grouped.computerCount;
 
-  /* --- The two side cards, identical in both branches ---------------------- */
+  /* --- Right column: the agents, then the plan with the Desktop app --------- */
 
-  const productCards = (
-    <>
-      <div className="card">
-        <div className="prod">
-          <div className="prod-top">
-            <span className="prod-ic"><svg aria-hidden><use href="#yw" /></svg></span>
-            <div className="prod-id">
-              <div className="prod-name"><b>Sales Agent</b><span className={`pill ${agent.tone}`}>{t(agent.label)}</span></div>
-              <p>{t("home.agent.text")}</p>
-            </div>
+  const agentsCard = (
+    <div className="card">
+      <div className="card-h">
+        <h2>{t("home.agents.title")}</h2>
+        <div className="end">
+          <Link className="link" href="/agents"><Icon name="i-plus" size={14} /> {t("nav.addAgent")}</Link>
+        </div>
+      </div>
+      <div className="prod">
+        <div className="prod-top">
+          <span className="prod-ic"><svg aria-hidden><use href="#yw" /></svg></span>
+          <div className="prod-id">
+            <div className="prod-name"><b>Sales Agent</b><span className={`pill ${agent.tone}`}>{t(agent.label)}</span></div>
+            <p>{t("home.agent.text")}</p>
           </div>
-          <dl>
-            <div><dt>{t("home.agent.channels")}</dt><dd>{connectedChannels}</dd></div>
-            <div><dt>{t("home.agent.autoReplies")}</dt><dd>{autoReplies ? t(autoReplies === "on" ? "home.on" : "home.off") : "—"}</dd></div>
-            <div><dt>{t("home.agent.waiting")}</dt><dd>{waiting ?? "—"}</dd></div>
-          </dl>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        </div>
+        <dl>
+          <div><dt>{t("home.agent.channels")}</dt><dd>{connectedChannels}</dd></div>
+          <div><dt>{t("home.agent.autoReplies")}</dt><dd>{autoReplies ? t(autoReplies === "on" ? "home.on" : "home.off") : "—"}</dd></div>
+          <div><dt>{t("home.agent.waiting")}</dt><dd>{waiting ?? "—"}</dd></div>
+        </dl>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <Link className="btn sm" href="/sales-operator">{t("nav.desktopOverview")}</Link>
+          {waiting !== null && waiting > 0 ? (
+            <Link className="btn sm" href="/sales-operator/conversations">{t("nav.conversations")}</Link>
+          ) : (
             <Link className={connectedChannels ? "btn sm" : "btn primary sm"} href="/sales-operator/channels">
               {connectedChannels ? t("nav.channels") : t("home.connect")}
             </Link>
-            {waiting !== null && waiting > 0 ? (
-              <Link className="btn sm" href="/sales-operator/conversations">{t("nav.conversations")}</Link>
-            ) : null}
-          </div>
+          )}
         </div>
       </div>
-
-      <div className="card">
-        <div className="prod">
-          <div className="prod-top">
-            <span className="prod-ic dk"><Icon name="i-desktop" /></span>
-            <div className="prod-id">
-              <div className="prod-name">
-                <b>YDeck Desktop</b>
-                <span className={`pill ${grouped.computerCount ? "ok" : "idle"}`}>
-                  {t(grouped.computerCount ? "home.desktop.connected" : "home.desktop.notPaired")}
-                </span>
-              </div>
-              <p>{t("home.desktop.text")}</p>
-            </div>
-          </div>
-          <dl>
-            <div><dt>{t("home.desktop.computers")}</dt><dd>{grouped.computerCount}</dd></div>
-            <div><dt>{t("home.desktop.pairings")}</dt><dd>{grouped.pairingCount}</dd></div>
-            <div>
-              <dt>{t("home.desktop.slides")}</dt>
-              <dd className="tnum">
-                {number(slides?.used ?? 0)}
-                {slides?.limit
-                  ? <span className="muted" style={{ fontWeight: 500, fontSize: 12.5 }}> / {number(slides.limit)}</span>
-                  : null}
-              </dd>
-            </div>
-          </dl>
-          {olderPairings > 0 ? (
-            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-              {tn("home.desktop.older", olderPairings)}
-            </p>
-          ) : null}
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Link className="btn sm" href="/settings/devices">{t("home.desktop.devices")}</Link>
-            <Link className="btn sm" href="/desktop-portal">{t("home.desktop.overview")}</Link>
-          </div>
-        </div>
-      </div>
-    </>
+    </div>
   );
 
   const planCard = (
@@ -250,8 +288,23 @@ export function HomeView() {
           <Meter key={meter.id} label={t(meter.label)} used={meter.used} limit={meter.limit} zero={meter.zeroLabel ? t(meter.zeroLabel) : undefined} />
         ))}
       </div>
+      <div className="home-desk">
+        <span className="prod-ic dk"><Icon name="i-desktop" /></span>
+        <div className="home-desk__id">
+          <b>YDeck Desktop</b>
+          <span className="muted">
+            {grouped.computerCount
+              ? `${t("home.desktop.computers")}: ${number(grouped.computerCount)}`
+              : t("home.desktop.notPaired")}
+            {olderPairings > 0 ? ` · ${tn("home.desktop.older", olderPairings)}` : ""}
+          </span>
+        </div>
+        <Link className="btn sm" href="/desktop-portal">{t("nav.desktopApp")}</Link>
+      </div>
     </div>
   );
+
+  /* --- Top: greeting, then four counts the server reports ------------------ */
 
   const greet = (
     <div className="hello">
@@ -259,128 +312,143 @@ export function HomeView() {
         <h1>{firstName ? t("home.greeting.named", { greeting: t(greeting), name: firstName }) : t(greeting)}</h1>
         <p>{tm(subtitle)}</p>
       </div>
-      {!setupComplete ? (
-        <div className="end">
-          {agentNotAdded ? <AddSalesAgentButton primary /> : (
-            <Link className="btn primary" href="/sales-operator/channels">
-              <Icon name="i-chan" /> {t("home.connect")}
-            </Link>
-          )}
-        </div>
-      ) : null}
+      <div className="end">
+        {setupComplete ? null : agentNotAdded ? <AddSalesAgentButton primary /> : (
+          <Link className="btn primary" href="/sales-operator/channels">
+            <Icon name="i-chan" /> {t("home.connect")}
+          </Link>
+        )}
+        <Link className={setupComplete ? "btn primary" : "btn"} href="/agents">
+          <Icon name="i-plus" /> {t("nav.addAgent")}
+        </Link>
+      </div>
     </div>
   );
 
-  /* --- Branch: setup unfinished -------------------------------------------- */
+  const repliesOn = connections.filter((channel) => isChannelConnected(channel.status) && channel.automatedRepliesEnabled).length;
+  const stat = (value: number | null) => (value === null ? "—" : number(value));
 
-  if (!setupComplete) {
-    return (
-      <>
-        {greet}
-        <div className="grid-main">
-          <div className="stack">
-            <div className="card">
-              <div className="card-h">
-                <h2>{t("home.setup.title")}</h2>
-                <div className="end">
-                  <span className="mono muted" style={{ fontSize: 12.5 }}>{t("home.setup.done", { done, total })}</span>
-                </div>
-              </div>
-              <div className="card-b" style={{ paddingBottom: 4 }}>
-                <div className="progress">
-                  <div
-                    className="meter"
-                    role="progressbar"
-                    aria-valuenow={done}
-                    aria-valuemin={0}
-                    aria-valuemax={total}
-                    aria-label={t("home.setup.progress")}
-                  >
-                    <i style={{ width: `${total ? (done / total) * 100 : 100}%` }} />
-                  </div>
-                </div>
-              </div>
-              <ul className="checklist">
-                {steps.map((step) => (
-                  <li key={step.id} className={step.done ? "done" : ""}>
-                    <span className="ck">{step.done ? <Icon name="i-check" size={14} /> : null}</span>
-                    <div>
-                      <b>{t(step.title)}</b>
-                      {step.optional ? <span className="pill idle" style={{ marginLeft: 8 }}>{t("home.setup.optional")}</span> : null}
-                      <p>{tm(step.text)}</p>
-                    </div>
-                    {step.done ? null : <Link className="btn sm" href={step.href}>{t(step.action)}</Link>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="card">
-              <div className="card-h"><h2>{t("home.activity.title")}</h2></div>
-              <div className="empty">
-                <div className="empty-mark"><Icon name="i-activity" /></div>
-                <b>{t("home.activity.empty.title")}</b>
-                <p>{t("home.activity.empty.text")}</p>
-                <Link className="btn primary" href="/sales-operator/channels">{t("home.connect")}</Link>
-              </div>
-            </div>
-          </div>
-
-          <div className="stack">{productCards}{planCard}</div>
-        </div>
-      </>
-    );
-  }
-
-  /* --- Branch: set up ------------------------------------------------------ */
+  const stats = (
+    <div className="kpis home-stats">
+      <div className="card kpi">
+        <span className="lbl">{t("home.stats.waiting")}</span>
+        <span className="val tnum">{stat(waiting)}</span>
+        {waiting !== null && waiting > 0
+          ? <Link className="delta link" href="/sales-operator/conversations">{t("home.stats.someWaiting")}</Link>
+          : <span className="delta">{t("home.stats.allHandled")}</span>}
+      </div>
+      <div className="card kpi">
+        <span className="lbl">{t("home.stats.conversations")}</span>
+        <span className="val tnum">{stat(overview?.conversationsTotal ?? null)}</span>
+        <span className="delta">{t("home.stats.total")}</span>
+      </div>
+      <div className="card kpi">
+        <span className="lbl">{t("home.stats.channels")}</span>
+        <span className="val tnum">{channelsStatus === "ready" ? number(connectedChannels) : "—"}</span>
+        <span className="delta">{t("home.stats.autoReplies", { count: number(repliesOn) })}</span>
+      </div>
+      <div className="card kpi">
+        <span className="lbl">{t("home.stats.computers")}</span>
+        <span className="val tnum">{devicesStatus === "loading" ? "—" : number(grouped.computerCount)}</span>
+        <span className="delta">{t("home.stats.paired")}</span>
+      </div>
+    </div>
+  );
 
   const critical = attention.some((item) => item.tone === "critical");
+
+  const attentionCard = (
+    <div className="card">
+      <div className="card-h">
+        <h2>{t("home.attention.title")}</h2>
+        <div className="end">
+          {attention.length
+            ? (
+              <span className={`pill ${critical ? "crit" : "warn"}`}>
+                {tn("home.attention.count", attention.length)}
+              </span>
+            )
+            : <span className="pill ok">{t("home.attention.clear")}</span>}
+        </div>
+      </div>
+      {attention.length ? (
+        <ul className="attn">
+          {attention.map((item) => (
+            <li key={item.id}>
+              <span className={`ai ${item.tone === "critical" ? "crit" : item.tone === "warning" ? "warn" : "info"}`}>
+                <Icon name={item.tone === "info" ? "i-info" : "i-alert"} />
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <b>{tm(item.title)}</b>
+                <p>{tm(item.description)}</p>
+              </div>
+              {item.href ? <Link className="btn sm" href={item.href}>{t(item.actionLabel)}</Link> : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="empty">
+          <div className="empty-mark"><Icon name="i-check" /></div>
+          <b>{t("home.attention.empty.title")}</b>
+          <p>{t("home.attention.empty.text")}</p>
+        </div>
+      )}
+    </div>
+  );
+
+  // Until setup is done the checklist is what needs a person; after that, the
+  // attention list is.
+  const needsYou = setupComplete ? attentionCard : (
+    <div className="card">
+      <div className="card-h">
+        <h2>{t("home.setup.title")}</h2>
+        <div className="end">
+          <span className="mono muted" style={{ fontSize: 12.5 }}>{t("home.setup.done", { done, total })}</span>
+        </div>
+      </div>
+      <div className="card-b" style={{ paddingBottom: 4 }}>
+        <div className="progress">
+          <div
+            className="meter"
+            role="progressbar"
+            aria-valuenow={done}
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-label={t("home.setup.progress")}
+          >
+            <i style={{ width: `${total ? (done / total) * 100 : 100}%` }} />
+          </div>
+        </div>
+      </div>
+      <ul className="checklist">
+        {steps.map((step) => (
+          <li key={step.id} className={step.done ? "done" : ""}>
+            <span className="ck">{step.done ? <Icon name="i-check" size={14} /> : null}</span>
+            <div>
+              <b>{t(step.title)}</b>
+              {step.optional ? <span className="pill idle" style={{ marginLeft: 8 }}>{t("home.setup.optional")}</span> : null}
+              <p>{tm(step.text)}</p>
+            </div>
+            {step.done ? null : <Link className="btn sm" href={step.href}>{t(step.action)}</Link>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 
   return (
     <>
       {greet}
+      {stats}
       <div className="grid-main">
         <div className="stack">
-          <div className="card">
-            <div className="card-h">
-              <h2>{t("home.attention.title")}</h2>
-              <div className="end">
-                {attention.length
-                  ? (
-                    <span className={`pill ${critical ? "crit" : "warn"}`}>
-                      {tn("home.attention.count", attention.length)}
-                    </span>
-                  )
-                  : <span className="pill ok">{t("home.attention.clear")}</span>}
-              </div>
-            </div>
-            {attention.length ? (
-              <ul className="attn">
-                {attention.map((item) => (
-                  <li key={item.id}>
-                    <span className={`ai ${item.tone === "critical" ? "crit" : item.tone === "warning" ? "warn" : "info"}`}>
-                      <Icon name={item.tone === "info" ? "i-info" : "i-alert"} />
-                    </span>
-                    <div style={{ minWidth: 0 }}>
-                      <b>{tm(item.title)}</b>
-                      <p>{tm(item.description)}</p>
-                    </div>
-                    {item.href ? <Link className="btn sm" href={item.href}>{t(item.actionLabel)}</Link> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="empty">
-                <div className="empty-mark"><Icon name="i-check" /></div>
-                <b>{t("home.attention.empty.title")}</b>
-                <p>{t("home.attention.empty.text")}</p>
-              </div>
-            )}
-          </div>
-
+          {needsYou}
+          <RecentActivity workspaceId={workspace?.id ?? null} />
         </div>
-
-        <div className="stack">{productCards}{planCard}</div>
+        <div className="stack">
+          {agentsCard}
+          {planCard}
+        </div>
       </div>
     </>
   );

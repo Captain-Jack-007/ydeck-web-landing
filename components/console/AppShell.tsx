@@ -16,36 +16,31 @@ import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channel
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
 /**
- * The console shell, ported from docs/redesign/ydeck-console.html.
+ * The console shell.
  *
- * Same elements, same nesting, same class names as the mock's shell markup and
- * its renderShell(). The mock is the source for layout, so this is a port, not
- * an interpretation: the visual diff gate compares the two directly, and a
- * structural difference here would show up on every screen at once.
+ * The open tabs run across the top of the whole window, above every sidebar,
+ * as in a desktop app: Home is pinned first and each agent opens as a tab of
+ * its own. Below the tabs, each tab has its own sidebar. Home's sidebar lists
+ * Home and the agents; an agent's sidebar lists only that agent's sections
+ * (AgentWorkspace). The workspace and Desktop pages, the account and the
+ * language sit in the profile menu at the bottom of every sidebar, as Claude
+ * and ChatGPT keep them.
  *
- * The one element deliberately absent is the top-bar search. There is no search
- * endpoint, and a box that does nothing is worse than no box; the diff gate
- * excludes that region.
- *
- * Since the console redesign the top bar holds the open tabs and the account
- * menu only, and each page brings its own top-level heading. The mock still has a title in
- * the bar, so the diff gate against it reports the bar as changed.
+ * There is no top-bar search: there is no search endpoint, and a box that does
+ * nothing is worse than no box.
  */
 export function AppShell({ children, agentNav }: {
   children: ReactNode;
   /**
    * Inside an agent, its own navigation takes the sidebar's place: the agent
-   * is a workspace of its own, opened as a tab, and the workspace's pages stay
-   * one click away in the tab bar (Home is pinned first). See AgentWorkspace.
+   * is a workspace of its own, opened as a tab. Home is the pinned first tab.
    */
   agentNav?: ReactNode;
 }) {
   const pathname = usePathname() ?? "";
   const [sideOpen, setSideOpen] = useState(false);
-  const [wsOpen, setWsOpen] = useState(false);
   const [meOpen, setMeOpen] = useState(false);
   const menuRef = useRef<HTMLButtonElement>(null);
-  const wsRef = useRef<HTMLDivElement>(null);
   const meRef = useRef<HTMLDivElement>(null);
 
   const { user, signOut } = useAuth();
@@ -63,20 +58,17 @@ export function AppShell({ children, agentNav }: {
   // Conversations a person still has to answer, from the overview endpoint.
   const waiting = overview?.waitingForManager ?? 0;
 
-  useEffect(() => { setSideOpen(false); setWsOpen(false); setMeOpen(false); }, [pathname]);
+  useEffect(() => { setSideOpen(false); setMeOpen(false); }, [pathname]);
 
   useEffect(() => {
-    if (!sideOpen && !wsOpen && !meOpen) return;
+    if (!sideOpen && !meOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      if (meOpen) { setMeOpen(false); return; }
       if (sideOpen) { setSideOpen(false); menuRef.current?.focus(); }
-      setWsOpen(false);
-      setMeOpen(false);
     };
     const onClick = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (wsOpen && !wsRef.current?.contains(target)) setWsOpen(false);
-      if (meOpen && !meRef.current?.contains(target)) setMeOpen(false);
+      if (meOpen && !meRef.current?.contains(event.target as Node)) setMeOpen(false);
     };
     window.addEventListener("keydown", onKey);
     document.addEventListener("mousedown", onClick);
@@ -84,44 +76,82 @@ export function AppShell({ children, agentNav }: {
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("mousedown", onClick);
     };
-  }, [sideOpen, wsOpen, meOpen]);
+  }, [sideOpen, meOpen]);
 
   const planName = summary?.subscription.planName ?? summary?.subscription.planKey ?? "Free";
   const role = t(workspace?.role === "member" ? "shell.role.member" : "shell.role.owner");
   const email = user?.primaryEmail ?? "";
   const personName = user?.displayName?.trim() || email || t("shell.yourAccount");
   const wsName = workspaceDisplayName(workspace, user);
+  const groups = visibleNav(permissions);
+  const isActive = (item: { href: string; match?: (pathname: string) => boolean }) => (item.match ? item.match(pathname) : pathname === item.href);
+
+  const homeNav = (
+    <nav className="nav" aria-label={t("shell.navigation")}>
+      {groups.filter((group) => !group.tool && group.place !== "profile").flatMap((group) => group.items).map((item) => (
+        <Link key={item.href} href={item.href} aria-current={isActive(item) ? "page" : undefined}>
+          <Icon name={item.icon} />
+          <span>{word(item.label)}</span>
+        </Link>
+      ))}
+
+      <h6>{t("nav.agents")}</h6>
+      {groups.filter((group) => group.tool).map((group) => {
+        // One agent, one entry: it opens in its own tab, with its own sidebar.
+        const tool = group.tool!;
+        const hasInbox = group.items.some((item) => item.href === "/sales-operator/conversations");
+        return (
+          <Link key={tool.href} href={tool.href} aria-current={tool.match(pathname) ? "page" : undefined}>
+            <Icon name={tool.icon} />
+            <span>{word(group.label)}</span>
+            {hasInbox && waiting > 0
+              ? <span className="count" aria-label={t("nav.waiting", { count: waiting })}>{waiting}</span>
+              : <span className={`dot ${agent.tone}`} role="img" aria-label={t(agent.label)} title={t(agent.label)} />}
+          </Link>
+        );
+      })}
+      <Link href="/agents" aria-current={pathname === "/agents" ? "page" : undefined}>
+        <Icon name="i-plus" />
+        <span>{t("nav.addAgent")}</span>
+      </Link>
+    </nav>
+  );
 
   return (
     <div className={`console${sideOpen ? " side-open" : ""}`}>
       <IconSprite />
 
-      <aside className={`side${agentNav ? " side--agent" : ""}`} aria-label={agentNav ? t("agentWorkspace.navigation") : t("shell.navigation")}>
+      <header className="top">
         <Link className="brand" href="/workspace" aria-label="ydeck home">
           <svg className="sym" aria-hidden><use href="#sym" /></svg>
           <svg className="wm" viewBox="-12 -40 538 180" aria-hidden><use href="#wm" /></svg>
         </Link>
 
-        {agentNav ?? (
-          <>
-        <div className="ws-wrap" ref={wsRef}>
-          <button
-            className="ws"
-            type="button"
-            aria-haspopup="true"
-            aria-expanded={wsOpen}
-            onClick={() => setWsOpen((open) => !open)}
-          >
-            <span className="ws-av">{workspaceInitials(wsName)}</span>
-            <span className="ws-txt">
-              <b>{wsName}</b>
-              <small>{t("shell.plan", { plan: planName, role })}</small>
-            </span>
-            <Icon name="i-chev" style={{ color: "var(--muted)" }} />
-          </button>
+        <button
+          ref={menuRef}
+          className="icon-btn menu-btn"
+          type="button"
+          aria-label={t("shell.openNavigation")}
+          aria-expanded={sideOpen}
+          onClick={() => setSideOpen((open) => !open)}
+        >
+          <Icon name={sideOpen ? "i-x" : "i-menu"} />
+        </button>
 
-          {wsOpen ? (
-            <div className="pop" role="menu" aria-label={t("shell.workspaces")}>
+        {/* The open tabs are the bar: they say where you are, and the page
+            below has the one heading. */}
+        <WorkspaceTabsBar />
+      </header>
+
+      <aside className={`side${agentNav ? " side--agent" : ""}`} aria-label={agentNav ? t("agentWorkspace.navigation") : t("shell.navigation")}>
+        {agentNav ?? homeNav}
+
+        <div className="me-wrap" ref={meRef}>
+          {meOpen ? (
+            <div className="pop me-pop" role="menu" aria-label={t("shell.yourAccount")}>
+              <div className="who"><b>{personName}</b><span>{email}</span></div>
+              <hr />
+
               <div className="ph">{t("shell.workspaces")}</div>
               {workspaces.map((item) => {
                 const name = workspaceDisplayName(item, user);
@@ -132,141 +162,89 @@ export function AppShell({ children, agentNav }: {
                     type="button"
                     role="menuitemradio"
                     aria-checked={item.id === workspace?.id}
-                    onClick={() => { void selectWorkspace(item.id); setWsOpen(false); }}
+                    onClick={() => { void selectWorkspace(item.id); setMeOpen(false); }}
                   >
-                    <span className="ws-av" style={{ width: 26, height: 26, fontSize: 11 }}>
-                      {workspaceInitials(name)}
-                    </span>
+                    <span className="ws-av" style={{ width: 26, height: 26, fontSize: 11 }}>{workspaceInitials(name)}</span>
                     <span>{name}<small>{t(item.type === "organization" ? "shell.workspace.business" : "shell.workspace.personal")}</small></span>
                     {item.id === workspace?.id ? <span className="chk"><Icon name="i-check" /></span> : null}
                   </button>
                 );
               })}
+
+              {/* The workspace and Desktop pages: settings, not daily work. */}
+              {groups.filter((group) => group.place === "profile").map((group) => (
+                <div key={group.label} role="group" aria-label={word(group.label)}>
+                  <hr />
+                  <div className="ph">{word(group.label)}</div>
+                  {group.items.map((item) => (
+                    <Link
+                      key={item.href}
+                      className="pi"
+                      href={item.href}
+                      role="menuitem"
+                      aria-current={isActive(item) ? "page" : undefined}
+                    >
+                      <Icon name={item.icon} />{word(item.label)}
+                    </Link>
+                  ))}
+                </div>
+              ))}
+
               <hr />
-              <Link className="pi" href="/settings/access" role="menuitem">
-                <Icon name="i-plus" />{t("shell.workspaceAccess")}
-              </Link>
+              <Link className="pi" href="/settings/profile" role="menuitem"><Icon name="i-user" />{t("shell.profile")}</Link>
+              <Link className="pi" href="/settings/security" role="menuitem"><Icon name="i-shield" />{t("shell.security")}</Link>
+              <Link className="pi" href="/settings/account" role="menuitem"><Icon name="i-gear" />{t("shell.accountData")}</Link>
+              <hr />
+              {/* The console's language. Each is named in itself: someone
+                  looking for theirs may not read the one in use. Saved to
+                  the profile, so it follows the person to another device. */}
+              <div className="ph"><Icon name="i-globe" size={13} /> {t("shell.language")}</div>
+              <div className="lang-pick" role="group" aria-label={t("shell.language")}>
+                {LOCALES.map((code) => (
+                  <button
+                    key={code}
+                    className="pi"
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={locale === code}
+                    lang={code}
+                    onClick={() => setLocale(code)}
+                  >
+                    <span>{LOCALE_NAMES[code]}</span>
+                    {locale === code ? <span className="chk"><Icon name="i-check" /></span> : null}
+                  </button>
+                ))}
+              </div>
+              <hr />
+              <button className="pi" type="button" onClick={() => void signOut()}>
+                <Icon name="i-out" />{t("shell.signOut")}
+              </button>
             </div>
           ) : null}
-        </div>
 
-        <nav className="nav" aria-label="Main">
-          {visibleNav(permissions).map((group, index) => (
-            <div key={group.label ?? `g${index}`} style={{ display: "contents" }}>
-              {group.tool ? (() => {
-                // One agent, one entry: its sections open inside the tool.
-                const tool = group.tool;
-                const active = tool.match(pathname);
-                return (
-                  <Link key={tool.href} href={tool.href} aria-current={active ? "page" : undefined}>
-                    <Icon name={tool.icon} />
-                    <span>{word(group.label)}</span>
-                    {group.items.some((item) => item.href === "/sales-operator/conversations") && waiting > 0 ? (
-                      <span className="count" aria-label={t("nav.waiting", { count: waiting })}>{waiting}</span>
-                    ) : null}
-                  </Link>
-                );
-              })() : null}
-              {!group.tool && group.label ? <h6>{word(group.label)}</h6> : null}
-              {!group.tool && group.items.map((item) => {
-                const active = item.match ? item.match(pathname) : pathname === item.href;
-                return (
-                  <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}>
-                    <Icon name={item.icon} />
-                    <span>{word(item.label)}</span>
-                    {item.href === "/sales-operator/conversations" && waiting > 0 ? (
-                      <span className="count" aria-label={t("nav.waiting", { count: waiting })}>{waiting}</span>
-                    ) : null}
-                  </Link>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
-          </>
-        )}
-
-        <div className="side-foot">
-          <b><span className={`dot ${agent.tone}`} />{t("status.line", { status: t(agent.label) })}</b>
-          {t(agent.detail)}
+          <button
+            className="me-btn"
+            type="button"
+            aria-haspopup="true"
+            aria-expanded={meOpen}
+            aria-label={t("shell.accountMenu", { name: personName })}
+            onClick={() => setMeOpen((open) => !open)}
+          >
+            <span className="me-av">{workspaceInitials(personName)}</span>
+            <span className="ws-txt">
+              <b>{personName}</b>
+              <small>{wsName} · {t("shell.plan", { plan: planName, role })}</small>
+            </span>
+            <Icon name="i-chev" style={{ color: "var(--muted)" }} />
+          </button>
         </div>
       </aside>
 
       {sideOpen ? <div className="scrim" role="presentation" onMouseDown={() => setSideOpen(false)} /> : null}
 
-      <div className="main">
-        <header className="top">
-          <button
-            ref={menuRef}
-            className="icon-btn menu-btn"
-            type="button"
-            aria-label={t("shell.openNavigation")}
-            aria-expanded={sideOpen}
-            onClick={() => setSideOpen((open) => !open)}
-          >
-            <Icon name={sideOpen ? "i-x" : "i-menu"} />
-          </button>
-
-          {/* The open tabs are the bar: they say where you are, and the page
-              below has the one heading. A title here repeated the tab and the
-              page heading on every screen. */}
-          <WorkspaceTabsBar />
-
-          <div className="top-end">
-            <div className="um-wrap" ref={meRef}>
-              <button
-                className="me"
-                type="button"
-                aria-haspopup="true"
-                aria-expanded={meOpen}
-                aria-label={t("shell.accountMenu", { name: personName })}
-                onClick={() => setMeOpen((open) => !open)}
-              >
-                {workspaceInitials(personName)}
-              </button>
-
-              {meOpen ? (
-                <div className="pop" role="menu" aria-label={t("shell.yourAccount")}>
-                  <div className="who"><b>{personName}</b><span>{email}</span></div>
-                  <hr />
-                  <Link className="pi" href="/settings/profile" role="menuitem"><Icon name="i-user" />{t("shell.profile")}</Link>
-                  <Link className="pi" href="/settings/security" role="menuitem"><Icon name="i-shield" />{t("shell.security")}</Link>
-                  <Link className="pi" href="/settings/account" role="menuitem"><Icon name="i-gear" />{t("shell.accountData")}</Link>
-                  <hr />
-                  {/* The console's language. Each is named in itself: someone
-                      looking for theirs may not read the one in use. Saved to
-                      the profile, so it follows the person to another device. */}
-                  <div className="ph"><Icon name="i-globe" size={13} /> {t("shell.language")}</div>
-                  <div className="lang-pick" role="group" aria-label={t("shell.language")}>
-                    {LOCALES.map((code) => (
-                      <button
-                        key={code}
-                        className="pi"
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={locale === code}
-                        lang={code}
-                        onClick={() => setLocale(code)}
-                      >
-                        <span>{LOCALE_NAMES[code]}</span>
-                        {locale === code ? <span className="chk"><Icon name="i-check" /></span> : null}
-                      </button>
-                    ))}
-                  </div>
-                  <hr />
-                  <button className="pi" type="button" onClick={() => void signOut()}>
-                    <Icon name="i-out" />{t("shell.signOut")}
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </header>
-
-        <main className="view" tabIndex={-1}>
-          <div className="view-in">{children}</div>
-        </main>
-      </div>
+      <main className="view" tabIndex={-1}>
+        <div className="view-in">{children}</div>
+      </main>
     </div>
   );
 }
