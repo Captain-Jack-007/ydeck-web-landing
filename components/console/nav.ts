@@ -187,6 +187,8 @@ const ROUTES: Record<string, [title: string, crumb: string]> = {
   "/settings/security": ["Security", "Your account"],
   "/settings/account": ["Account & data", "Your account"],
   "/integrations": ["Integrations", "Workspace"],
+  "/admin": ["Growth", "Admin"],
+  "/admin/users": ["Users", "Admin"],
 };
 
 /** The breadcrumb above the page title. */
