@@ -14,7 +14,7 @@ test("the top bar holds the open tabs, and the page below brings the one heading
 
   for (const [file, heading] of [
     ["components/workspace/HomeView.tsx", 't("home.greeting.named"'],
-    ["components/console/AgentWorkspace.tsx", "{name}"],
+    ["components/console/AgentWorkspace.tsx", "{word(current.label)}"],
     ["components/workspace/DesktopView.tsx", 't("desktop.hero.title")'],
   ]) {
     const source = await read(file);
@@ -70,13 +70,22 @@ test("the tab bar's + opens a choice of agents and pages, not Home again", async
 
 test("inside an agent, its own sidebar replaces the workspace's", async () => {
   const shell = await read("components/console/AppShell.tsx");
-  // The workspace switcher and the workspace's navigation show only when no agent sidebar is given.
-  const swap = shell.slice(shell.indexOf("{agentNav ?? ("), shell.indexOf('<div className="side-foot">'));
-  assert.match(swap, /ws-wrap/);
-  assert.match(swap, /visibleNav\(permissions\)/);
+  // Home's own list shows only when no agent sidebar is given; Home's list
+  // holds no workspace or Desktop pages, which live in the profile menu.
+  assert.match(shell, /\{agentNav \?\? homeNav\}/);
+  assert.match(shell, /const groups = visibleNav\(permissions\)/);
+  const home = shell.slice(shell.indexOf("const homeNav"), shell.indexOf("return (", shell.indexOf("const homeNav")));
+  assert.match(home, /group\.place !== "profile"/, "workspace and Desktop pages stay out of the sidebar list");
+  // The tab bar spans the window above every sidebar, with Home pinned first.
+  const top = shell.slice(shell.indexOf('<header className="top">'), shell.indexOf("</header>"));
+  assert.ok(top.indexOf("<WorkspaceTabsBar />") > top.indexOf('className="brand"'), "the logo, then the tabs");
+  assert.ok(shell.indexOf('<header className="top">') < shell.indexOf("<aside"), "the tab bar sits above the sidebar");
+  assert.match(await read("src/lib/workspace-tabs.ts"), /HOME_HREF = "\/workspace"/, "Home is always a tab away");
+  // The profile button sits at the foot of whichever sidebar is shown.
+  const side = shell.slice(shell.indexOf("<aside"), shell.indexOf("</aside>"));
+  assert.ok(side.indexOf("me-wrap") > side.indexOf("{agentNav ?? homeNav}"), "profile menu below the list");
   const agent = await read("components/console/AgentWorkspace.tsx");
   assert.match(agent, /<AppShell agentNav=\{agentNav\}>/);
-  assert.match(agent, /href="\/workspace"/, "a way back to Home");
   assert.match(agent, /toolSections\(agent, permissions\)/, "sections keep their permissions");
   assert.doesNotMatch(agent, /visibleNav/, "no workspace pages in an agent's sidebar");
   // Every agent the navigation opens as a tool has a layout that uses the agent workspace.
@@ -90,10 +99,11 @@ test("inside an agent, its own sidebar replaces the workspace's", async () => {
   }
 });
 
-test("an agent's workflow holds its setup and settings as tabs of one page", async () => {
+test("an agent's sidebar lists its pages flat, with its setup under one heading", async () => {
   const agent = await read("components/console/AgentWorkspace.tsx");
-  assert.match(agent, /className="agent-tabs"/, "the active section's tabs show under the heading");
-  assert.match(agent, /aria-current=\{isActive\(tab\) \? "page" : undefined\}/);
+  assert.doesNotMatch(agent, /agent-tabs/, "no second row of tabs under the heading");
+  assert.match(agent, /item\.heading \? <h6>/, "a heading above the setup pages");
+  assert.match(agent, /aria-current=\{isActive\(item\) \? "page" : undefined\}/);
   // Both settings tabs are the one setup view, so a jump can cross between them.
   assert.match(await read("app/sales-operator/knowledge/page.tsx"), /<AgentSetupView part="knowledge" \/>/);
   assert.match(await read("app/sales-operator/agent/page.tsx"), /<AgentSetupView part="settings" \/>/);

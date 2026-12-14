@@ -30,40 +30,30 @@ export type NavItem = {
   /** Matches child routes too. */
   match?: (pathname: string) => boolean;
   /**
-   * Pages shown as tabs inside this section, the first being the section's own
-   * page. Each tab keeps its own permission, like any item.
+   * A heading shown above this item in an agent's sidebar, starting a group
+   * (such as "Setup"). Items after it belong to that group until the next heading.
    */
-  tabs?: NavItem[];
+  heading?: string;
 };
 
 /**
  * A group that is one agent opened as one tool.
  *
- * The sidebar shows the tool as a single entry; its items become the tool's own
- * sections, shown as tabs inside it (components/sales-operator/SalesOperatorShell.tsx).
- * The items keep their permissions, so a section the person cannot
- * use is hidden in the tool exactly as it was in the sidebar.
+ * Home's sidebar lists the agent as one entry. Opening it gives the agent its
+ * own tab and its own sidebar, with its items as that sidebar's sections
+ * (components/console/AgentWorkspace.tsx). The items keep their permissions, so
+ * a section the person cannot use is hidden there too.
  */
 export type NavTool = { href: string; icon: string; match: (pathname: string) => boolean };
 
-export type NavGroup = { label?: string; crumb?: string; tool?: NavTool; items: NavItem[] };
-
 /**
- * Sales Agent's workflow and its settings, as tabs of one page, in the order
- * setup happens: where it stands, a channel, what it knows, how it behaves.
- * The addresses are the ones the Desktop app, Meta OAuth and emails link to.
+ * Where a group shows. "side" groups are Home's sidebar. "profile" groups are
+ * the workspace and Desktop pages, kept in the profile menu at the bottom of
+ * every sidebar, as Claude and ChatGPT keep settings.
  */
-const WORKFLOW_TABS: NavItem[] = [
-  { href: "/sales-operator", label: "Overview", icon: "i-flow", match: (p) => p === "/sales-operator" },
-  {
-    href: "/sales-operator/channels",
-    label: "Channels",
-    icon: "i-chan",
-    match: (p) => p.startsWith("/sales-operator/channels"),
-  },
-  { href: "/sales-operator/knowledge", label: "Company knowledge", icon: "i-book", built: true },
-  { href: "/sales-operator/agent", label: "Agent settings", icon: "i-sliders", built: true },
-];
+export type NavPlace = "side" | "profile";
+
+export type NavGroup = { label?: string; crumb?: string; tool?: NavTool; place?: NavPlace; items: NavItem[] };
 
 export const NAV: NavGroup[] = [
   {
@@ -74,18 +64,12 @@ export const NAV: NavGroup[] = [
   },
   {
     label: "Sales Agent",
-    // Opens as one tool, with these as its sections. The sections follow the
-    // ones the Sales Agent package declares for itself (its `surface`).
+    // Opens as one tool with its own sidebar. Daily work first, then what is
+    // set up once. The addresses are the ones the Desktop app, Meta OAuth and
+    // emails link to.
     tool: { href: "/sales-operator", icon: "i-agent", match: (p) => p === "/sales-operator" || p.startsWith("/sales-operator/") },
     items: [
-      {
-        // One workflow: where the agent stands, and its settings as tabs of it.
-        href: "/sales-operator",
-        label: "Workflow",
-        icon: "i-flow",
-        match: (p) => WORKFLOW_TABS.some((tab) => (tab.match ? tab.match(p) : p === tab.href)),
-        tabs: WORKFLOW_TABS,
-      },
+      { href: "/sales-operator", label: "Overview", icon: "i-flow", match: (p) => p === "/sales-operator" },
       {
         href: "/sales-operator/conversations",
         label: "Conversations",
@@ -102,20 +86,21 @@ export const NAV: NavGroup[] = [
         // Viewers lack it, and the list route refuses them.
         permission: "sales_operator.lead.read",
       },
-    ],
-  },
-  {
-    label: "Desktop",
-    items: [
-      { href: "/desktop-portal", label: "Overview", icon: "i-desktop" },
-      { href: "/settings/devices", label: "Devices", icon: "i-laptop" },
+      {
+        href: "/sales-operator/channels",
+        label: "Channels",
+        icon: "i-chan",
+        heading: "Setup",
+        match: (p) => p.startsWith("/sales-operator/channels"),
+      },
+      { href: "/sales-operator/knowledge", label: "Company knowledge", icon: "i-book", built: true },
+      { href: "/sales-operator/agent", label: "Agent settings", icon: "i-sliders", built: true },
     ],
   },
   {
     label: "Workspace",
+    place: "profile",
     items: [
-      { href: "/agents", label: "Agents", icon: "i-agent" },
-      { href: "/activity", label: "Activity log", icon: "i-activity", built: true },
       { href: "/settings/access", label: "Members", icon: "i-members" },
       {
         href: "/settings/billing",
@@ -123,6 +108,16 @@ export const NAV: NavGroup[] = [
         icon: "i-billing",
         match: (p) => ["/settings/billing", "/settings/plans", "/settings/invoices"].includes(p),
       },
+      { href: "/activity", label: "Activity log", icon: "i-activity", built: true },
+      { href: "/agents", label: "Agents", icon: "i-agent" },
+    ],
+  },
+  {
+    label: "Desktop",
+    place: "profile",
+    items: [
+      { href: "/desktop-portal", label: "Desktop app", icon: "i-desktop" },
+      { href: "/settings/devices", label: "Devices", icon: "i-laptop" },
     ],
   },
 ];
@@ -137,7 +132,7 @@ export function visibleNav(permissions: readonly string[] = []): NavGroup[] {
   );
   return NAV.map((group) => ({
     ...group,
-    items: group.items.filter(shown).map((item) => (item.tabs ? { ...item, tabs: item.tabs.filter(shown) } : item)),
+    items: group.items.filter(shown),
   })).filter((group) => group.items.length > 0);
 }
 
@@ -162,7 +157,7 @@ export function toolSections(
  */
 const ROUTES: Record<string, [title: string, crumb: string]> = {
   "/workspace": ["Home", "Overview"],
-  "/sales-operator": ["Workflow", "Sales Agent"],
+  "/sales-operator": ["Overview", "Sales Agent"],
   "/sales-operator/conversations": ["Conversations", "Sales Agent"],
   "/sales-operator/leads": ["Leads", "Sales Agent"],
   "/sales-operator/channels": ["Channels", "Sales Agent"],
@@ -217,12 +212,14 @@ export function titleFor(pathname: string): string {
 const LABEL_KEYS: Record<string, MessageKey> = {
   "Home": "nav.home",
   "Workflow": "nav.workflow",
+  "Setup": "nav.group.setup",
   "Conversations": "nav.conversations",
   "Leads": "nav.leads",
   "Channels": "nav.channels",
   "Agent settings": "nav.agentSettings",
   "Company knowledge": "nav.companyKnowledge",
   "Overview": "nav.desktopOverview",
+  "Desktop app": "nav.desktopApp",
   "Devices": "nav.devices",
   "Agents": "nav.agents",
   "Activity log": "nav.activity",
