@@ -54,3 +54,17 @@ test("the offline preview stays out of the product", async () => {
     }
   }
 });
+
+test("the tab bar's + opens a choice of agents and pages, not Home again", async () => {
+  const { newTabChoices } = await import("@/components/console/nav");
+  const { FEATURES_OFF } = await import("@/src/lib/features");
+  const choices = newTabChoices(FEATURES_OFF, []);
+  const hrefs = choices.map((choice) => choice.href);
+  assert.ok(!hrefs.includes("/workspace"), "Home is pinned and always open");
+  assert.ok(hrefs.includes("/sales-operator"), "the Sales Agent is offered as one tool");
+  assert.ok(!hrefs.some((href) => href.startsWith("/sales-operator/")), "its sections open inside the tool");
+  assert.ok(hrefs.includes("/agents") && hrefs.includes("/settings/billing"));
+  assert.ok(!hrefs.includes("/activity"), "a flagged-off page stays hidden");
+  const bar = await read("components/console/WorkspaceTabsBar.tsx");
+  assert.doesNotMatch(bar, /className="wtabs-new" href=/, "+ is a button with a menu, not a link to Home");
+});

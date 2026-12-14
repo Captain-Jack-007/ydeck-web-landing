@@ -117,7 +117,7 @@
 /* Open tabs, ported from the Desktop app's WorkspaceTabsBar: Home pinned
    first as the parent workflow, each opened agent or page a tab after it. The
    active tab joins the page below it, as a browser tab does. */
-.console .wtabs { display: flex; align-items: flex-end; gap: 4px; flex: 1; min-width: 0; align-self: stretch; padding-top: 8px; }
+.console .wtabs { position: relative; display: flex; align-items: flex-end; gap: 4px; flex: 1; min-width: 0; align-self: stretch; padding-top: 8px; }
 .console .wtabs-list { display: flex; align-items: flex-end; gap: 2px; min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none; }
 .console .wtabs-list::-webkit-scrollbar { display: none; }
 .console .wtab { position: relative; display: flex; align-items: center; min-width: 0; max-width: 240px; flex: 0 1 auto; border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; margin-bottom: -1px; color: var(--muted); }
@@ -133,6 +133,10 @@
 .console .wtabs-new, .console .wtabs-icon { display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 7px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; flex-shrink: 0; }
 .console .wtabs-new:hover, .console .wtabs-icon:hover { background: var(--hover); color: var(--fg); }
 .console .wtabs-end { position: relative; }
+/* The "+" menu: what can open in a new tab. Placed from the button's position
+   because the list of tabs scrolls sideways and would clip it. */
+.console .wtabs-newpop { top: calc(100% - 2px); width: 280px; max-height: 420px; overflow-y: auto; }
+.console .wtabs-newpop .pi span { display: grid; min-width: 0; }
 .console .wtabs-pop { right: 0; top: 40px; width: 300px; display: grid; gap: 6px; }
 .console .wtabs-pop .input { width: 100%; border: 1px solid var(--line-strong); border-radius: 9px; padding: 7px 10px; background: var(--surface); color: var(--fg); }
 .console .wtabs-pop-list { display: grid; gap: 2px; max-height: 320px; overflow-y: auto; }
