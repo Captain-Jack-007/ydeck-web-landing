@@ -55,8 +55,6 @@ export const ru: Dictionary = {
   "addAgent.text": "Он отвечает вашим клиентам в Instagram. Дальше вы подключите канал, а ответы останутся выключенными, пока вы их не включите.",
   "addAgent.action": "Добавить Sales Agent",
   "addAgent.adding": "Добавляем…",
-  "addAgent.next.contact": "Запросить доступ",
-  "addAgent.error.notOpen": "Sales Agent пока недоступен для новых рабочих пространств. Напишите нам, и мы его включим.",
   "addAgent.error.owner": "Добавить Sales Agent может только владелец рабочего пространства.",
   "addAgent.error.generic": "Не удалось добавить Sales Agent. Попробуйте ещё раз чуть позже.",
   "salesWorkflow.unavailable.title": "Процесс пока недоступен",

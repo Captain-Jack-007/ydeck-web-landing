@@ -125,18 +125,19 @@ export function groupDevices<T extends { name?: string | null; status?: string; 
 
 /**
  * What to tell a person whose "Add Sales Agent" was refused, and where to send
- * them next. Every refusal ends in an action: plans, an owner, or a request
- * for access. None of them leaves the person on the same page with no way on.
+ * them next. Every refusal ends in an action: ask the owner, or try again.
+ * None of them sends the person to plans or asks them to request access.
  */
 export type AddSalesAgentRefusal = {
   message: MessageKey;
-  next: "contact" | "owner" | "retry";
+  next: "owner" | "retry";
 };
 
 export function resolveAddSalesAgentRefusal(code: string | null | undefined, status?: number): AddSalesAgentRefusal {
   switch (code) {
-    // Every plan includes Sales Agent, so a refusal over the plan can only mean
-    // it isn't turned on for this workspace yet: the same answer as "not open".
+    // Adding Sales Agent is automatic for every workspace on every plan: no plan, flag or access request
+    // stands in the way. A refusal over the plan, a flag or the release means something went wrong on our
+    // side, so the person is asked to try again, never to ask for access.
     case "SALES_OPERATOR_ENTITLEMENT_REQUIRED":
     case "ENTITLEMENT_REQUIRED":
     case "AGENT_LICENSE_REQUIRED":
@@ -144,7 +145,7 @@ export function resolveAddSalesAgentRefusal(code: string | null | undefined, sta
     case "FEATURE_FLAG_DISABLED":
     case "SALES_OPERATOR_RELEASE_UNAVAILABLE":
     case "SALES_OPERATOR_RELEASE_INVALID":
-      return { message: "addAgent.error.notOpen", next: "contact" };
+      return { message: "addAgent.error.generic", next: "retry" };
     case "WORKSPACE_PERMISSION_REQUIRED":
     case "FORBIDDEN":
       return { message: "addAgent.error.owner", next: "owner" };
