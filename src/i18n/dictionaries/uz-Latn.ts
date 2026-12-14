@@ -59,8 +59,6 @@ export const uzLatn: Dictionary = {
   "addAgent.text": "U Instagram mijozlaringizga javob beradi. Keyin kanal ulaysiz, javoblar esa siz yoqmaguningizcha oʻchiq turadi.",
   "addAgent.action": "Sales Agent ni qoʻshish",
   "addAgent.adding": "Qoʻshilmoqda…",
-  "addAgent.next.contact": "Ruxsat soʻrash",
-  "addAgent.error.notOpen": "Sales Agent hozircha yangi ish maydonlari uchun ochiq emas. Bizga yozing, uni yoqib beramiz.",
   "addAgent.error.owner": "Sales Agent ni faqat ish maydoni egasi qoʻsha oladi.",
   "addAgent.error.generic": "Sales Agent ni hozir qoʻshib boʻlmadi. Birozdan keyin qayta urinib koʻring.",
   "salesWorkflow.unavailable.title": "Ish jarayoni hozircha mavjud emas",

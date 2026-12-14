@@ -124,9 +124,9 @@ test("each pending step links somewhere it can be done", () => {
 });
 
 test("a refused Add Sales Agent says why and offers the next step", () => {
-  assert.deepEqual(resolveAddSalesAgentRefusal("SALES_OPERATOR_ENTITLEMENT_REQUIRED", 403), { message: "addAgent.error.notOpen", next: "contact" }, "every plan includes Sales Agent, so it never sends people to plans");
-  assert.deepEqual(resolveAddSalesAgentRefusal("SALES_OPERATOR_FEATURE_DISABLED", 403), { message: "addAgent.error.notOpen", next: "contact" });
-  assert.deepEqual(resolveAddSalesAgentRefusal("SALES_OPERATOR_RELEASE_UNAVAILABLE", 409), { message: "addAgent.error.notOpen", next: "contact" });
+  assert.deepEqual(resolveAddSalesAgentRefusal("SALES_OPERATOR_ENTITLEMENT_REQUIRED", 403), { message: "addAgent.error.generic", next: "retry" }, "every plan includes Sales Agent, so it never sends people to plans or to ask for access");
+  assert.deepEqual(resolveAddSalesAgentRefusal("SALES_OPERATOR_FEATURE_DISABLED", 403), { message: "addAgent.error.generic", next: "retry" });
+  assert.deepEqual(resolveAddSalesAgentRefusal("SALES_OPERATOR_RELEASE_UNAVAILABLE", 409), { message: "addAgent.error.generic", next: "retry" });
   assert.deepEqual(resolveAddSalesAgentRefusal("WORKSPACE_PERMISSION_REQUIRED", 403), { message: "addAgent.error.owner", next: "owner" });
   assert.deepEqual(resolveAddSalesAgentRefusal("NETWORK_ERROR", undefined), { message: "addAgent.error.generic", next: "retry" });
 });

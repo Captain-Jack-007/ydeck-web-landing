@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
-import { contactEmail } from "@/components/ydeck/constants";
 import { installSalesAgent } from "@/src/api/sales-operator";
 import { YDeckApiError } from "@/src/api/client";
 import { resolveAddSalesAgentRefusal, type AddSalesAgentRefusal } from "@/src/lib/agent-status";
@@ -47,10 +46,7 @@ function RefusalNote({ refusal }: { refusal: AddSalesAgentRefusal }) {
   const { t } = useI18n();
   return (
     <p className="so-next__note" role="alert">
-      {t(refusal.message)}{" "}
-      {refusal.next === "contact" ? (
-        <a className="link" href={`mailto:${contactEmail}?subject=${encodeURIComponent("Sales Agent access")}`}>{t("addAgent.next.contact")}</a>
-      ) : null}
+      {t(refusal.message)}
     </p>
   );
 }
