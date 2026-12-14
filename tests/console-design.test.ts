@@ -190,3 +190,16 @@ test("an agent's sidebar lists its pages flat, with its setup under one heading"
   const setup = await read("components/sales-operator/AgentSetupView.tsx");
   assert.match(setup, /router\.push\(`\$\{SETUP_PART_HREF\[home\]\}/, "a jump to a card on the other tab opens that tab");
 });
+
+test("the Agents and Integrations pages only use classes a stylesheet defines", async () => {
+  // These pages once rendered as bare text because their styles were gone.
+  const css = (await Promise.all(["app/console.css", "app/settings/settings-production.css", "app/ui.css", "app/shell.css"].map(read))).join("\n");
+  const defined = new Set([...css.matchAll(/\.(-?[A-Za-z_][\w-]*)/g)].map((match) => match[1]));
+  for (const file of ["components/console/AgentsPage.tsx", "components/console/AgentCard.tsx", "components/console/IntegrationsPage.tsx", "components/console/PageHeader.tsx"]) {
+    const source = await read(file);
+    for (const match of source.matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})/g)) {
+      const names = (match[1] ?? match[2] ?? "").replace(/\$\{[^}]*\}/g, " ").split(/\s+/).filter(Boolean);
+      for (const name of names) assert.ok(defined.has(name), `${file}: .${name} has no style`);
+    }
+  }
+});

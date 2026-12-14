@@ -35,7 +35,7 @@ export function AgentsPage() {
         description={t("agents.subtitle")}
       />
 
-      <section className="console-section" aria-labelledby="agents-installed">
+      <section className="sec" aria-labelledby="agents-installed">
         <SectionHeader title={<span id="agents-installed">{t("agents.installed")}</span>} />
         {agentNotAdded ? <SalesAgentNotAddedRow /> : null}
         <div className="agent-grid">
@@ -45,7 +45,7 @@ export function AgentsPage() {
         </div>
       </section>
 
-      <section className="console-section" aria-labelledby="agents-upcoming">
+      <section className="sec" aria-labelledby="agents-upcoming">
         <SectionHeader
           title={<span id="agents-upcoming">{t("agents.planned")}</span>}
           description={t("agents.planned.text")}

@@ -20,8 +20,11 @@ const ICONS: Record<string, typeof Bot> = {
  * without touching this file.
  *
  * Status is communicated by badge text as well as colour, so it survives
- * greyscale and colour-blind viewing.
+ * greyscale and colour-blind viewing. It uses the console's own card and pill,
+ * as Home does.
  */
+const PILL: Record<string, string> = { active: "ok", attention: "warn", setup: "info", neutral: "idle" };
+
 export function AgentCard({ agent, status }: { agent: AgentDefinition; status: AgentStatus }) {
   const { t, tm } = useI18n();
   const Icon = ICONS[agent.id] ?? CircleDashed;
@@ -31,35 +34,39 @@ export function AgentCard({ agent, status }: { agent: AgentDefinition; status: A
 
   const body = (
     <>
-      <span className="agent-card__icon" aria-hidden>
-        <Icon size={19} />
+      <span className="agent-card__top">
+        <span className="agent-card__icon" aria-hidden>
+          <Icon size={20} />
+        </span>
+        <span className={`pill ${PILL[status.tone] ?? "idle"}`}>{t(status.label)}</span>
       </span>
       <span className="agent-card__body">
-        <span className="agent-card__title">
-          <strong>{name}</strong>
-          <span className={`agent-card__status agent-card__status--${status.tone}`}>{t(status.label)}</span>
-        </span>
+        <strong className="agent-card__name">{name}</strong>
         <span className="agent-card__description">{t(agent.description)}</span>
-        {status.detail ? <span className="agent-card__meta">{tm(status.detail)}</span> : null}
       </span>
-      {unavailable ? null : (
-        <span className="agent-card__action" aria-hidden>
-          <ArrowRight size={16} />
+      {status.detail || !unavailable ? (
+        <span className="agent-card__foot">
+          {status.detail ? <span className="agent-card__meta">{tm(status.detail)}</span> : <span />}
+          {unavailable ? null : (
+            <span className="agent-card__action" aria-hidden>
+              {t("agents.open")} <ArrowRight size={15} />
+            </span>
+          )}
         </span>
-      )}
+      ) : null}
     </>
   );
 
   if (unavailable) {
     return (
-      <article className="agent-card agent-card--unavailable" aria-label={label}>
+      <article className="card agent-card agent-card--unavailable" aria-label={label}>
         {body}
       </article>
     );
   }
 
   return (
-    <Link className="agent-card" href={agent.href!} aria-label={label}>
+    <Link className="card agent-card" href={agent.href!} aria-label={label}>
       {body}
     </Link>
   );

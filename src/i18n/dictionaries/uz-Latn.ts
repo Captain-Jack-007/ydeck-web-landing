@@ -937,6 +937,7 @@ export const uzLatn: Dictionary = {
   "agents.planned": "Rejada",
   "agents.planned.text": "Hozircha mavjud emas. Ishga tayyor boʻlganda shu yerda paydo boʻladi.",
   "agents.card": "{name}: {status}",
+  "agents.open": "Ochish",
   "agents.sales-operator.text": "Ulangan biznes-kanallarda mijozlardan kelgan suhbatlarni jamoangiz nazorati ostida olib boradi.",
   "agents.desktop.text": "Hujjatlar, tadqiqotlar va ish maydoni materiallarini macOS va Windows da tahrirlanadigan taqdimotlarga aylantiradi.",
   "agents.report.name": "Report Agent",
