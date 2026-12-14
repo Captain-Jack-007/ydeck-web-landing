@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { Icon, IconSprite } from "@/components/console/IconSprite";
 import { WorkspaceTabsBar } from "@/components/console/WorkspaceTabsBar";
-import { SETTINGS_HREF, isSettingsPath, navLabelKey, settingsSections, visibleNav } from "@/components/console/nav";
+import { SettingsWindow } from "@/components/console/SettingsWindow";
+import { SETTINGS_HREF, isSettingsPath, navLabelKey, visibleNav } from "@/components/console/nav";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { resolveAgentStatus } from "@/src/lib/agent-status";
 import { workspaceDisplayName, workspaceInitials } from "@/src/lib/workspace-name";
@@ -14,6 +16,12 @@ import { useBilling } from "@/src/providers/billing-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
+/** Home, drawn under Settings when Settings is opened by its own address. */
+const HomeBehind = dynamic(() => import("@/components/workspace/HomeView").then((m) => m.HomeView));
+
+/** Where closing Settings goes back to, when Settings was opened by its own address. */
+const RETURN_KEY = "ydeck:settings-return";
+
 /**
  * The console shell.
  *
@@ -21,9 +29,11 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
  * as in a desktop app: Home is pinned first and each agent opens as a tab of
  * its own. Below the tabs, each tab has its own sidebar. Home's sidebar lists
  * Home and the agents; an agent's sidebar lists only that agent's sections
- * (AgentWorkspace). Settings (the account, the workspace and Desktop pages) is
- * a page of its own with its own sidebar, opened from the short profile menu
- * at the bottom of every sidebar, as Claude and ChatGPT do.
+ * (AgentWorkspace). Settings (the account, the workspace and Desktop pages)
+ * opens as a window over the page you are on, from the short profile menu at
+ * the bottom of every sidebar, as Claude's desktop app does: no tab, and
+ * closing it puts you back where you were. An address under Settings, such as
+ * a link to /settings/billing, opens the same window over Home.
  *
  * There is no top-bar search: there is no search endpoint, and a box that does
  * nothing is worse than no box.
@@ -37,9 +47,11 @@ export function AppShell({ children, agentNav }: {
   agentNav?: ReactNode;
 }) {
   const pathname = usePathname() ?? "";
+  const router = useRouter();
   const [sideOpen, setSideOpen] = useState(false);
   const [meOpen, setMeOpen] = useState(false);
-  const [settingsQuery, setSettingsQuery] = useState("");
+  /** The Settings section open in the window over this page, or null when it is closed. */
+  const [settingsAt, setSettingsAt] = useState<string | null>(null);
   const menuRef = useRef<HTMLButtonElement>(null);
   const meRef = useRef<HTMLDivElement>(null);
   const meBtnRef = useRef<HTMLButtonElement>(null);
@@ -50,7 +62,7 @@ export function AppShell({ children, agentNav }: {
   const { workspace, workspaces, selectWorkspace, permissions } = useWorkspace();
   const { summary } = useBilling();
   const { connections, status: channelsStatus, instagramEnabled, overview, error: channelsError } = useSalesOperatorChannels();
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   /** A navigation word in the person's language; one the dictionary does not have stays as written. */
   const word = (label: string | null | undefined) => {
     const key = navLabelKey(label);
@@ -61,7 +73,15 @@ export function AppShell({ children, agentNav }: {
   // Conversations a person still has to answer, from the overview endpoint.
   const waiting = overview?.waitingForManager ?? 0;
 
-  useEffect(() => { setSideOpen(false); setMeOpen(false); }, [pathname]);
+  useEffect(() => { setSideOpen(false); setMeOpen(false); setSettingsAt(null); }, [pathname]);
+
+  // Settings opened by its own address shows over Home; closing it goes back
+  // to the last console page outside Settings in this browser tab, or Home.
+  const settingsRoute = !agentNav && isSettingsPath(pathname);
+  useEffect(() => {
+    if (settingsRoute) return;
+    try { window.sessionStorage.setItem(RETURN_KEY, pathname); } catch { /* storage may be off */ }
+  }, [pathname, settingsRoute]);
 
   useEffect(() => {
     if (!sideOpen && !meOpen) return;
@@ -110,7 +130,9 @@ export function AppShell({ children, agentNav }: {
   const personName = user?.displayName?.trim() || email || t("shell.yourAccount");
   const wsName = workspaceDisplayName(workspace, user);
   const groups = visibleNav(permissions);
-  const isActive = (item: { href: string; match?: (pathname: string) => boolean }) => (item.match ? item.match(pathname) : pathname === item.href);
+  // Under the Settings window opened by its address, Home is the page behind it.
+  const navPath = settingsRoute ? "/workspace" : pathname;
+  const isActive = (item: { href: string; match?: (pathname: string) => boolean }) => (item.match ? item.match(navPath) : navPath === item.href);
 
   const homeNav = (
     <nav className="nav" aria-label={t("shell.navigation")}>
@@ -127,7 +149,7 @@ export function AppShell({ children, agentNav }: {
         const tool = group.tool!;
         const hasInbox = group.items.some((item) => item.href === "/sales-operator/conversations");
         return (
-          <Link key={tool.href} href={tool.href} aria-current={tool.match(pathname) ? "page" : undefined}>
+          <Link key={tool.href} href={tool.href} aria-current={tool.match(navPath) ? "page" : undefined}>
             <Icon name={tool.icon} />
             <span>{word(group.label)}</span>
             {hasInbox && waiting > 0
@@ -136,69 +158,43 @@ export function AppShell({ children, agentNav }: {
           </Link>
         );
       })}
-      <Link href="/agents" aria-current={pathname === "/agents" ? "page" : undefined}>
+      <Link href="/agents" aria-current={navPath === "/agents" ? "page" : undefined}>
         <Icon name="i-plus" />
         <span>{t("nav.addAgent")}</span>
       </Link>
     </nav>
   );
 
-  // Every page of Settings shares one sidebar: a search, who you are, then
-  // its sections in groups. Each section is a page of its own.
-  const query = settingsQuery.trim().toLocaleLowerCase(locale);
-  const settingsGroups = settingsSections(permissions)
-    .map((group) => ({
-      ...group,
-      items: query
-        ? group.items.filter((item) => (
-          [word(item.label), group.label ? word(group.label) : ""].some((text) => text.toLocaleLowerCase(locale).includes(query))
-        ))
-        : group.items,
-    }))
-    .filter((group) => group.items.length > 0);
-  const settingsNav = !agentNav && isSettingsPath(pathname) ? (
-    <>
-      <label className="set-search">
-        <Icon name="i-search" size={16} />
-        <input
-          type="search"
-          value={settingsQuery}
-          placeholder={t("settings.search")}
-          aria-label={t("settings.search")}
-          onChange={(event) => setSettingsQuery(event.target.value)}
-          onKeyDown={(event) => { if (event.key === "Escape" && settingsQuery) { event.stopPropagation(); setSettingsQuery(""); } }}
-        />
-      </label>
-      <Link className="set-me" href="/settings/profile" aria-current={pathname === "/settings/profile" ? "page" : undefined}>
-        <span className="me-av">{workspaceInitials(personName)}</span>
-        <span className="set-me__text">
-          <b>{personName}</b>
-          <small>{wsName} · {planName}</small>
-        </span>
-      </Link>
-      <nav className="nav" aria-label={t("nav.settings")}>
-        {settingsGroups.map((group, index) => (
-          <Fragment key={group.label ?? index}>
-            {group.label ? <h6>{word(group.label)}</h6> : null}
-            {group.items.map((item) => (
-              <Link key={item.href} href={item.href} aria-current={isActive(item) ? "page" : undefined}>
-                <Icon name={item.icon} />
-                <span>{word(item.label)}</span>
-              </Link>
-            ))}
-          </Fragment>
-        ))}
-        {settingsGroups.length === 0 ? <p className="set-none">{t("settings.searchEmpty")}</p> : null}
-      </nav>
-    </>
-  ) : null;
-  const ownNav = agentNav ?? settingsNav;
+  const ownNav = agentNav;
+
+  const openSettings = (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    setMeOpen(false);
+    // A new browser tab or window still opens Settings by its address.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    setSettingsAt(SETTINGS_HREF);
+  };
+  const closeSettings = () => {
+    if (settingsAt) {
+      setSettingsAt(null);
+      meBtnRef.current?.focus();
+      return;
+    }
+    let back = "/workspace";
+    try {
+      const saved = window.sessionStorage.getItem(RETURN_KEY);
+      // Only a console address of this site, never one from elsewhere.
+      if (saved && saved.startsWith("/") && !saved.startsWith("//") && !saved.includes("\\") && !isSettingsPath(saved)) back = saved;
+    } catch { /* storage may be off */ }
+    router.push(back);
+  };
+  const settingsOpen = settingsRoute || settingsAt !== null;
 
   return (
     <div className={`console${sideOpen ? " side-open" : ""}`}>
       <IconSprite />
 
-      <header className="top">
+      <header className="top" inert={settingsOpen}>
         <Link className="brand" href="/workspace" aria-label="ydeck home">
           <svg className="sym" aria-hidden><use href="#sym" /></svg>
           <svg className="wm" viewBox="-12 -40 538 180" aria-hidden><use href="#wm" /></svg>
@@ -220,7 +216,7 @@ export function AppShell({ children, agentNav }: {
         <WorkspaceTabsBar />
       </header>
 
-      <aside className={`side${ownNav ? " side--agent" : ""}`} aria-label={agentNav ? t("agentWorkspace.navigation") : settingsNav ? t("nav.settings") : t("shell.navigation")}>
+      <aside inert={settingsOpen} className={`side${ownNav ? " side--agent" : ""}`} aria-label={agentNav ? t("agentWorkspace.navigation") : t("shell.navigation")}>
         {ownNav ?? homeNav}
 
         <div className="me-wrap" ref={meRef}>
@@ -270,7 +266,7 @@ export function AppShell({ children, agentNav }: {
 
           <hr />
           {/* Everything else is on the Settings page, so this menu stays short. */}
-          <Link className="pi" href={SETTINGS_HREF} role="menuitem" aria-current={isSettingsPath(pathname) ? "page" : undefined}>
+          <Link className="pi" href={SETTINGS_HREF} role="menuitem" onClick={openSettings}>
             <Icon name="i-gear" />{t("nav.settings")}
           </Link>
           <hr />
@@ -282,9 +278,16 @@ export function AppShell({ children, agentNav }: {
 
       {sideOpen ? <div className="scrim" role="presentation" onMouseDown={() => setSideOpen(false)} /> : null}
 
-      <main className="view" tabIndex={-1}>
-        <div className="view-in">{children}</div>
+      <main className="view" tabIndex={-1} inert={settingsOpen}>
+        <div className="view-in">{settingsRoute ? <HomeBehind /> : children}</div>
       </main>
+
+      {/* Settings is a window over the page, not a page of its own. */}
+      {settingsRoute ? (
+        <SettingsWindow at={pathname} onClose={closeSettings}>{children}</SettingsWindow>
+      ) : settingsAt ? (
+        <SettingsWindow at={settingsAt} onGo={setSettingsAt} onClose={closeSettings} />
+      ) : null}
     </div>
   );
 }

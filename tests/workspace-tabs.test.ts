@@ -23,11 +23,14 @@ test("Home is the parent tab and an agent opens as one tab whatever section is o
   assert.equal(workflow?.kind, "agent");
   assert.equal(workflow?.id, leads?.id, "sections open inside the agent's tab, like a folder");
   assert.equal(tabFor("/settings/plans")?.id, tabFor("/settings/billing")?.id, "billing's pages share one tab");
-  // Settings is one tab, whichever of its pages is open.
+  // Settings has no tab: opened by its address, its window shows over Home.
   for (const path of ["/settings/profile", "/settings/general", "/settings/access", "/activity", "/desktop-portal", "/settings/devices"]) {
-    assert.equal(tabFor(path)?.id, "settings", path);
-    assert.equal(tabFor(path)?.kind, "settings", path);
+    assert.equal(tabFor(path)?.id, HOME_TAB_ID, path);
+    assert.equal(tabFor(path)?.href, "/workspace", path);
   }
+  const shown = openRoute(openRoute(INITIAL_TABS, "/sales-operator"), "/settings/billing");
+  assert.deepEqual(shown.tabs.map((tab) => tab.id), [HOME_TAB_ID, "agent:sales-operator"], "no tab is added");
+  assert.equal(shown.activeId, HOME_TAB_ID);
   assert.equal(tabFor("/agents")?.kind, "page");
   assert.equal(tabFor("https://evil.example/x"), null);
   assert.equal(tabFor("//evil.example/x"), null);
@@ -48,11 +51,11 @@ test("opening remembers where an agent's tab was, and reuses it", () => {
 test("closing shows the neighbour, Home cannot be closed, and other tabs can be closed at once", () => {
   let state = openRoute(INITIAL_TABS, "/sales-operator");
   state = openRoute(state, "/agents");
-  state = openRoute(state, "/settings/billing");
+  state = openRoute(state, "/integrations");
   state = openRoute(state, "/agents");
   const middle = closeTab(state, "page:/agents");
-  assert.equal(middle.go, "/settings/billing", "the right neighbour opens");
-  const last = closeTab(middle.state, "settings");
+  assert.equal(middle.go, "/integrations", "the right neighbour opens");
+  const last = closeTab(middle.state, "page:/integrations");
   assert.equal(last.go, "/sales-operator", "the left one when it was last");
   const inactive = closeTab(state, "agent:sales-operator");
   assert.equal(inactive.go, null, "closing a background tab changes nothing on screen");

@@ -9,7 +9,7 @@ const read = (path: string) => readFile(new URL(`../${path}`, import.meta.url), 
 
 test("the top bar holds the open tabs, and the page below brings the one heading", async () => {
   const shell = await read("components/console/AppShell.tsx");
-  const top = shell.slice(shell.indexOf('<header className="top">'), shell.indexOf("</header>"));
+  const top = shell.slice(shell.indexOf('<header className="top"'), shell.indexOf("</header>"));
   assert.match(top, /<WorkspaceTabsBar \/>/, "the tabs are part of the top bar");
   assert.doesNotMatch(shell, /<h1/, "a title in the bar repeated the tab and the page heading");
 
@@ -63,8 +63,9 @@ test("the tab bar's + opens a choice of agents and pages, not Home again", async
   assert.ok(!hrefs.includes("/workspace"), "Home is pinned and always open");
   assert.ok(hrefs.includes("/sales-operator"), "the Sales Agent is offered as one tool");
   assert.ok(!hrefs.some((href) => href.startsWith("/sales-operator/")), "its sections open inside the tool");
-  assert.ok(hrefs.includes("/agents") && hrefs.includes("/settings/billing"));
-  assert.ok(hrefs.includes("/activity"), "finished pages are always offered");
+  assert.ok(hrefs.includes("/agents"));
+  // Settings opens as a window from the profile menu, never as a tab.
+  assert.ok(!hrefs.some((href) => isSettingsPath(href)), "no Settings section is offered as a tab");
   const bar = await read("components/console/WorkspaceTabsBar.tsx");
   assert.doesNotMatch(bar, /className="wtabs-new" href=/, "+ is a button with a menu, not a link to Home");
 });
@@ -73,15 +74,15 @@ test("inside an agent, its own sidebar replaces the workspace's", async () => {
   const shell = await read("components/console/AppShell.tsx");
   // Home's own list shows only when no agent sidebar is given; Home's list
   // holds no workspace or Desktop pages, which live in the profile menu.
-  assert.match(shell, /const ownNav = agentNav \?\? settingsNav/);
+  assert.match(shell, /const ownNav = agentNav;/);
   assert.match(shell, /\{ownNav \?\? homeNav\}/);
   assert.match(shell, /const groups = visibleNav\(permissions\)/);
   const home = shell.slice(shell.indexOf("const homeNav"), shell.indexOf("return (", shell.indexOf("const homeNav")));
   assert.match(home, /!group\.tool && !group\.place/, "Settings pages stay out of Home's list");
   // The tab bar spans the window above every sidebar, with Home pinned first.
-  const top = shell.slice(shell.indexOf('<header className="top">'), shell.indexOf("</header>"));
+  const top = shell.slice(shell.indexOf('<header className="top"'), shell.indexOf("</header>"));
   assert.ok(top.indexOf("<WorkspaceTabsBar />") > top.indexOf('className="brand"'), "the logo, then the tabs");
-  assert.ok(shell.indexOf('<header className="top">') < shell.indexOf("<aside"), "the tab bar sits above the sidebar");
+  assert.ok(shell.indexOf('<header className="top"') < shell.indexOf("<aside"), "the tab bar sits above the sidebar");
   assert.match(await read("src/lib/workspace-tabs.ts"), /HOME_HREF = "\/workspace"/, "Home is always a tab away");
   // The profile button sits at the foot of whichever sidebar is shown.
   const side = shell.slice(shell.indexOf("<aside"), shell.indexOf("</aside>"));
@@ -101,12 +102,22 @@ test("inside an agent, its own sidebar replaces the workspace's", async () => {
   }
 });
 
-test("Settings is a page of its own, and the profile menu stays short", async () => {
+test("Settings opens as a window over the page, and the profile menu stays short", async () => {
   const shell = await read("components/console/AppShell.tsx");
-  // Every Settings page gets the Settings sidebar instead of Home's.
-  assert.match(shell, /isSettingsPath\(pathname\)/);
-  assert.match(shell, /settingsSections\(permissions\)/);
-  assert.match(shell, /\{ownNav \?\? homeNav\}/);
+  // The profile menu opens the window over the page you are on: no address, no tab.
+  assert.match(shell, /onClick=\{openSettings\}/);
+  assert.match(shell, /setSettingsAt\(SETTINGS_HREF\)/);
+  assert.match(shell, /<SettingsWindow at=\{settingsAt\} onGo=\{setSettingsAt\} onClose=\{closeSettings\} \/>/);
+  // A Settings address opens the same window over Home, and closing goes back.
+  assert.match(shell, /const settingsRoute = !agentNav && isSettingsPath\(pathname\)/);
+  assert.match(shell, /settingsRoute \? <HomeBehind \/> : children/);
+  assert.match(shell, /<SettingsWindow at=\{pathname\} onClose=\{closeSettings\}>\{children\}<\/SettingsWindow>/);
+  assert.match(shell, /router\.push\(back\)/);
+  // Nothing behind the window can be reached while it is open.
+  for (const part of ['<header className="top" inert={settingsOpen}>', "<aside inert={settingsOpen}", '<main className="view" tabIndex={-1} inert={settingsOpen}>']) {
+    assert.ok(shell.includes(part), part);
+  }
+  assert.doesNotMatch(shell, /settingsNav/, "Settings no longer takes over the sidebar");
   for (const path of ["/settings/profile", "/settings/general", "/settings/access", "/settings/plans", "/activity", "/desktop-portal", "/settings/devices"]) {
     assert.ok(isSettingsPath(path), path);
   }
@@ -138,7 +149,7 @@ test("The profile menu floats outside the sidebar, so its edge never cuts it", a
   assert.match(css, /\.console \.side \{[^}]*overflow-x: hidden;/, "the sidebar never scrolls sideways");
 });
 
-test("Settings' sidebar has a search, the account, then sections in groups", async () => {
+test("The Settings window has a search, the account, then sections in groups", async () => {
   // Settings opens on General, which has no heading; the rest come in groups, privacy last.
   assert.equal(SETTINGS_HREF, "/settings/general");
   const sections = settingsSections(["workspace.billing.read", "workspace.members.read", "workspace.audit.read"]);
@@ -146,12 +157,26 @@ test("Settings' sidebar has a search, the account, then sections in groups", asy
   assert.deepEqual(sections[0].items.map((item) => item.href), ["/settings/general"]);
   assert.deepEqual(sections.slice(1).map((group) => group.label), ["Your account", "Workspace", "Desktop", "Privacy and data"]);
   assert.deepEqual(sections.at(-1)!.items.map((item) => item.href), ["/settings/account"]);
-  const shell = await read("components/console/AppShell.tsx");
-  const nav = shell.slice(shell.indexOf("const settingsNav"), shell.indexOf("const ownNav"));
-  assert.match(nav, /className="set-search"/);
-  assert.match(nav, /type="search"/);
-  assert.match(nav, /className="set-me" href="\/settings\/profile"/);
-  assert.match(nav, /settingsGroups\.length === 0/);
+  const win = await read("components/console/SettingsWindow.tsx");
+  assert.match(win, /role="dialog"/);
+  assert.match(win, /aria-modal="true"/);
+  assert.match(win, /event\.key !== "Escape"/, "Escape closes it");
+  assert.match(win, /className="setw-backdrop"[^>]*onMouseDown=\{onClose\}/, "a click outside closes it");
+  assert.match(win, /className="icon-btn setw-close"/, "and so does its close button");
+  const side = win.slice(win.indexOf('<aside className="setw-side">'), win.indexOf("</aside>"));
+  assert.ok(side.indexOf('className="set-search"') < side.indexOf('className="set-me"'), "the search, then the account");
+  assert.ok(side.indexOf('className="set-me"') < side.indexOf("<nav"), "then the sections");
+  assert.match(side, /type="search"/);
+  assert.match(side, /groups\.length === 0/);
+  assert.match(win, /settingsSections\(permissions\)/);
+  // Every section the list offers can be shown in the window.
+  const { SETTINGS_SECTION_PATHS } = await import("@/components/console/settings-sections");
+  for (const group of settingsSections(["workspace.billing.read", "workspace.members.read", "workspace.audit.read"])) {
+    for (const item of group.items) assert.ok(SETTINGS_SECTION_PATHS.includes(item.href), item.href);
+  }
+  const css = await read("app/console.css");
+  assert.match(css, /\.console \.setw-layer \{ position: fixed; inset: 0;/);
+  assert.match(css, /@media \(max-width: 720px\) \{\n  \.console \.setw-layer \{ padding: 0; \}/, "full screen on a phone");
 });
 
 test("an agent's sidebar lists its pages flat, with its setup under one heading", async () => {

@@ -48,9 +48,9 @@ export type NavTool = { href: string; icon: string; match: (pathname: string) =>
 
 /**
  * Where a group shows. "side" groups are Home's sidebar. "settings" groups are
- * the Settings page's own sidebar (account, workspace and Desktop pages), which
- * the profile menu opens, as Claude and ChatGPT keep settings on a page of
- * their own. "catalogue" is the agents catalogue, reached from "Add an agent".
+ * the section list of the Settings window (account, workspace and Desktop
+ * pages), which the profile menu opens over the page you are on, as Claude's
+ * desktop app does. "catalogue" is the agents catalogue, reached from "Add an agent".
  */
 export type NavPlace = "side" | "settings" | "catalogue";
 
@@ -180,7 +180,7 @@ export function settingsSections(permissions: readonly string[] = []): NavGroup[
 /** Where the profile menu's "Settings" goes. */
 export const SETTINGS_HREF = "/settings/general";
 
-/** True on every page of Settings, which shows the Settings sidebar instead of Home's. */
+/** True on every address of Settings, which opens the Settings window over Home. */
 export function isSettingsPath(pathname: string): boolean {
   if (pathname === "/settings" || pathname.startsWith("/settings/")) return true;
   return NAV.some((group) => group.place === "settings" && group.items.some((item) => (
@@ -294,11 +294,13 @@ export type NewTabChoice = { href: string; label: string; icon: string; group: s
  */
 export function newTabChoices(permissions: readonly string[] = []): NewTabChoice[] {
   return visibleNav(permissions).flatMap((group): NewTabChoice[] => {
+    // Settings opens as a window from the profile menu, never as a tab.
+    if (group.place === "settings") return [];
     if (group.tool) {
       return [{ href: group.tool.href, label: group.label ?? "", icon: group.tool.icon, group: null, agent: true }];
     }
     return group.items
       .filter((item) => item.href !== "/workspace")
-      .map((item) => ({ href: item.href, label: item.label, icon: item.icon, group: group.label ?? (group.place === "settings" ? "Settings" : null), agent: false }));
+      .map((item) => ({ href: item.href, label: item.label, icon: item.icon, group: group.label ?? null, agent: false }));
   });
 }
