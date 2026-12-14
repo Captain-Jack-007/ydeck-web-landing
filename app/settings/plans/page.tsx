@@ -16,6 +16,8 @@ export default function PlansPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   function formatEntitlementName(value: string) {
+    // Product names the raw key doesn't spell. Every plan includes Sales Agent.
+    if (value === "sales_operator") return "Sales Agent";
     return value.replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
   }
 

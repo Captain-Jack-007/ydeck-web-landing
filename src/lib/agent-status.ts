@@ -130,14 +130,16 @@ export function groupDevices<T extends { name?: string | null; status?: string; 
  */
 export type AddSalesAgentRefusal = {
   message: MessageKey;
-  next: "plans" | "contact" | "owner" | "retry";
+  next: "contact" | "owner" | "retry";
 };
 
 export function resolveAddSalesAgentRefusal(code: string | null | undefined, status?: number): AddSalesAgentRefusal {
   switch (code) {
+    // Every plan includes Sales Agent, so a refusal over the plan can only mean
+    // it isn't turned on for this workspace yet: the same answer as "not open".
     case "SALES_OPERATOR_ENTITLEMENT_REQUIRED":
     case "ENTITLEMENT_REQUIRED":
-      return { message: "addAgent.error.plan", next: "plans" };
+    case "AGENT_LICENSE_REQUIRED":
     case "SALES_OPERATOR_FEATURE_DISABLED":
     case "FEATURE_FLAG_DISABLED":
     case "SALES_OPERATOR_RELEASE_UNAVAILABLE":
