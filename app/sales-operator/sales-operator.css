@@ -756,27 +756,6 @@
 .console .so-workflow__attention b { font-size: 20px; }
 
 
-/* The tool, laid out like the Desktop's Sales Operator workspace: the page's
-   heading names the agent and its state, then its sections on the left as a
-   quiet list beside the open section. */
-.console .so-tool { display: grid; gap: 20px; }
-.console .so-tool__head { display: flex; align-items: center; gap: 12px; }
-.console .so-tool__mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--sel); color: var(--blue-ink); flex: none; }
-.console .so-tool__title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.console .so-tool__title h1 { margin: 0; font-size: 24px; font-weight: 750; letter-spacing: -0.02em; line-height: 1.2; }
-.console .so-tool__shell { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 24px; align-items: start; }
-.console .so-tool__nav { position: sticky; top: 0; display: grid; gap: 2px; }
-.console .so-tool__nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; color: var(--muted); font-weight: 600; font-size: 13.5px; text-decoration: none; }
-.console .so-tool__nav a:hover { background: var(--hover); color: var(--fg); }
-.console .so-tool__nav a[aria-current="page"] { background: var(--sel); color: var(--fg); }
-.console .so-tool__main { min-width: 0; }
-/* What to do next when the workflow cannot show: one row, one primary action. */
-@media (max-width: 960px) {
-  .console .so-tool__shell { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .console .so-tool__nav { position: static; display: flex; overflow-x: auto; }
-  .console .so-tool__nav a { white-space: nowrap; }
-}
-
 /* A link drawn as a primary button keeps its light text inside the console,
    whose plain link colour is for text links and was dark on the dark button. */
 .console a.account-button--primary,

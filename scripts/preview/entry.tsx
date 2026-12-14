@@ -19,6 +19,7 @@ import { AppShell } from "@/components/console/AppShell";
 import { HomeView } from "@/components/workspace/HomeView";
 import { SalesOperatorShell } from "@/components/sales-operator/SalesOperatorShell";
 import { SalesWorkflowView } from "@/components/sales-operator/SalesWorkflowView";
+import { AgentSetupView } from "@/components/sales-operator/AgentSetupView";
 import { AgentsPage } from "@/components/console/AgentsPage";
 import ChannelsRoute from "@/app/sales-operator/channels/page";
 import MembersRoute from "@/app/settings/access/page";
@@ -56,9 +57,9 @@ const WORKFLOW = {
     schemaVersion: 1,
     steps: [
       { id: "connect_channel", kind: "setup", section: "channels", check: "channel_connected", title: t3("Connect a channel") },
-      { id: "learn", kind: "setup", section: "setup", check: "learning_done", title: t3("Teach the agent your business") },
-      { id: "money", kind: "setup", section: "setup", check: "money_facts_confirmed", title: t3("Confirm prices and payment terms") },
-      { id: "test", kind: "setup", section: "setup", check: "tested", title: t3("Test a conversation") },
+      { id: "learn_business", kind: "setup", section: "setup", check: "learning_done", title: t3("Teach the agent your business") },
+      { id: "confirm_prices", kind: "setup", section: "setup", check: "money_facts_confirmed", title: t3("Confirm prices and payment terms") },
+      { id: "test_agent", kind: "setup", section: "setup", check: "tested", title: t3("Test a conversation") },
       { id: "new", kind: "stage", section: "leads", statuses: ["new"], title: t3("New") },
       { id: "qualified", kind: "stage", section: "leads", statuses: ["qualified"], title: t3("Qualified") },
       { id: "negotiating", kind: "stage", section: "leads", statuses: ["negotiating"], title: t3("Negotiating") },
@@ -67,12 +68,12 @@ const WORKFLOW = {
     ],
   },
   progress: {
-    phase: "setup", current: "money", setupDone: 2, setupTotal: 4, openItems: 17,
+    phase: "setup", current: "confirm_prices", setupDone: 2, setupTotal: 4, openItems: 17,
     steps: [
       { id: "connect_channel", kind: "setup", section: "channels", state: "done" },
-      { id: "learn", kind: "setup", section: "setup", state: "done" },
-      { id: "money", kind: "setup", section: "setup", state: "current" },
-      { id: "test", kind: "setup", section: "setup", state: "todo" },
+      { id: "learn_business", kind: "setup", section: "setup", state: "done" },
+      { id: "confirm_prices", kind: "setup", section: "setup", state: "current" },
+      { id: "test_agent", kind: "setup", section: "setup", state: "todo" },
       { id: "new", kind: "stage", section: "leads", count: 9, outcome: null },
       { id: "qualified", kind: "stage", section: "leads", count: 5, outcome: null },
       { id: "negotiating", kind: "stage", section: "leads", count: 3, outcome: null },
@@ -82,6 +83,65 @@ const WORKFLOW = {
   },
   attention: { needsAttention: 3, activeHandoffs: 1, followUpsWaiting: 2 },
   runtime: { status: "running", autoReplyEnabled: true },
+};
+
+/* Company knowledge and settings: a small furniture shop, sample text only. */
+const AGO = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+const texts = (en: string) => ({ en, ru: en, "uz-Latn": en, "uz-Cyrl": en });
+const SOURCES = [
+  ["src_1", "Instagram profile", "instagram", "ready", "approved", "active", 2],
+  ["src_2", "Price list", "file", "needs_review", "pending_review", "active", 1],
+  ["src_3", "Delivery and returns", "qa", "ready", "approved", "active", 4],
+].map(([id, title, sourceType, state, approvalStatus, activeState, days]) => ({
+  id, title, sourceType, sourceFormat: sourceType === "file" ? "xlsx" : "text", state, sourceVersion: 1, contentHash: null,
+  extractionStatus: state === "needs_review" ? "ready" : "ready", approvalStatus, activeState, file: null, pageCount: 1, chunkCount: 3,
+  companyExtraction: null, processingError: null, approvedAt: approvalStatus === "approved" ? AGO(Number(days)) : null,
+  processedAt: AGO(Number(days)), disabledAt: null, lastIndexedAt: AGO(Number(days)), createdAt: AGO(Number(days)), updatedAt: AGO(Number(days)),
+}));
+const fact = (id: string, value: string, topic: string, risk: string, status: string, approvedBy: string | null) => ({
+  id, sourceId: "src_1", sourceType: "instagram", category: topic, key: id, value, confidence: 0.9, status, topic, risk,
+  approvedBy, autoApprovalRule: approvedBy === "auto" ? "own_profile_low_risk" : null, approvedAt: status === "approved" ? AGO(2) : null, updatedAt: AGO(2),
+});
+const FACTS = [
+  fact("f1", "Oak dining table, 160 cm: 4 200 000 UZS", "prices", "money", "proposed", null),
+  fact("f2", "Free delivery in Tashkent on orders over 3 000 000 UZS", "delivery", "money", "proposed", null),
+  fact("f3", "Payment by cash, Click or Payme", "payment", "money", "proposed", null),
+  fact("f4", "Showroom open Mon to Sat, 10:00 to 19:00", "hours", "low", "approved", "auto"),
+  fact("f5", "Chairs come in oak, walnut and white", "products", "low", "approved", "auto"),
+];
+const READINESS = {
+  score: 50,
+  items: [
+    { key: "channel_connected", done: true, weight: 25, action: "connect_channel", required: true, detail: { connected: 1 } },
+    { key: "learning_done", done: true, weight: 25, action: "start_learning", required: true, detail: { state: "done", sourcesRead: 3, progress: 100 } },
+    { key: "money_facts_confirmed", done: false, weight: 25, action: "confirm_facts", required: true, detail: { toConfirm: 3 } },
+    { key: "tested", done: false, weight: 25, action: "open_test_chat", required: true, detail: { sent: 1, needed: 3 } },
+  ],
+  optional: [
+    { key: "tone", done: false, usingDefault: true, action: "set_tone" },
+    { key: "business_basics", done: true, usingDefault: false, action: "set_hours" },
+    { key: "holding_message", done: false, usingDefault: true, action: "set_holding" },
+  ],
+  testChat: { limit: 50, used: 1, remaining: 49, resetsAt: AGO(-1) },
+};
+const BEHAVIOUR = {
+  tonePreset: "friendly", customInstructions: "", customInstructionsMaxLength: 2000, replyLanguages: ["uz", "ru"],
+  timezone: "Asia/Tashkent", businessHours: null, hoursNote: "Mon to Sat, 10:00 to 19:00", hoursChangedElsewhere: false,
+  handoff: { complaintEscalation: true, maximumQuestionsBeforeHandoff: 4 },
+  holdingMessage: { enabled: true, texts: texts("Thank you, we will answer you shortly."), automatic: [], personTexts: texts("A manager will reply to you soon."), personAutomatic: [] },
+  beforeFlagging: { askClarifyingQuestion: true, askForContact: true },
+  autoApproveLowRisk: true, learnFromTeamReplies: true,
+  willBuyCheckIn: { enabled: false, texts: texts("Are you still interested?"), automatic: [] },
+  templates: {
+    greeting: { ...texts("Hello! How can we help?"), automatic: [] },
+    disclosure: { ...texts("You are chatting with our assistant."), automatic: [] },
+    outOfHours: { ...texts("We are closed now and will reply in the morning."), automatic: [] },
+  },
+  revision: 3,
+};
+const CONFIGURATION = {
+  configuration: { businessProfile: { companyName: "Oslo Furniture", languages: ["uz", "ru"] }, behavior: {}, handoff: {} },
+  completedSteps: [], launchedAt: null, revision: 2,
 };
 
 type Answer = unknown | { __status: number; __body: unknown };
@@ -121,6 +181,13 @@ function answerFor(pathname: string): Answer {
   if (pathname.includes("/invoices")) return merged.invoices;
   if (pathname.endsWith("/sales-operator/channels")) return merged.channels;
   if (pathname.endsWith("/sales-operator/workflow")) return merged.workflow ?? noRoute;
+  if (merged.workflow && !(merged.workflow as { __status?: number }).__status) {
+    if (pathname.endsWith("/agent-setup/readiness")) return READINESS;
+    if (pathname.endsWith("/agent-setup/behaviour")) return BEHAVIOUR;
+    if (pathname.endsWith("/sales-operator/knowledge")) return { sources: SOURCES };
+    if (pathname.endsWith("/company-knowledge/facts")) return { facts: FACTS };
+    if (pathname.endsWith("/sales-operator/configuration")) return CONFIGURATION;
+  }
   if (pathname.includes("/sales-operator/")) return merged.channels && (merged.channels as { __status?: number }).__status ? merged.channels : {};
   return {};
 }
@@ -149,6 +216,8 @@ const ROUTES: Record<string, () => ReactNode> = {
   "/workspace": () => <AppShell><HomeView /></AppShell>,
   "/sales-operator": () => <SalesOperatorShell><SalesWorkflowView /></SalesOperatorShell>,
   "/sales-operator/channels": () => <SalesOperatorShell><ChannelsRoute /></SalesOperatorShell>,
+  "/sales-operator/knowledge": () => <SalesOperatorShell><AgentSetupView part="knowledge" /></SalesOperatorShell>,
+  "/sales-operator/agent": () => <SalesOperatorShell><AgentSetupView part="settings" /></SalesOperatorShell>,
   "/agents": () => <AppShell><AgentsPage /></AppShell>,
   "/settings/access": () => <AppShell><MembersRoute /></AppShell>,
   "/settings/billing": () => <AppShell><BillingRoute /></AppShell>,

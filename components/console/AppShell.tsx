@@ -32,7 +32,15 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
  * menu only, and each page brings its own top-level heading. The mock still has a title in
  * the bar, so the diff gate against it reports the bar as changed.
  */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, agentNav }: {
+  children: ReactNode;
+  /**
+   * Inside an agent, its own navigation takes the sidebar's place: the agent
+   * is a workspace of its own, opened as a tab, and the workspace's pages stay
+   * one click away in the tab bar (Home is pinned first). See AgentWorkspace.
+   */
+  agentNav?: ReactNode;
+}) {
   const pathname = usePathname() ?? "";
   const [sideOpen, setSideOpen] = useState(false);
   const [wsOpen, setWsOpen] = useState(false);
@@ -90,12 +98,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className={`console${sideOpen ? " side-open" : ""}`}>
       <IconSprite />
 
-      <aside className="side" aria-label={t("shell.navigation")}>
+      <aside className={`side${agentNav ? " side--agent" : ""}`} aria-label={agentNav ? t("agentWorkspace.navigation") : t("shell.navigation")}>
         <Link className="brand" href="/workspace" aria-label="ydeck home">
           <svg className="sym" aria-hidden><use href="#sym" /></svg>
           <svg className="wm" viewBox="-12 -40 538 180" aria-hidden><use href="#wm" /></svg>
         </Link>
 
+        {agentNav ?? (
+          <>
         <div className="ws-wrap" ref={wsRef}>
           <button
             className="ws"
@@ -175,6 +185,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           ))}
         </nav>
+          </>
+        )}
 
         <div className="side-foot">
           <b><span className={`dot ${agent.tone}`} />{t("status.line", { status: t(agent.label) })}</b>
