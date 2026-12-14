@@ -16,8 +16,8 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
  * Sales Agent opened as one tool, laid out like the Desktop app's Sales
  * Operator workspace.
  *
- * It opens as one tab in the bar of open tabs, like a folder. Inside, a header
- * names the agent and its state, and the agent's sections (workflow,
+ * It opens as one tab in the bar of open tabs, like a folder. Inside, the
+ * page's heading names the agent and its state, and the agent's sections (workflow,
  * conversations, leads, channels, agent setup) are a list on the left with the
  * open section beside it, as in the Desktop's `sales-operator__shell`. Each
  * section keeps the flag and permission it had in the sidebar, so nothing
@@ -39,16 +39,15 @@ export function SalesOperatorShell({ children }: { children: ReactNode }) {
   return (
     <AppShell>
       <div className="so-tool">
+        {/* The page's one heading, with the agent's state beside it in words.
+            What the state means is in the sidebar and in the section below,
+            so it is not said a third time here. */}
         <header className="so-tool__head">
-          <span className="so-tool__mark" aria-hidden><Icon name="i-agent" size={20} /></span>
-          <div className="so-tool__id">
-            <small>{t("salesTool.kind")}</small>
-            <b>{t("nav.group.salesAgent")}</b>
+          <span className="so-tool__mark" aria-hidden><Icon name="i-agent" size={18} /></span>
+          <div className="so-tool__title">
+            <h1>{t("nav.group.salesAgent")}</h1>
+            <span className={`pill ${agent.tone}`} title={t(agent.detail)}>{t(agent.label)}</span>
           </div>
-          <span className="so-tool__state" title={t(agent.detail)}>
-            <span className={`dot ${agent.tone}`} aria-hidden />
-            {t(agent.label)}
-          </span>
         </header>
 
         <div className="so-tool__shell">

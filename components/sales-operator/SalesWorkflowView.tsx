@@ -5,7 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
 import { YDeckApiError } from "@/src/api/client";
 import { getSalesWorkflow, packageText, sectionHref, type SalesWorkflow } from "@/src/api/sales-operator/workflow";
+import { isSalesAgentNotAdded } from "@/src/lib/agent-status";
 import { useI18n } from "@/src/providers/i18n-provider";
+import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
 /**
@@ -19,6 +21,10 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
 export function SalesWorkflowView() {
   const { workspace } = useWorkspace();
   const { t, tn, locale } = useI18n();
+  // The channels route is the authority on whether the agent is added; the
+  // workflow route may not exist yet on an older server.
+  const { status: channelsStatus, error: channelsError } = useSalesOperatorChannels();
+  const agentNotAdded = channelsStatus === "error" && isSalesAgentNotAdded(channelsError?.code);
   const workspaceId = workspace?.id ?? null;
   const [workflow, setWorkflow] = useState<SalesWorkflow | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "notInstalled" | "unavailable">("loading");
@@ -44,20 +50,21 @@ export function SalesWorkflowView() {
 
   if (status === "loading") return <div className="card so-workflow" aria-busy="true" aria-label={t("salesWorkflow.loading")} />;
 
-  if (status !== "ready" || !workflow) {
-    // An older server has no workflow yet, and a workspace may not have the agent:
-    // the tool's other sections still work, so this says where to go instead.
-    const notInstalled = status === "notInstalled";
+  if (agentNotAdded || status !== "ready" || !workflow) {
+    // A workspace may not have the agent, and an older server has no workflow
+    // yet. Either way this is the one thing to do on the page, so it is the
+    // primary action, in a compact row rather than a page-wide empty card.
+    const notInstalled = agentNotAdded || status === "notInstalled";
     return (
-      <div className="card">
-        <div className="empty">
-          <div className="empty-mark"><Icon name="i-agent" /></div>
-          <b>{t(notInstalled ? "salesWorkflow.notInstalled.title" : "salesWorkflow.unavailable.title")}</b>
+      <div className="card so-next">
+        <span className="so-next__mark" aria-hidden><Icon name={notInstalled ? "i-agent" : "i-chan"} /></span>
+        <div className="so-next__copy">
+          <h2>{t(notInstalled ? "salesWorkflow.notInstalled.title" : "salesWorkflow.unavailable.title")}</h2>
           <p>{t(notInstalled ? "salesWorkflow.notInstalled.text" : "salesWorkflow.unavailable.text")}</p>
-          <Link className="btn" href={notInstalled ? "/agents" : "/sales-operator/channels"}>
-            {t(notInstalled ? "salesWorkflow.notInstalled.action" : "salesWorkflow.unavailable.action")}
-          </Link>
         </div>
+        <Link className="btn primary" href={notInstalled ? "/agents" : "/sales-operator/channels"}>
+          {t(notInstalled ? "salesWorkflow.notInstalled.action" : "salesWorkflow.unavailable.action")}
+        </Link>
       </div>
     );
   }

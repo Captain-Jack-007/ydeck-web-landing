@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, IconSprite } from "@/components/console/IconSprite";
 import { WorkspaceTabsBar } from "@/components/console/WorkspaceTabsBar";
-import { groupFor, navLabelKey, titleFor, visibleNav } from "@/components/console/nav";
+import { navLabelKey, visibleNav } from "@/components/console/nav";
 import { LOCALES, LOCALE_NAMES } from "@/src/i18n/locales";
 import { useFeatures } from "@/src/providers/features-provider";
 import { useI18n } from "@/src/providers/i18n-provider";
@@ -27,6 +27,10 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
  * The one element deliberately absent is the top-bar search. There is no search
  * endpoint, and a box that does nothing is worse than no box; the diff gate
  * excludes that region.
+ *
+ * Since the console redesign the top bar holds the open tabs and the account
+ * menu only, and each page brings its own top-level heading. The mock still has a title in
+ * the bar, so the diff gate against it reports the bar as changed.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "";
@@ -193,10 +197,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Icon name={sideOpen ? "i-x" : "i-menu"} />
           </button>
 
-          <div>
-            <div className="crumb">{word(groupFor(pathname))}</div>
-            <h1>{word(titleFor(pathname))}</h1>
-          </div>
+          {/* The open tabs are the bar: they say where you are, and the page
+              below has the one heading. A title here repeated the tab and the
+              page heading on every screen. */}
+          <WorkspaceTabsBar />
 
           <div className="top-end">
             <div className="um-wrap" ref={meRef}>
@@ -248,8 +252,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </header>
-
-        <WorkspaceTabsBar />
 
         <main className="view" tabIndex={-1}>
           <div className="view-in">{children}</div>

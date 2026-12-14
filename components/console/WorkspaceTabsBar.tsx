@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Icon } from "@/components/console/IconSprite";
-import { NAV, groupFor, navLabelKey, titleFor } from "@/components/console/nav";
+import { NAV, groupFor, navLabelKey, newTabChoices, titleFor } from "@/components/console/nav";
+import { useFeatures } from "@/src/providers/features-provider";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 import {
@@ -16,6 +17,7 @@ import {
   moveTab,
   openRoute,
   parseSavedTabs,
+  tabFor,
   tabsStorageKey,
   type WorkspaceTab,
   type WorkspaceTabsState,
@@ -25,8 +27,8 @@ import {
  * The bar of open tabs above every console page, ported from the Desktop app's
  * WorkspaceTabsBar.
  *
- * Home is the parent workflow and is pinned first. Opening an agent or a page
- * opens it as a tab, like a folder; an agent's tab keeps whichever of its
+ * It sits in the console's top bar. Home is the parent workflow and is pinned
+ * first. Opening an agent or a page opens it as a tab, like a folder; an agent's tab keeps whichever of its
  * sections you were in. Tabs can be closed, dragged into another order and
  * found from the list on the right, and they are kept per workspace in this
  * browser, so they are still there after a reload.
@@ -34,7 +36,8 @@ import {
 export function WorkspaceTabsBar() {
   const pathname = usePathname() ?? HOME_HREF;
   const router = useRouter();
-  const { workspace } = useWorkspace();
+  const { workspace, permissions } = useWorkspace();
+  const features = useFeatures();
   const { t } = useI18n();
   const workspaceId = workspace?.id ?? null;
   const [state, setState] = useState<WorkspaceTabsState>(INITIAL_TABS);
@@ -43,6 +46,11 @@ export function WorkspaceTabsBar() {
   const [query, setQuery] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const [newOpen, setNewOpen] = useState(false);
+  const [newLeft, setNewLeft] = useState(0);
+  const barRef = useRef<HTMLDivElement>(null);
+  const newBtnRef = useRef<HTMLButtonElement>(null);
+  const newPopRef = useRef<HTMLDivElement>(null);
 
   const word = (label: string | null | undefined) => {
     const key = navLabelKey(label);
@@ -84,12 +92,40 @@ export function WorkspaceTabsBar() {
     };
   }, [listOpen]);
 
+  // The "+" menu closes on Escape, on a click outside it, and on any page change.
+  useEffect(() => {
+    if (!newOpen) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setNewOpen(false); };
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (!newPopRef.current?.contains(target) && !newBtnRef.current?.contains(target)) setNewOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onClick);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onClick);
+    };
+  }, [newOpen]);
+
+  useEffect(() => { setNewOpen(false); }, [pathname]);
+
+  const toggleNew = () => {
+    // The menu is drawn outside the scrolling list of tabs, which would clip
+    // it, so it is placed under the button by hand.
+    const bar = barRef.current?.getBoundingClientRect();
+    const button = newBtnRef.current?.getBoundingClientRect();
+    if (bar && button) setNewLeft(Math.max(0, Math.min(button.left - bar.left, bar.width - 280)));
+    setListOpen(false);
+    setNewOpen((open) => !open);
+  };
+
   const display = (tab: WorkspaceTab) => {
     const path = tab.href;
     if (tab.kind === "home") return { title: t("nav.home"), meta: t("tabs.meta.home"), icon: "i-home" };
     if (tab.kind === "agent") {
       const group = NAV.find((candidate) => candidate.tool?.match(path));
-      return { title: word(group?.label ?? groupFor(path)), meta: word(titleFor(path)), icon: "i-folder" };
+      return { title: word(group?.label ?? groupFor(path)), meta: word(titleFor(path)), icon: "i-agent" };
     }
     const item = NAV.flatMap((group) => group.items).find((candidate) => (candidate.match ? candidate.match(path) : candidate.href === path));
     return { title: word(titleFor(path)), meta: word(groupFor(path)) || t("tabs.meta.page"), icon: item?.icon ?? "i-info" };
@@ -119,7 +155,7 @@ export function WorkspaceTabsBar() {
   }, [query, state.tabs, t]);
 
   return (
-    <div className="wtabs">
+    <div className="wtabs" ref={barRef}>
       <nav className="wtabs-list" aria-label={t("tabs.label")}>
         {state.tabs.map((tab, index) => {
           const shown = display(tab);
@@ -140,8 +176,9 @@ export function WorkspaceTabsBar() {
             >
               <Link className="wtab-main" href={tab.href} aria-current={active ? "page" : undefined} title={shown.meta ? `${shown.title} · ${shown.meta}` : shown.title}>
                 <Icon name={shown.icon} size={15} />
+                {/* The section an agent's tab is on shows in the tool's own
+                    list and in the tooltip; on the tab it repeated it. */}
                 <span className="wtab-label">{shown.title}</span>
-                {tab.kind === "agent" && shown.meta ? <span className="wtab-meta">{shown.meta}</span> : null}
               </Link>
               {pinned ? null : (
                 <button className="wtab-close" type="button" aria-label={t("tabs.close", { title: shown.title })} onClick={() => close(tab.id)}>
@@ -151,10 +188,47 @@ export function WorkspaceTabsBar() {
             </div>
           );
         })}
-        <Link className="wtabs-new" href={HOME_HREF} aria-label={t("tabs.new")} title={t("tabs.new")}>
+        {/* Every tab is one agent or page, so "+" opens a choice of what to
+            open in a new tab. It used to link to Home, which is already the
+            pinned first tab, so pressing it did nothing visible. */}
+        <button
+          ref={newBtnRef}
+          className="wtabs-new"
+          type="button"
+          aria-haspopup="true"
+          aria-expanded={newOpen}
+          aria-label={t("tabs.new")}
+          title={t("tabs.new")}
+          onClick={toggleNew}
+        >
           <Icon name="i-plus" size={15} />
-        </Link>
+        </button>
       </nav>
+
+      {newOpen ? (
+        <div ref={newPopRef} className="pop wtabs-newpop" role="menu" aria-label={t("tabs.new")} style={{ left: newLeft }}>
+          <div className="ph">{t("tabs.newHeading")}</div>
+          {newTabChoices(features, permissions).map((choice) => {
+            const target = tabFor(choice.href);
+            const open = target ? state.tabs.find((tab) => tab.id === target.id) : undefined;
+            return (
+              <Link
+                key={choice.href}
+                className="pi"
+                role="menuitem"
+                href={open?.href ?? choice.href}
+                onClick={() => setNewOpen(false)}
+              >
+                <Icon name={choice.icon} size={15} />
+                <span>
+                  {word(choice.label)}
+                  <small>{open ? t("tabs.alreadyOpen") : choice.agent ? t("tabs.meta.agent") : word(choice.group) || t("tabs.meta.page")}</small>
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      ) : null}
 
       <div className="wtabs-end" ref={listRef}>
         <button
@@ -164,7 +238,7 @@ export function WorkspaceTabsBar() {
           aria-expanded={listOpen}
           aria-label={t("tabs.search")}
           title={t("tabs.search")}
-          onClick={() => { setListOpen((open) => !open); setQuery(""); }}
+          onClick={() => { setListOpen((open) => !open); setQuery(""); setNewOpen(false); }}
         >
           <Icon name="i-chev" size={15} />
         </button>

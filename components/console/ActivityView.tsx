@@ -70,7 +70,7 @@ export function ActivityView() {
     <>
       <div className="page-h">
         <div>
-          <h2>{t("activity.title")}</h2>
+          <h1>{t("activity.title")}</h1>
           <p>{t("activity.subtitle")}</p>
         </div>
         <div className="end">

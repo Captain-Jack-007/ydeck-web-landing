@@ -72,7 +72,7 @@ export const NAV: NavGroup[] = [
       {
         href: "/sales-operator",
         label: "Workflow",
-        icon: "i-check",
+        icon: "i-flow",
         match: (p) => p === "/sales-operator",
       },
       {
@@ -245,4 +245,25 @@ const LABEL_KEYS: Record<string, MessageKey> = {
 /** The dictionary key for a navigation label, group heading, page title or breadcrumb. */
 export function navLabelKey(label: string | null | undefined): MessageKey | null {
   return (label && LABEL_KEYS[label]) || null;
+}
+
+/** Something the tab bar's "+" can open: an agent as one tool, or a page. */
+export type NewTabChoice = { href: string; label: string; icon: string; group: string | null; agent: boolean };
+
+/**
+ * What the tab bar's "+" offers, with the same flags and permissions as the
+ * sidebar. Home is left out: it is the pinned first tab and always open.
+ */
+export function newTabChoices(
+  features: FeatureFlags = FEATURES_OFF,
+  permissions: readonly string[] = [],
+): NewTabChoice[] {
+  return visibleNav(features, permissions).flatMap((group): NewTabChoice[] => {
+    if (group.tool) {
+      return [{ href: group.tool.href, label: group.label ?? "", icon: group.tool.icon, group: null, agent: true }];
+    }
+    return group.items
+      .filter((item) => item.href !== "/workspace")
+      .map((item) => ({ href: item.href, label: item.label, icon: item.icon, group: group.label ?? null, agent: false }));
+  });
 }
