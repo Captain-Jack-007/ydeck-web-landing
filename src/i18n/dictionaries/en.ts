@@ -945,6 +945,7 @@ export const en = {
   "agents.planned": "Planned",
   "agents.planned.text": "Not available yet. These appear here when they are ready to use.",
   "agents.card": "{name}: {status}",
+  "agents.open": "Open",
   "agents.sales-operator.text": "Handles incoming customer conversations on connected business channels, with your team in control.",
   "agents.desktop.text": "Turns documents, research, and workspace material into editable presentations on macOS and Windows.",
   "agents.report.name": "Report Agent",

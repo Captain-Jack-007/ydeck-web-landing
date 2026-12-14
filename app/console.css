@@ -641,3 +641,37 @@
 @media (prefers-reduced-motion: reduce) {
   .console .setw, .console .setw-backdrop { animation: none; }
 }
+
+/* Page sections, as on Agents and Integrations: a heading, a line under it,
+   then cards or rows. */
+.console .sec { margin-top: 26px; }
+.console .sec:first-of-type { margin-top: 4px; }
+.console .sec-h { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.console .sec-h h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.console .sec-h p { margin: 2px 0 0; color: var(--muted); font-size: 13px; max-width: 70ch; }
+.console .sec-h .end { margin-left: auto; }
+.console .sec-wait { padding: 18px; color: var(--muted); }
+
+/* Agent cards: icon and status on top, name and what it does, then where it
+   stands and a way in. Planned agents are quieter and lead nowhere. */
+.console .agent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.console .agent-card { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; color: var(--fg); text-decoration: none; min-height: 168px; transition: border-color .15s, box-shadow .15s; }
+.console a.agent-card:hover { border-color: var(--line-strong); box-shadow: var(--shadow); }
+.console .agent-card__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.console .agent-card__icon { width: 40px; height: 40px; border-radius: 11px; background: var(--blue); color: #fff; display: grid; place-items: center; flex: none; }
+.console .agent-card__body { display: grid; gap: 4px; min-width: 0; }
+.console .agent-card__name { font-size: 15px; font-weight: 700; }
+.console .agent-card__description { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.console .agent-card__foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.console .agent-card__meta { color: var(--muted); font-size: 12.5px; min-width: 0; }
+.console .agent-card__action { display: inline-flex; align-items: center; gap: 4px; color: var(--blue-ink); font-weight: 600; font-size: 13px; flex: none; }
+.console .agent-card--unavailable { min-height: 0; background: transparent; box-shadow: none; border-style: dashed; }
+.console .agent-card--unavailable .agent-card__icon { background: var(--sel); color: var(--blue-ink); }
+
+/* Integrations: connected channels and devices as rows in a card. */
+.console .integration-list { list-style: none; margin: 0; padding: 0; }
+.console .integration-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.console .integration-row + .integration-row { border-top: 1px solid var(--line); }
+.console .integration-row__icon { width: 34px; height: 34px; border-radius: 10px; background: var(--sel); color: var(--blue-ink); display: grid; place-items: center; flex: none; }
+.console .integration-row__body { flex: 1; min-width: 0; display: grid; }
+.console .integration-row__body small { color: var(--muted); font-size: 12.5px; }

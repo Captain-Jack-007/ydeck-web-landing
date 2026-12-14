@@ -987,6 +987,7 @@ export const ru: Dictionary = {
   "agents.planned": "В планах",
   "agents.planned.text": "Пока недоступны. Появятся здесь, когда будут готовы к работе.",
   "agents.card": "{name}: {status}",
+  "agents.open": "Открыть",
   "agents.sales-operator.text": "Ведёт входящие диалоги с клиентами в подключённых бизнес-каналах под контролем вашей команды.",
   "agents.desktop.text": "Превращает документы, исследования и материалы пространства в редактируемые презентации на macOS и Windows.",
   "agents.report.name": "Report Agent",

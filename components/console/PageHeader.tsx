@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
 /**
- * The single dominant heading for a console page. One per page — competing
- * heavy headings are what make a dashboard read as a marketing page.
+ * The single dominant heading for a console page, in the console's own style
+ * (the same as Home's greeting): one per page.
  */
 export function PageHeader({
   title,
@@ -14,12 +14,12 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="console-page-header">
-      <div className="console-page-header__copy">
+    <header className="page-h">
+      <div>
         <h1>{title}</h1>
         {description ? <p>{description}</p> : null}
       </div>
-      {actions ? <div className="console-page-header__actions">{actions}</div> : null}
+      {actions ? <div className="end">{actions}</div> : null}
     </header>
   );
 }
@@ -35,12 +35,12 @@ export function SectionHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="console-section-header">
+    <div className="sec-h">
       <div>
         <h2>{title}</h2>
         {description ? <p>{description}</p> : null}
       </div>
-      {action ? <div>{action}</div> : null}
+      {action ? <div className="end">{action}</div> : null}
     </div>
   );
 }
