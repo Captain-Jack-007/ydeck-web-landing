@@ -123,7 +123,9 @@ test("Sales Agent is one entry in the sidebar, with its sections inside the tool
   assert.deepEqual(everything, ["/sales-operator", "/sales-operator/conversations", "/sales-operator/leads", "/sales-operator/channels", "/sales-operator/agent"]);
 
   const shell = await readFile(new URL("../components/sales-operator/SalesOperatorShell.tsx", import.meta.url), "utf8");
-  assert.match(shell, /toolSections\("Sales Agent"/);
+  assert.match(shell, /agent="Sales Agent"/);
+  const agentWorkspace = await readFile(new URL("../components/console/AgentWorkspace.tsx", import.meta.url), "utf8");
+  assert.match(agentWorkspace, /toolSections\(agent, features, permissions\)/);
   const appShell = await readFile(new URL("../components/console/AppShell.tsx", import.meta.url), "utf8");
   assert.match(appShell, /group\.tool/);
 });

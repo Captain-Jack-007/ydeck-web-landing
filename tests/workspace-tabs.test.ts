@@ -101,12 +101,12 @@ test("a workspace without Sales Agent reads as not added, not as an outage", () 
   assert.equal(items[0]?.href, "/agents");
 });
 
-test("every page carries the tab bar, and Sales Agent lays out its sections like the Desktop", async () => {
+test("every page carries the tab bar, and Sales Agent opens as a workspace of its own", async () => {
   const shell = await readFile("components/console/AppShell.tsx", "utf8");
   assert.match(shell, /<WorkspaceTabsBar \/>/);
   const tool = await readFile("components/sales-operator/SalesOperatorShell.tsx", "utf8");
-  assert.match(tool, /so-tool__nav/);
-  assert.doesNotMatch(tool, /so-tool-tabs/);
+  assert.match(tool, /<AgentWorkspace/);
+  assert.doesNotMatch(tool, /so-tool/);
 });
 
 test("a tab never keeps an address's query, so sign-in values are not stored", () => {

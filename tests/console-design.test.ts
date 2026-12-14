@@ -14,7 +14,7 @@ test("the top bar holds the open tabs, and the page below brings the one heading
 
   for (const [file, heading] of [
     ["components/workspace/HomeView.tsx", 't("home.greeting.named"'],
-    ["components/sales-operator/SalesOperatorShell.tsx", 't("nav.group.salesAgent")'],
+    ["components/console/AgentWorkspace.tsx", "{name}"],
     ["components/workspace/DesktopView.tsx", 't("desktop.hero.title")'],
   ]) {
     const source = await read(file);
@@ -67,4 +67,26 @@ test("the tab bar's + opens a choice of agents and pages, not Home again", async
   assert.ok(!hrefs.includes("/activity"), "a flagged-off page stays hidden");
   const bar = await read("components/console/WorkspaceTabsBar.tsx");
   assert.doesNotMatch(bar, /className="wtabs-new" href=/, "+ is a button with a menu, not a link to Home");
+});
+
+test("inside an agent, its own sidebar replaces the workspace's", async () => {
+  const shell = await read("components/console/AppShell.tsx");
+  // The workspace switcher and the workspace's navigation show only when no agent sidebar is given.
+  const swap = shell.slice(shell.indexOf("{agentNav ?? ("), shell.indexOf('<div className="side-foot">'));
+  assert.match(swap, /ws-wrap/);
+  assert.match(swap, /visibleNav\(features, permissions\)/);
+  const agent = await read("components/console/AgentWorkspace.tsx");
+  assert.match(agent, /<AppShell agentNav=\{agentNav\}>/);
+  assert.match(agent, /href="\/workspace"/, "a way back to Home");
+  assert.match(agent, /toolSections\(agent, features, permissions\)/, "sections keep their flags and permissions");
+  assert.doesNotMatch(agent, /visibleNav/, "no workspace pages in an agent's sidebar");
+  // Every agent the navigation opens as a tool has a layout that uses the agent workspace.
+  for (const group of NAV.filter((candidate) => candidate.tool)) {
+    const layout = await read(`app${group.tool!.href}/layout.tsx`);
+    const shellName = layout.match(/<(\w+Shell)>/)?.[1];
+    assert.ok(shellName, `${group.label} has a shell`);
+    const file = (await readdir("components", { recursive: true })).find((name) => name.endsWith(`${shellName}.tsx`));
+    assert.ok(file, `${shellName} exists`);
+    assert.match(await read(`components/${file}`), /<AgentWorkspace/, `${group.label} opens as an agent workspace`);
+  }
 });

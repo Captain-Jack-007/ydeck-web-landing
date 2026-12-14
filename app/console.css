@@ -97,6 +97,17 @@
 .console .nav .count + .nx { margin-left: 6px; }
 .console .side-foot { margin-top: auto; padding: 12px 10px 2px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.4; color: var(--muted); display: grid; gap: 3px; }
 .console .side-foot b { color: var(--fg); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+/* Inside an agent: the agent's own sidebar, in place of the workspace's.
+   A way back to Home, the agent's name, then its sections. */
+.console .agent-back { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 9px; color: var(--muted); font-size: 13px; font-weight: 500; text-decoration: none; }
+.console .agent-back:hover { background: var(--hover); color: var(--fg); }
+.console .agent-back__icon { transform: scaleX(-1); }
+.console .agent-id { display: flex; align-items: center; gap: 10px; padding: 6px 10px 2px; }
+.console .agent-id__mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--sel); color: var(--blue-ink); flex: none; }
+.console .agent-id__name { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.console .agent-ws { display: grid; gap: 20px; }
+.console .agent-ws__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.console .agent-ws__head h1 { margin: 0; font-size: 24px; font-weight: 750; letter-spacing: -0.02em; line-height: 1.2; }
 .console .dot { width: 8px; height: 8px; border-radius: 2px; flex: none; background: var(--ok); }
 .console .dot.warn { background: var(--warn); }
 .console .dot.crit { background: var(--crit); }
