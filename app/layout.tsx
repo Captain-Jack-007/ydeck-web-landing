@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ScrollToTopOnLoad } from "@/components/ScrollToTopOnLoad";
+import { VisitBeacon } from "@/components/VisitBeacon";
 import { AppProviders } from "@/src/providers/app-providers";
 import { FeatureProvider } from "@/src/providers/features-provider";
 import { resolveFeatures } from "@/src/lib/features";
@@ -54,6 +55,7 @@ export default function RootLayout({
         <FeatureProvider value={resolveFeatures()}>
           <AppProviders>
             <ScrollToTopOnLoad />
+            <VisitBeacon />
             {children}
           </AppProviders>
         </FeatureProvider>
