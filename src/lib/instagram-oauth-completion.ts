@@ -155,6 +155,18 @@ export function readInstagramCompletionContext(now = Date.now()) {
   }
 }
 
+/**
+ * An Instagram approval that came back to YDeck but was never confirmed, for
+ * this workspace. Leaving the confirm page (for example to open Workflow)
+ * keeps it, so Channels can offer to finish instead of looking empty.
+ */
+export function pendingInstagramCompletion(workspaceId: string, now = Date.now()) {
+  const context = readInstagramCompletionContext(now);
+  if (!context || context.confirmationStarted) return null;
+  if (context.flowWorkspaceId && context.flowWorkspaceId !== workspaceId) return null;
+  return context;
+}
+
 export function clearInstagramCompletionContext() {
   if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(STORAGE_KEY);
 }

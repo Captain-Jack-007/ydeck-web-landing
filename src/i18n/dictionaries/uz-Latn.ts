@@ -852,6 +852,9 @@ export const uzLatn: Dictionary = {
   "channels.empty.title": "Mijozlar kanali ulanmagan",
   "channels.empty.text": "Meta qoʻllab-quvvatlaydigan biznes-konfiguratsiya orqali bogʻlangan mos professional akkauntni ulang. Shaxsiy akkauntlar mos kelmaydi.",
   "channels.updating": "Kanal holati yangilanmoqda…",
+  "channels.pending.title": "Instagram hali ulanmagan",
+  "channels.pending.text": "Instagramda ruxsat berdingiz, lekin oxirgi qadam tugallanmadi. Akkauntni qoʻshish uchun “Ulashni yakunlash”ni bosing. Soʻrov 10 daqiqa amal qiladi.",
+  "channels.pending.action": "Ulashni yakunlash",
 
   "activity.title": "Harakatlar jurnali",
   "activity.subtitle": "Sales Agent, jamoangiz va tizim bu ish maydonida qilgan hamma narsa.",

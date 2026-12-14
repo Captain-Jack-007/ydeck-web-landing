@@ -5,11 +5,13 @@ import { SalesAgentNotAddedRow } from "@/components/sales-operator/AddSalesAgent
 import { contactEmail } from "@/components/ydeck/constants";
 import { isSalesAgentNotAdded } from "@/src/lib/agent-status";
 import { ConfirmationDialog } from "@/components/account/ui";
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
 import type { MessageKey } from "@/src/i18n/keys";
 import { formatDateTime } from "@/src/lib/format";
-import { isChannelConnected } from "@/src/lib/sales-operator-channels";
+import { pendingInstagramCompletion } from "@/src/lib/instagram-oauth-completion";
+import { INSTAGRAM_RETURN_PATH, isChannelConnected } from "@/src/lib/sales-operator-channels";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
@@ -189,6 +191,16 @@ export function ChannelsView() {
     refreshChannels, beginInstagramConnection,
   } = useSalesOperatorChannels();
 
+  // An approval that came back from Instagram but was never confirmed. It is
+  // read after mount because it lives in this tab's session storage.
+  const [pendingApproval, setPendingApproval] = useState(false);
+  useEffect(() => {
+    setPendingApproval(Boolean(workspace?.id && pendingInstagramCompletion(workspace.id)));
+  }, [workspace?.id, connections]);
+  const hasConnectedInstagram = connections.some(
+    (channel) => channel.provider === "instagram" && isChannelConnected(channel.status),
+  );
+
   const gated = !instagramEnabled;
   const member = !canManage;
   const reason = gated ? t("channels.reason.gated") : member ? t("channels.reason.member") : "";
@@ -232,6 +244,18 @@ export function ChannelsView() {
 
   const alerts = (
     <>
+      {pendingApproval && !hasConnectedInstagram && !gated && !member ? (
+        <div className="alert warn" role="status">
+          <Icon name="i-info" />
+          <div>
+            <b>{t("channels.pending.title")}</b>
+            <p>{t("channels.pending.text")}</p>
+            <Link className="btn primary" href={INSTAGRAM_RETURN_PATH} style={{ marginTop: 10 }}>
+              <Icon name="i-ig" /> {t("channels.pending.action")}
+            </Link>
+          </div>
+        </div>
+      ) : null}
       {gated ? (
         <div className="alert info">
           <Icon name="i-info" />

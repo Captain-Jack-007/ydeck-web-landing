@@ -272,18 +272,53 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     if (confirmPromise.current) return confirmPromise.current;
     const authorization = instagramAuthorization;
     const workspaceId = currentWorkspaceId;
-    if (
-      !authorization ||
-      !workspaceId ||
-      !canManage ||
-      !instagramEnabled ||
-      authorization.workspaceId !== workspaceId ||
-      authorization.status !== "ready" ||
-      externalAccountIds.length === 0
-    ) return null;
+    // Each refusal below sends nothing to Cloud, so it must name its reason:
+    // a confirm that returns quietly leaves the account unconnected while the
+    // page still looks finished.
+    const refuse = (code: string, message: string, remediation: string) => {
+      setInstagramAuthorization((current) => current ? {
+        ...current,
+        error: { code, message, remediation, retryable: true, requestId: null },
+      } : current);
+      return null;
+    };
+    if (!authorization || authorization.status !== "ready") {
+      return refuse(
+        "META_AUTH_EXPIRED",
+        "This Instagram connection request is no longer available.",
+        "Start a new Instagram connection from Channels.",
+      );
+    }
+    if (!workspaceId || authorization.workspaceId !== workspaceId) {
+      return refuse(
+        "WORKSPACE_MISMATCH",
+        "This Instagram authorization was started in a different workspace.",
+        "Switch back to the original workspace or start a new connection here.",
+      );
+    }
+    if (!canManage) {
+      return refuse(
+        "SALES_OPERATOR_PERMISSION_DENIED",
+        "Only owners and admins can connect channels.",
+        "Ask an owner or admin of this workspace to connect Instagram.",
+      );
+    }
+    if (!instagramEnabled) {
+      return refuse(
+        "SALES_OPERATOR_FEATURE_DISABLED",
+        "Instagram isn't enabled for this workspace yet.",
+        "Check this workspace's plan, then start the connection again.",
+      );
+    }
     const eligibleIds = new Set(authorization.assets.map((asset) => asset.externalAccountId));
     const selectedIds = [...new Set(externalAccountIds)].filter((id) => eligibleIds.has(id));
-    if (selectedIds.length !== new Set(externalAccountIds).size) return null;
+    if (externalAccountIds.length === 0 || selectedIds.length !== new Set(externalAccountIds).size) {
+      return refuse(
+        "SALES_OPERATOR_META_ASSET_NOT_ELIGIBLE",
+        "Choose one of the Instagram accounts shown here.",
+        "Pick the account again, then press Connect.",
+      );
+    }
 
     const run = (async () => {
       setPendingAction("instagram:confirm");
