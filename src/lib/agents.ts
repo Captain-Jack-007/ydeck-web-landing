@@ -47,7 +47,7 @@ export const AGENTS: AgentDefinition[] = [
     name: { text: "Sales Agent" },
     description: "agents.sales-operator.text",
     availability: "available",
-    href: "/sales-operator/channels",
+    href: "/sales-operator",
   },
   {
     id: "desktop",

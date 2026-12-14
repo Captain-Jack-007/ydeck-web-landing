@@ -738,3 +738,19 @@
   .channel-skeleton span { animation: none; }
   .channel-switch > span, .channel-switch > span i { transition: none; }
 }
+
+/* Sales Agent as one tool: its sections as tabs inside the tool, and the
+   workflow page it opens on. */
+.console .so-tool-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin: 0 0 16px; }
+.console .so-tool-tabs a { display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 600; font-size: 13.5px; text-decoration: none; }
+.console .so-tool-tabs a:hover { color: var(--fg); }
+.console .so-tool-tabs a[aria-current="page"] { color: var(--fg); border-bottom-color: var(--fg); }
+.console .so-workflow { display: grid; gap: 16px; }
+.console .so-workflow .readiness__steps li.current .readiness__num { border-color: var(--fg); color: var(--fg); }
+.console .so-workflow__stages { list-style: none; margin: 0; padding: 16px 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.console .so-workflow__stages a { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; color: var(--fg); }
+.console .so-workflow__stages a:hover { border-color: var(--faint); }
+.console .so-workflow__stages b { font-size: 20px; }
+.console .so-workflow__stages span { color: var(--muted); font-size: 13px; }
+.console .so-workflow__stages li[data-outcome="won"] b { color: var(--ok); }
+.console .so-workflow__stages li[data-outcome="lost"] b { color: var(--muted); }
