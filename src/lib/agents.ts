@@ -3,6 +3,7 @@ import type { SalesChannelConnection } from "@/src/api/sales-operator";
 import type { MessageKey } from "@/src/i18n/keys";
 import type { Message } from "@/src/i18n/translate";
 import type { DesktopConnectionSummary } from "@/src/lib/desktop-portal";
+import { isSalesAgentNotAdded } from "@/src/lib/agent-status";
 import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 
 /**
@@ -99,6 +100,8 @@ export function resolveAgentStatus(
   context: {
     channels: SalesChannelConnection[];
     channelsStatus: string;
+    /** The code of the channel-load error, when there was one. */
+    channelsErrorCode?: string | null;
     desktop: DesktopConnectionSummary;
   },
 ): AgentStatus {
@@ -109,6 +112,9 @@ export function resolveAgentStatus(
   if (agent.id === "sales-operator") {
     if (context.channelsStatus === "loading" || context.channelsStatus === "idle") {
       return { tone: "neutral", label: "agents.status.checking" };
+    }
+    if (context.channelsStatus === "error" && isSalesAgentNotAdded(context.channelsErrorCode)) {
+      return { tone: "neutral", label: "agents.status.notAdded" };
     }
     if (context.channelsStatus === "error") {
       return { tone: "neutral", label: "agents.status.unavailable" };
