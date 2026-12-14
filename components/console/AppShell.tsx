@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, IconSprite } from "@/components/console/IconSprite";
 import { WorkspaceTabsBar } from "@/components/console/WorkspaceTabsBar";
-import { navLabelKey, visibleNav } from "@/components/console/nav";
-import { LOCALES, LOCALE_NAMES } from "@/src/i18n/locales";
+import { SETTINGS_HREF, isSettingsPath, navLabelKey, settingsSections, visibleNav } from "@/components/console/nav";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { resolveAgentStatus } from "@/src/lib/agent-status";
 import { workspaceDisplayName, workspaceInitials } from "@/src/lib/workspace-name";
@@ -22,9 +21,9 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
  * as in a desktop app: Home is pinned first and each agent opens as a tab of
  * its own. Below the tabs, each tab has its own sidebar. Home's sidebar lists
  * Home and the agents; an agent's sidebar lists only that agent's sections
- * (AgentWorkspace). The workspace and Desktop pages, the account and the
- * language sit in the profile menu at the bottom of every sidebar, as Claude
- * and ChatGPT keep them.
+ * (AgentWorkspace). Settings (the account, the workspace and Desktop pages) is
+ * a page of its own with its own sidebar, opened from the short profile menu
+ * at the bottom of every sidebar, as Claude and ChatGPT do.
  *
  * There is no top-bar search: there is no search endpoint, and a box that does
  * nothing is worse than no box.
@@ -47,7 +46,7 @@ export function AppShell({ children, agentNav }: {
   const { workspace, workspaces, selectWorkspace, permissions } = useWorkspace();
   const { summary } = useBilling();
   const { connections, status: channelsStatus, instagramEnabled, overview, error: channelsError } = useSalesOperatorChannels();
-  const { t, locale, setLocale } = useI18n();
+  const { t } = useI18n();
   /** A navigation word in the person's language; one the dictionary does not have stays as written. */
   const word = (label: string | null | undefined) => {
     const key = navLabelKey(label);
@@ -88,7 +87,7 @@ export function AppShell({ children, agentNav }: {
 
   const homeNav = (
     <nav className="nav" aria-label={t("shell.navigation")}>
-      {groups.filter((group) => !group.tool && group.place !== "profile").flatMap((group) => group.items).map((item) => (
+      {groups.filter((group) => !group.tool && !group.place).flatMap((group) => group.items).map((item) => (
         <Link key={item.href} href={item.href} aria-current={isActive(item) ? "page" : undefined}>
           <Icon name={item.icon} />
           <span>{word(item.label)}</span>
@@ -117,6 +116,30 @@ export function AppShell({ children, agentNav }: {
     </nav>
   );
 
+  // Every page of Settings shares one sidebar: its own sections, grouped.
+  const settingsNav = !agentNav && isSettingsPath(pathname) ? (
+    <>
+      <div className="agent-id">
+        <span className="agent-id__mark" aria-hidden><Icon name="i-gear" size={18} /></span>
+        <span className="agent-id__text"><span className="agent-id__name">{t("nav.settings")}</span></span>
+      </div>
+      <nav className="nav" aria-label={t("nav.settings")}>
+        {settingsSections(permissions).map((group) => (
+          <Fragment key={group.label}>
+            <h6>{word(group.label)}</h6>
+            {group.items.map((item) => (
+              <Link key={item.href} href={item.href} aria-current={isActive(item) ? "page" : undefined}>
+                <Icon name={item.icon} />
+                <span>{word(item.label)}</span>
+              </Link>
+            ))}
+          </Fragment>
+        ))}
+      </nav>
+    </>
+  ) : null;
+  const ownNav = agentNav ?? settingsNav;
+
   return (
     <div className={`console${sideOpen ? " side-open" : ""}`}>
       <IconSprite />
@@ -143,8 +166,8 @@ export function AppShell({ children, agentNav }: {
         <WorkspaceTabsBar />
       </header>
 
-      <aside className={`side${agentNav ? " side--agent" : ""}`} aria-label={agentNav ? t("agentWorkspace.navigation") : t("shell.navigation")}>
-        {agentNav ?? homeNav}
+      <aside className={`side${ownNav ? " side--agent" : ""}`} aria-label={agentNav ? t("agentWorkspace.navigation") : settingsNav ? t("nav.settings") : t("shell.navigation")}>
+        {ownNav ?? homeNav}
 
         <div className="me-wrap" ref={meRef}>
           {meOpen ? (
@@ -171,50 +194,11 @@ export function AppShell({ children, agentNav }: {
                 );
               })}
 
-              {/* The workspace and Desktop pages: settings, not daily work. */}
-              {groups.filter((group) => group.place === "profile").map((group) => (
-                <div key={group.label} role="group" aria-label={word(group.label)}>
-                  <hr />
-                  <div className="ph">{word(group.label)}</div>
-                  {group.items.map((item) => (
-                    <Link
-                      key={item.href}
-                      className="pi"
-                      href={item.href}
-                      role="menuitem"
-                      aria-current={isActive(item) ? "page" : undefined}
-                    >
-                      <Icon name={item.icon} />{word(item.label)}
-                    </Link>
-                  ))}
-                </div>
-              ))}
-
               <hr />
-              <Link className="pi" href="/settings/profile" role="menuitem"><Icon name="i-user" />{t("shell.profile")}</Link>
-              <Link className="pi" href="/settings/security" role="menuitem"><Icon name="i-shield" />{t("shell.security")}</Link>
-              <Link className="pi" href="/settings/account" role="menuitem"><Icon name="i-gear" />{t("shell.accountData")}</Link>
-              <hr />
-              {/* The console's language. Each is named in itself: someone
-                  looking for theirs may not read the one in use. Saved to
-                  the profile, so it follows the person to another device. */}
-              <div className="ph"><Icon name="i-globe" size={13} /> {t("shell.language")}</div>
-              <div className="lang-pick" role="group" aria-label={t("shell.language")}>
-                {LOCALES.map((code) => (
-                  <button
-                    key={code}
-                    className="pi"
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={locale === code}
-                    lang={code}
-                    onClick={() => setLocale(code)}
-                  >
-                    <span>{LOCALE_NAMES[code]}</span>
-                    {locale === code ? <span className="chk"><Icon name="i-check" /></span> : null}
-                  </button>
-                ))}
-              </div>
+              {/* Everything else is on the Settings page, so this menu stays short. */}
+              <Link className="pi" href={SETTINGS_HREF} role="menuitem" aria-current={isSettingsPath(pathname) ? "page" : undefined}>
+                <Icon name="i-gear" />{t("nav.settings")}
+              </Link>
               <hr />
               <button className="pi" type="button" onClick={() => void signOut()}>
                 <Icon name="i-out" />{t("shell.signOut")}

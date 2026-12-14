@@ -334,6 +334,15 @@
 .console .prod dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
 .console .prod dt { color: var(--muted); font-size: 12px; }
 .console .prod dd { margin: 0; font-weight: 700; font-size: 15px; }
+/* Sidebars and the profile menu scroll without showing a scrollbar. */
+.console .side, .console .me-pop, .console .wtabs-newpop, .console .wtabs-pop-list { scrollbar-width: none; -ms-overflow-style: none; }
+.console .side::-webkit-scrollbar, .console .me-pop::-webkit-scrollbar, .console .wtabs-newpop::-webkit-scrollbar, .console .wtabs-pop-list::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* Settings, Language: one row per language. */
+.console .lang-list__row { width: 100%; border: 0; background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; align-items: center; gap: 12px; }
+.console .lang-list__row:hover { background: var(--hover); }
+.console .lang-list__row[aria-checked="true"] { color: var(--blue-ink); }
+
 /* Home: the four counts under the greeting, and the Desktop row of the plan card. */
 .console .home-stats { margin-bottom: 16px; }
 .console .kpi a.delta { color: var(--blue); text-decoration: none; justify-self: start; }

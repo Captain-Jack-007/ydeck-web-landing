@@ -35,6 +35,8 @@ export const ru: Dictionary = {
   "common.businessProfile": "Профиль компании",
 
   "nav.home": "Главная",
+  "nav.settings": "Настройки",
+  "settings.language.text": "Язык интерфейса YDeck. Он сохраняется в профиле и действует на других устройствах.",
   "nav.addAgent": "Добавить агента",
   "nav.group.setup": "Настройка",
   "nav.desktopApp": "Десктоп-приложение",

@@ -37,6 +37,8 @@ export const en = {
 
   /* --- shell ------------------------------------------------------------ */
   "nav.home": "Home",
+  "nav.settings": "Settings",
+  "settings.language.text": "The language YDeck shows you. It's saved to your profile, so it follows you to other devices.",
   "nav.addAgent": "Add an agent",
   "nav.group.setup": "Setup",
   "nav.desktopApp": "Desktop app",

@@ -17,7 +17,6 @@ import {
   StatusBadge,
   TextInput,
 } from "@/components/account/ui";
-import { AccountTabs } from "@/components/console/SectionTabs";
 import { cancelAccountDeletion, requestAccountDeletion } from "@/src/api/account";
 import { getHumanErrorMessage } from "@/src/api/client";
 import { formatDateTime } from "@/src/lib/format";
@@ -111,7 +110,6 @@ export default function AccountPage() {
         title="Your account"
         description="These settings apply to you in every workspace."
       />
-      <AccountTabs />
       {feedback ? <Alert tone={feedback.tone}>{feedback.message}</Alert> : null}
 
       <Panel title="Personal account" description="This status belongs to you and is separate from workspace access or billing.">

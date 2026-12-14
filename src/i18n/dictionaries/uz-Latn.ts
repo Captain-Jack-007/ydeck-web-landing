@@ -39,6 +39,8 @@ export const uzLatn: Dictionary = {
   "common.businessProfile": "Kompaniya profili",
 
   "nav.home": "Bosh sahifa",
+  "nav.settings": "Sozlamalar",
+  "settings.language.text": "YDeck interfeysi tili. U profilingizda saqlanadi va boshqa qurilmalarda ham amal qiladi.",
   "nav.addAgent": "Agent qo‘shish",
   "nav.group.setup": "Sozlash",
   "nav.desktopApp": "Desktop ilovasi",
