@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
@@ -49,7 +48,6 @@ function RefusalNote({ refusal }: { refusal: AddSalesAgentRefusal }) {
   return (
     <p className="so-next__note" role="alert">
       {t(refusal.message)}{" "}
-      {refusal.next === "plans" ? <Link className="link" href="/settings/plans">{t("addAgent.next.plans")}</Link> : null}
       {refusal.next === "contact" ? (
         <a className="link" href={`mailto:${contactEmail}?subject=${encodeURIComponent("Sales Agent access")}`}>{t("addAgent.next.contact")}</a>
       ) : null}

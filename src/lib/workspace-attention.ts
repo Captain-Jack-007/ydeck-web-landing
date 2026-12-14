@@ -140,13 +140,13 @@ export function resolveAttentionItems(input: {
 
   if (!input.instagramEnabled) {
     items.push({
-      id: "instagram-not-entitled",
+      id: "instagram-not-open",
       kind: "setup",
       tone: "info",
       title: { key: "attention.instagramPlan.title" },
       description: { key: "attention.instagramPlan.text" },
-      actionLabel: "attention.action.plans",
-      href: "/settings/plans",
+      actionLabel: "attention.action.openChannels",
+      href: "/sales-operator/channels",
     });
   }
 

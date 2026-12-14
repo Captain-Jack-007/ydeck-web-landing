@@ -124,7 +124,7 @@ test("each pending step links somewhere it can be done", () => {
 });
 
 test("a refused Add Sales Agent says why and offers the next step", () => {
-  assert.deepEqual(resolveAddSalesAgentRefusal("SALES_OPERATOR_ENTITLEMENT_REQUIRED", 403), { message: "addAgent.error.plan", next: "plans" });
+  assert.deepEqual(resolveAddSalesAgentRefusal("SALES_OPERATOR_ENTITLEMENT_REQUIRED", 403), { message: "addAgent.error.notOpen", next: "contact" }, "every plan includes Sales Agent, so it never sends people to plans");
   assert.deepEqual(resolveAddSalesAgentRefusal("SALES_OPERATOR_FEATURE_DISABLED", 403), { message: "addAgent.error.notOpen", next: "contact" });
   assert.deepEqual(resolveAddSalesAgentRefusal("SALES_OPERATOR_RELEASE_UNAVAILABLE", 409), { message: "addAgent.error.notOpen", next: "contact" });
   assert.deepEqual(resolveAddSalesAgentRefusal("WORKSPACE_PERMISSION_REQUIRED", 403), { message: "addAgent.error.owner", next: "owner" });
@@ -227,10 +227,11 @@ test("channel errors, expiry and pausing are faults", () => {
   assert.ok(paused.some((item) => item.kind === "fault" && /paused/.test(item.title)));
 });
 
-test("plan gating is setup, not a fault", () => {
+test("an Instagram channel that is not open yet is setup, not a fault, and never sends people to plans", () => {
   const items = resolveAttentionItems({ ...attentionInput, channels: [], instagramEnabled: false });
-  const gated = items.find((item) => item.id === "instagram-not-entitled");
+  const gated = items.find((item) => item.id === "instagram-not-open");
   assert.equal(gated?.kind, "setup");
+  assert.notEqual(gated?.href, "/settings/plans");
 });
 
 /* --- B11: plan and usage --------------------------------------------------- */
