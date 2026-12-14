@@ -57,14 +57,13 @@ test("the offline preview stays out of the product", async () => {
 
 test("the tab bar's + opens a choice of agents and pages, not Home again", async () => {
   const { newTabChoices } = await import("@/components/console/nav");
-  const { FEATURES_OFF } = await import("@/src/lib/features");
-  const choices = newTabChoices(FEATURES_OFF, []);
+  const choices = newTabChoices([]);
   const hrefs = choices.map((choice) => choice.href);
   assert.ok(!hrefs.includes("/workspace"), "Home is pinned and always open");
   assert.ok(hrefs.includes("/sales-operator"), "the Sales Agent is offered as one tool");
   assert.ok(!hrefs.some((href) => href.startsWith("/sales-operator/")), "its sections open inside the tool");
   assert.ok(hrefs.includes("/agents") && hrefs.includes("/settings/billing"));
-  assert.ok(!hrefs.includes("/activity"), "a flagged-off page stays hidden");
+  assert.ok(hrefs.includes("/activity"), "finished pages are always offered");
   const bar = await read("components/console/WorkspaceTabsBar.tsx");
   assert.doesNotMatch(bar, /className="wtabs-new" href=/, "+ is a button with a menu, not a link to Home");
 });
@@ -74,11 +73,11 @@ test("inside an agent, its own sidebar replaces the workspace's", async () => {
   // The workspace switcher and the workspace's navigation show only when no agent sidebar is given.
   const swap = shell.slice(shell.indexOf("{agentNav ?? ("), shell.indexOf('<div className="side-foot">'));
   assert.match(swap, /ws-wrap/);
-  assert.match(swap, /visibleNav\(features, permissions\)/);
+  assert.match(swap, /visibleNav\(permissions\)/);
   const agent = await read("components/console/AgentWorkspace.tsx");
   assert.match(agent, /<AppShell agentNav=\{agentNav\}>/);
   assert.match(agent, /href="\/workspace"/, "a way back to Home");
-  assert.match(agent, /toolSections\(agent, features, permissions\)/, "sections keep their flags and permissions");
+  assert.match(agent, /toolSections\(agent, permissions\)/, "sections keep their permissions");
   assert.doesNotMatch(agent, /visibleNav/, "no workspace pages in an agent's sidebar");
   // Every agent the navigation opens as a tool has a layout that uses the agent workspace.
   for (const group of NAV.filter((candidate) => candidate.tool)) {
@@ -100,6 +99,4 @@ test("an agent's workflow holds its setup and settings as tabs of one page", asy
   assert.match(await read("app/sales-operator/agent/page.tsx"), /<AgentSetupView part="settings" \/>/);
   const setup = await read("components/sales-operator/AgentSetupView.tsx");
   assert.match(setup, /router\.push\(`\$\{SETUP_PART_HREF\[home\]\}/, "a jump to a card on the other tab opens that tab");
-  // Company knowledge is gated like Agent setup, by the middleware too.
-  assert.match(await read("middleware.ts"), /"\/sales-operator\/knowledge"/);
 });

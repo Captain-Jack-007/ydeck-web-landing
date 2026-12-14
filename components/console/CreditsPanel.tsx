@@ -5,7 +5,6 @@ import { Alert, Panel, StatusBadge } from "@/components/account/ui";
 import * as creditsApi from "@/src/api/credits";
 import type { CreditLedgerItem, CreditsOverview, CreditUsage } from "@/src/api/credits";
 import { formatDateTime } from "@/src/lib/format";
-import { useFeature } from "@/src/providers/features-provider";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
@@ -31,7 +30,6 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
  */
 export function CreditsPanel() {
   const { t, tn, locale } = useI18n();
-  const enabled = useFeature("credits");
   const { workspace, hasPermission } = useWorkspace();
   const workspaceId = workspace?.id ?? null;
   const canSeeUsage = hasPermission("credits.usage.read");
@@ -42,7 +40,7 @@ export function CreditsPanel() {
   const [status, setStatus] = useState<"loading" | "ready" | "hidden">("loading");
 
   useEffect(() => {
-    if (!enabled || !workspaceId) return;
+    if (!workspaceId) return;
     const controller = new AbortController();
     setStatus("loading");
     void (async () => {
@@ -72,9 +70,9 @@ export function CreditsPanel() {
       }
     })();
     return () => controller.abort();
-  }, [canSeeUsage, enabled, workspaceId]);
+  }, [canSeeUsage, workspaceId]);
 
-  if (!enabled || !workspaceId || status !== "ready" || !overview) return null;
+  if (!workspaceId || status !== "ready" || !overview) return null;
 
   const audit = overview.mode === "audit";
   const rows = creditsApi.usageByPurpose(usage);

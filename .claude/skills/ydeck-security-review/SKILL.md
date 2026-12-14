@@ -15,12 +15,12 @@ Run the cloud server's scanner from this repo's root:
 node ~/ydeck-ecosystem/ydeck-main-server/scripts/security-scan.mjs
 ```
 
-Known finding on `main` (December 2026): `.env.development` is committed on purpose and holds feature-flag defaults only. It must never gain a secret or URL. Any other finding blocks the PR.
+Any finding blocks the PR. No `.env*` file belongs in the repository.
 
 ## 2. Read the diff (`git diff main...HEAD`) for
 
 - **Injected code**: obfuscated JavaScript (`_0x…`, `global.i=`), `createRequire` plus process spawning in `postcss.config.*`, `next.config.*`, `tailwind.config.*` or any `*.config.*`; `eval`/`new Function` on fetched data; base64-decoded env values; `.vscode` auto-run tasks; font files that are not fonts.
-- **Unexplained edits** to `middleware.ts`, any config file, `package.json` scripts, `.gitignore`.
+- **Unexplained edits** to `middleware.ts` (if one is added), any config file, `package.json` scripts, `.gitignore`.
 - **Secrets and private data**: no keys, tokens, service-role keys, connection strings, internal hostnames, customer names, real emails or unreleased plans in code, fixtures, screenshots, docs or the PR body.
 - **Client exposure**: only `NEXT_PUBLIC_*` values that are safe for the public reach the browser.
 - **Auth and redirects**: no open redirects; billing hosts allow-listed; tokens never in URLs or logs.

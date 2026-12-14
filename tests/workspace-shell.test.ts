@@ -283,9 +283,6 @@ test("every signed-in screen uses one shell with the same navigation", async () 
     assert.ok(nav.includes(label), `expected nav group ${label}`);
   }
 
-  // Pages still being rolled out are hidden by their own flag.
-  assert.match(nav, /features\[item\.feature\]/);
-
   // No internal identifiers in navigation copy.
   assert.doesNotMatch(nav, /ydeck\.sales-operator|sales\.operator\.v1|instagram_enabled|channel\.manage/);
 });
@@ -615,32 +612,27 @@ test("no route renders a console inside another console", async () => {
 });
 
 
-test("a flagged page carries no Next tag, because it is a real page", async () => {
+test("every page in the navigation is a real page, with no Next tag", async () => {
   const shell = await readFile(new URL("../components/console/AppShell.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(shell, /className="nx"/);
   const nav = await readFile(new URL("../components/console/nav.ts", import.meta.url), "utf8");
   assert.doesNotMatch(nav, /planned/);
-  assert.match(nav, /feature: "conversations"/);
 });
 
 
-test("the Sales pages are gated by the server-only flags, not by the page alone", async () => {
-  // Resolution rules and the end-to-end 404 live in
-  // tests/visual/feature-flags.test.ts, which runs against a real build. This
-  // only checks the wiring: the middleware is the gate and the page is a
-  // backstop, and neither reads a NEXT_PUBLIC value.
-  const middleware = await readFile(new URL("../middleware.ts", import.meta.url), "utf8");
-  assert.match(middleware, /featureForPath/);
-  assert.match(middleware, /resolveFeatures/);
-
-  const page = await readFile(new URL("../app/sales-operator/conversations/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /if \(!resolveFeatures\(\)\.conversations\) notFound\(\);/);
-  assert.match(page, /force-dynamic/);
-
-  for (const file of ["../components/console/nav.ts", "../components/console/AppShell.tsx", "../components/workspace/HomeView.tsx"]) {
-    const source = await readFile(new URL(file, import.meta.url), "utf8");
-    assert.doesNotMatch(source, /NEXT_PUBLIC_FEATURE/, `${file} must not read a flag in the browser`);
+test("finished pages are always on: no page switch hides them", async () => {
+  // The switches were removed once the live server served every page. A page
+  // the person may not use is hidden by permission alone.
+  const { existsSync } = await import("node:fs");
+  for (const file of ["../middleware.ts", "../src/lib/features.ts", "../src/providers/features-provider.tsx"]) {
+    assert.equal(existsSync(new URL(file, import.meta.url)), false, `${file} should stay removed`);
   }
+  for (const route of ["conversations", "leads", "knowledge", "agent"]) {
+    const page = await readFile(new URL(`../app/sales-operator/${route}/page.tsx`, import.meta.url), "utf8");
+    assert.doesNotMatch(page, /notFound|FEATURE_|resolveFeatures/, `${route} must not be switched off`);
+  }
+  const activity = await readFile(new URL("../app/activity/page.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(activity, /notFound|FEATURE_|resolveFeatures/);
 });
 
 test("the sidebar never links to a page that does not exist", async () => {

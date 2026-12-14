@@ -14,7 +14,6 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useState, type ReactNode } from "react";
 import * as fx from "../../tests/visual/fixtures";
 import { AppProviders } from "@/src/providers/app-providers";
-import { FeatureProvider } from "@/src/providers/features-provider";
 import { AppShell } from "@/components/console/AppShell";
 import { HomeView } from "@/components/workspace/HomeView";
 import { SalesOperatorShell } from "@/components/sales-operator/SalesOperatorShell";
@@ -25,8 +24,6 @@ import ChannelsRoute from "@/app/sales-operator/channels/page";
 import MembersRoute from "@/app/settings/access/page";
 import BillingRoute from "@/app/settings/billing/page";
 import { usePathname, navigate } from "./stubs/next-navigation";
-
-declare const PREVIEW_FEATURES: Record<string, boolean>;
 
 /* --- A sandboxed frame may refuse cookies and storage: keep both in memory. */
 let cookieJar = "ydeck_csrf=preview";
@@ -253,9 +250,7 @@ function Preview() {
   useEffect(() => { if (!window.location.hash) navigate("/workspace", true); }, []);
   return (
     <>
-      <FeatureProvider value={PREVIEW_FEATURES as never}>
-        <AppProviders key={key}><Router /></AppProviders>
-      </FeatureProvider>
+      <AppProviders key={key}><Router /></AppProviders>
       <PreviewBar onChange={(id) => { scenario = SCENARIOS.find((s) => s.id === id) ?? SCENARIOS[0]; setKey((k) => k + 1); }} />
     </>
   );

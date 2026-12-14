@@ -76,7 +76,6 @@ export const uzLatn: Dictionary = {
   "salesWorkflow.step.done": "Bajarildi",
   "salesWorkflow.step.current": "Keyingi qadam",
   "salesWorkflow.step.todo": "Yuqoridagi qadamlardan keyin",
-  "salesWorkflow.step.notHere": "Hozircha ochiq emas",
   "salesWorkflow.open": "Ochish: {title}",
   "salesWorkflow.openShort": "Ochish",
   "salesWorkflow.pipeline.title": "Liddan bitimgacha",

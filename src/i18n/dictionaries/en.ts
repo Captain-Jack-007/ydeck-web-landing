@@ -74,7 +74,6 @@ export const en = {
   "salesWorkflow.step.done": "Done",
   "salesWorkflow.step.current": "Next step",
   "salesWorkflow.step.todo": "After the steps above",
-  "salesWorkflow.step.notHere": "Not open yet",
   "salesWorkflow.open": "Open {title}",
   "salesWorkflow.openShort": "Open",
   "salesWorkflow.pipeline.title": "From lead to deal",

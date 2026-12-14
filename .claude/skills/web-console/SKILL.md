@@ -18,7 +18,7 @@ description: Child skill of ydeck-web. Use for the signed-in YDeck web console -
 - Tokens: keep the existing auth storage and refresh logic in `src/lib/auth-*` and `src/providers/auth-provider.tsx`; never put tokens in URLs, logs or localStorage keys that are not already used.
 - Billing redirects only to hosts in `NEXT_PUBLIC_YDECK_ALLOWED_BILLING_HOSTS` (`src/lib/billing-url.ts`).
 - Role checks in the UI mirror server permissions but never replace them.
-- New features go behind a flag in `src/lib/features.ts` until the owner turns them on.
+- There are no page switches: a page ships when the live server serves its routes. Hide what a person may not use by server permission only.
 - Every string through i18n.
 
 ## Done means

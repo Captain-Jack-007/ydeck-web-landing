@@ -12,7 +12,7 @@ description: Parent skill for ydeck-web-landing, the Next.js 16 / React 19 app t
 - Next.js 16 app router (`app/`), React 19, Tailwind 4, Supabase client for the waitlist (`lib/supabase.ts`, `supabase/waitlist-rls.sql`).
 - Public site: `app/page.tsx`, `components/ydeck/*`, `app/privacy|security|terms|data-deletion`, `app/waitlist`, `app/api/waitlist/route.ts`.
 - Signed-in console: `app/workspace`, `app/settings`, `app/desktop*`, `app/sales-operator`, `app/agents`, `app/activity`, `app/integrations`, `app/connect`; API client in `src/api/` (talks to the main cloud server at `NEXT_PUBLIC_YDECK_API_BASE_URL`), state in `src/providers/`, helpers in `src/lib/`, i18n in `src/i18n/` and `lib/i18n.ts`.
-- Feature flags: `src/lib/features.ts`, dev defaults in `.env.development` (a flag is on only when exactly `"true"`).
+- No page switches: every finished page always shows; navigation hides pages only by server permission (`components/console/nav.ts`).
 - Integration docs at the root: `frontend-*-integration.md`, `desktop-*.md`, `workspaces-rbac-frontend-integration.md`.
 - Design skill already in the repo: `.claude/skills/impeccable` (use it for visual design and polish).
 
@@ -47,5 +47,5 @@ npm run build
 ## Stop and ask the owner when
 
 - a change affects billing, sign-in or device pairing flows;
-- a feature flag default would change in production;
+- a page would show before the live server serves its routes;
 - legal pages (privacy, terms, data deletion) would change.
