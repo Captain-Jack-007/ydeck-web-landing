@@ -14,6 +14,9 @@
 @import "./console.css";
 @import "./ui.css";
 @import "./shell.css";
+/* Settings opens as a window over any console page, so its sections' styles
+   load with the rest (the Settings layout still loads them for its own pages). */
+@import "./settings/settings-production.css";
 
 @theme {
   --font-sora: "Sora", sans-serif;

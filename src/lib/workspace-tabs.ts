@@ -11,7 +11,7 @@
  * components/console/WorkspaceTabsBar.tsx only draws this state and stores it.
  */
 
-export type WorkspaceTabKind = "home" | "agent" | "settings" | "page";
+export type WorkspaceTabKind = "home" | "agent" | "page";
 
 export type WorkspaceTab = {
   /** Stable per destination: the same agent or page always reuses its tab. */
@@ -42,11 +42,10 @@ const AGENT_ROOTS: { id: string; root: string }[] = [
 ];
 
 /**
- * Settings is one tab, like an agent: the account, the workspace and the
- * Desktop pages share its sidebar. Kept in step with the "settings" groups in
- * components/console/nav.ts.
+ * Settings has no tab: it opens as a window over the page you are on. Opened
+ * by its own address, the window shows over Home, so Home is the active tab.
+ * Kept in step with the "settings" groups in components/console/nav.ts.
  */
-export const SETTINGS_TAB_ID = "settings";
 const SETTINGS_ROOTS = ["/settings", "/activity", "/desktop-portal"];
 
 function within(pathname: string, root: string) {
@@ -66,7 +65,7 @@ export function tabFor(address: string): WorkspaceTab | null {
   if (pathname === HOME_HREF) return { ...HOME_TAB };
   const agent = AGENT_ROOTS.find((candidate) => within(pathname, candidate.root));
   if (agent) return { id: agent.id, kind: "agent", href };
-  if (SETTINGS_ROOTS.some((root) => within(pathname, root))) return { id: SETTINGS_TAB_ID, kind: "settings", href };
+  if (SETTINGS_ROOTS.some((root) => within(pathname, root))) return { ...HOME_TAB };
   return { id: `page:${pathname}`, kind: "page", href };
 }
 
