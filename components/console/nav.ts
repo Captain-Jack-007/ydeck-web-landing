@@ -42,6 +42,11 @@ export type NavItem = {
   permission?: string;
   /** Matches child routes too. */
   match?: (pathname: string) => boolean;
+  /**
+   * Pages shown as tabs inside this section, the first being the section's own
+   * page. Each tab keeps its own flag and permission, like any item.
+   */
+  tabs?: NavItem[];
 };
 
 /**
@@ -55,6 +60,23 @@ export type NavItem = {
 export type NavTool = { href: string; icon: string; match: (pathname: string) => boolean };
 
 export type NavGroup = { label?: string; crumb?: string; tool?: NavTool; items: NavItem[] };
+
+/**
+ * Sales Agent's workflow and its settings, as tabs of one page, in the order
+ * setup happens: where it stands, a channel, what it knows, how it behaves.
+ * The addresses are the ones the Desktop app, Meta OAuth and emails link to.
+ */
+const WORKFLOW_TABS: NavItem[] = [
+  { href: "/sales-operator", label: "Overview", icon: "i-flow", match: (p) => p === "/sales-operator" },
+  {
+    href: "/sales-operator/channels",
+    label: "Channels",
+    icon: "i-chan",
+    match: (p) => p.startsWith("/sales-operator/channels"),
+  },
+  { href: "/sales-operator/knowledge", label: "Company knowledge", icon: "i-book", feature: "agentSetup", built: true },
+  { href: "/sales-operator/agent", label: "Agent settings", icon: "i-sliders", feature: "agentSetup", built: true },
+];
 
 export const NAV: NavGroup[] = [
   {
@@ -70,10 +92,12 @@ export const NAV: NavGroup[] = [
     tool: { href: "/sales-operator", icon: "i-agent", match: (p) => p === "/sales-operator" || p.startsWith("/sales-operator/") },
     items: [
       {
+        // One workflow: where the agent stands, and its settings as tabs of it.
         href: "/sales-operator",
         label: "Workflow",
         icon: "i-flow",
-        match: (p) => p === "/sales-operator",
+        match: (p) => WORKFLOW_TABS.some((tab) => (tab.match ? tab.match(p) : p === tab.href)),
+        tabs: WORKFLOW_TABS,
       },
       {
         href: "/sales-operator/conversations",
@@ -93,13 +117,6 @@ export const NAV: NavGroup[] = [
         // Viewers lack it, and the list route refuses them.
         permission: "sales_operator.lead.read",
       },
-      {
-        href: "/sales-operator/channels",
-        label: "Channels",
-        icon: "i-chan",
-        match: (p) => p.startsWith("/sales-operator/channels"),
-      },
-      { href: "/sales-operator/agent", label: "Agent setup", icon: "i-sliders", feature: "agentSetup", built: true },
     ],
   },
   {
@@ -136,15 +153,16 @@ export function visibleNav(
   features: FeatureFlags = FEATURES_OFF,
   permissions: readonly string[] = [],
 ): NavGroup[] {
+  // All three must hold: the page exists, its rollout flag is on, and the
+  // person holds the permission the API requires for it.
+  const shown = (item: NavItem) => (
+    item.built !== false
+    && (!item.feature || features[item.feature])
+    && (!item.permission || permissions.includes(item.permission))
+  );
   return NAV.map((group) => ({
     ...group,
-    items: group.items.filter((item) => (
-      // All three must hold: the page exists, its rollout flag is on, and the
-      // person holds the permission the API requires for it.
-      item.built !== false
-      && (!item.feature || features[item.feature])
-      && (!item.permission || permissions.includes(item.permission))
-    )),
+    items: group.items.filter(shown).map((item) => (item.tabs ? { ...item, tabs: item.tabs.filter(shown) } : item)),
   })).filter((group) => group.items.length > 0);
 }
 
@@ -174,7 +192,8 @@ const ROUTES: Record<string, [title: string, crumb: string]> = {
   "/sales-operator/conversations": ["Conversations", "Sales Agent"],
   "/sales-operator/leads": ["Leads", "Sales Agent"],
   "/sales-operator/channels": ["Channels", "Sales Agent"],
-  "/sales-operator/agent": ["Agent setup", "Sales Agent"],
+  "/sales-operator/knowledge": ["Company knowledge", "Sales Agent"],
+  "/sales-operator/agent": ["Agent settings", "Sales Agent"],
   "/desktop-portal": ["Desktop", "Desktop"],
   "/settings/devices": ["Devices", "Desktop"],
   "/agents": ["Agents", "Workspace"],
@@ -227,7 +246,8 @@ const LABEL_KEYS: Record<string, MessageKey> = {
   "Conversations": "nav.conversations",
   "Leads": "nav.leads",
   "Channels": "nav.channels",
-  "Agent setup": "nav.agentSetup",
+  "Agent settings": "nav.agentSettings",
+  "Company knowledge": "nav.companyKnowledge",
   "Overview": "nav.desktopOverview",
   "Devices": "nav.devices",
   "Agents": "nav.agents",

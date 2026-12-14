@@ -32,6 +32,8 @@ export const config = {
     "/sales-operator/leads",
     "/sales-operator/agent/:path*",
     "/sales-operator/agent",
+    "/sales-operator/knowledge/:path*",
+    "/sales-operator/knowledge",
     "/activity/:path*",
     "/activity",
   ],

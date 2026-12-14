@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
 import { ConfirmationDialog } from "@/components/account/ui";
@@ -68,8 +69,34 @@ function timeZones(): string[] {
   }
 }
 
-export function AgentSetupView() {
+/**
+ * The setup is shown in two tabs of Sales Agent's workflow: what the agent
+ * knows (with the steps to get it ready), and how it behaves. Both are this one
+ * view, so a step or a "Fix this" can land on a card in either tab.
+ */
+export type SetupPart = "knowledge" | "settings";
+
+/** Where each tab lives. */
+export const SETUP_PART_HREF: Record<SetupPart, string> = {
+  knowledge: "/sales-operator/knowledge",
+  settings: "/sales-operator/agent",
+};
+
+/** The tab that holds each card a jump can land on. */
+const CARD_PART: Record<string, SetupPart> = {
+  knowledge: "knowledge",
+  learning: "knowledge",
+  holding: "settings",
+  business: "settings",
+  voice: "settings",
+};
+
+/** A jump carried to the other tab in the address, as `#jump=card/field`. */
+const JUMP_PREFIX = "#jump=";
+
+export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}) {
   const { t, tn, locale } = useI18n();
+  const router = useRouter();
   const { workspace, hasPermission } = useWorkspace();
   const { canManage } = useSalesOperatorChannels();
   const workspaceId = workspace?.id ?? null;
@@ -282,8 +309,14 @@ export function AgentSetupView() {
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const jumpTo = useCallback((target: JumpTarget) => {
     const section = document.getElementById(target.section);
-    const view = section?.closest<HTMLElement>(".view");
-    if (!section || !view) return;
+    if (!section) {
+      // The card is on the other tab: open it there, and land on it once loaded.
+      const home = CARD_PART[target.section];
+      if (home && home !== part) router.push(`${SETUP_PART_HREF[home]}${JUMP_PREFIX}${encodeURIComponent(target.section)}/${encodeURIComponent(target.field)}`);
+      return;
+    }
+    const view = section.closest<HTMLElement>(".view");
+    if (!view) return;
     const field = document.getElementById(target.field) ?? section;
     // A fact folded away under "also learned" has to be unfolded to be seen.
     field.closest("details")?.setAttribute("open", "");
@@ -303,9 +336,17 @@ export function AgentSetupView() {
       : field.querySelector<HTMLElement>("input:not([disabled]):not([type=hidden]):not([hidden]), textarea:not([disabled]), select:not([disabled]), button:not([disabled])");
     // The scroll above already decided where the view goes.
     focusable?.focus({ preventScroll: true });
-  }, []);
+  }, [part, router]);
 
   useEffect(() => () => { if (highlightTimer.current) clearTimeout(highlightTimer.current); }, []);
+
+  // A jump that started on the other tab lands here once the cards are drawn.
+  useEffect(() => {
+    if (status !== "ready" || !window.location.hash.startsWith(JUMP_PREFIX)) return;
+    const [section, field] = window.location.hash.slice(JUMP_PREFIX.length).split("/").map(decodeURIComponent);
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (section && field && CARD_PART[section] === part) requestAnimationFrame(() => jumpTo({ section, field }));
+  }, [status, part, jumpTo]);
 
   const openChat = useCallback(() => {
     setChatOpen(true);
@@ -340,8 +381,8 @@ export function AgentSetupView() {
     <div className={`setup${chatOpen ? " setup--chat" : ""}`}>
       <div className="page-h">
         <div>
-          <h2>{t("setup.title")}</h2>
-          <p>{t("setup.subtitle")}</p>
+          <h2>{t(part === "knowledge" ? "nav.companyKnowledge" : "nav.agentSettings")}</h2>
+          <p>{t(part === "knowledge" ? "setup.subtitle" : "setup.settingsSubtitle")}</p>
         </div>
         <div className="end">
           <button className="btn primary" type="button" aria-expanded={chatOpen} onClick={openChat}>
@@ -388,17 +429,20 @@ export function AgentSetupView() {
         </div>
       ) : null}
 
-      <ReadinessCard
-        readiness={readiness}
-        canManage={canEditBehaviour}
-        learning={busy === "learn"}
-        onJump={jumpTo}
-        onOpenChat={openChat}
-        onStartLearning={() => void startLearning()}
-      />
+      {part === "knowledge" ? (
+        <ReadinessCard
+          readiness={readiness}
+          canManage={canEditBehaviour}
+          learning={busy === "learn"}
+          onJump={jumpTo}
+          onOpenChat={openChat}
+          onStartLearning={() => void startLearning()}
+        />
+      ) : null}
 
-      <div className="grid-main setup-grid">
+      <div className={part === "settings" ? "grid-main setup-grid" : "setup-grid"}>
         <div className="stack">
+          {part === "knowledge" ? (
           <div className="card" id="knowledge">
             <div className="card-h">
               <h2>{t("knowledge.title")}</h2>
@@ -533,9 +577,11 @@ export function AgentSetupView() {
               </div>
             )}
           </div>
+          ) : null}
 
           {behaviour ? (
             <>
+              {part === "knowledge" ? (
               <div className="card" id="learning">
                 <div className="card-h"><h2>{t("learning.title")}</h2></div>
                 <Toggle id="auto-approve" label={t("learning.auto.label")} hint={t("learning.auto.hint")} checked={behaviour.autoApproveLowRisk} disabled={behaviourDisabled}
@@ -543,7 +589,10 @@ export function AgentSetupView() {
                 <Toggle id="team-replies" label={t("learning.team.label")} hint={t("learning.team.hint")} checked={behaviour.learnFromTeamReplies} disabled={behaviourDisabled}
                   onChange={(checked) => void saveBehaviour("team-replies", { learnFromTeamReplies: checked })} />
               </div>
+              ) : null}
 
+              {part === "settings" ? (
+              <>
               <div className="card">
                 <div className="card-h"><h2>{t("before.title")}</h2></div>
                 <Toggle id="clarify" label={t("before.clarify.label")} hint={t("before.clarify.hint")} checked={behaviour.beforeFlagging.askClarifyingQuestion} disabled={behaviourDisabled}
@@ -692,6 +741,8 @@ export function AgentSetupView() {
                   />
                 </div>
               </div>
+              </>
+              ) : null}
             </>
           ) : status === "ready" ? (
             <div className="alert warn">
@@ -704,6 +755,7 @@ export function AgentSetupView() {
           ) : null}
         </div>
 
+        {part === "settings" ? (
         <div className="stack">
           <div className="card" id="business">
             <div className="card-h"><h2>{t("basics.title")}</h2></div>
@@ -873,6 +925,7 @@ export function AgentSetupView() {
             </div>
           ) : null}
         </div>
+        ) : null}
       </div>
 
       <TestChatDrawer

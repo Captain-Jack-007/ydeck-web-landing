@@ -159,3 +159,19 @@ export const SALES_SECTION_HREFS: Record<string, string> = {
 export function sectionHref(section: string): string {
   return SALES_SECTION_HREFS[section] ?? "/sales-operator";
 }
+
+/**
+ * Setup steps that open a page other than their section's. The package places
+ * teaching, prices and the test under "setup"; this console splits setup into
+ * Company knowledge and Agent settings, and those three are done on the first.
+ */
+export const SALES_STEP_HREFS: Record<string, string> = {
+  learn_business: "/sales-operator/knowledge",
+  confirm_prices: "/sales-operator/knowledge",
+  test_agent: "/sales-operator/knowledge",
+};
+
+/** Where a workflow step is done. */
+export function stepHref(step: { id: string; section: string }): string {
+  return SALES_STEP_HREFS[step.id] ?? sectionHref(step.section);
+}

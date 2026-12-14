@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { titleFor, toolSections, visibleNav } from "@/components/console/nav";
-import { packageText, parseSalesWorkflow, sectionHref } from "@/src/api/sales-operator/workflow";
+import { packageText, parseSalesWorkflow, sectionHref, stepHref } from "@/src/api/sales-operator/workflow";
 import { FEATURES_OFF } from "@/src/lib/features";
 
 const title = (en: string) => ({ en, ru: `${en} ru`, uz: `${en} uz` });
@@ -112,15 +112,31 @@ test("Sales Agent is one entry in the sidebar, with its sections inside the tool
   assert.equal(group.tool.match("/sales-operator-other"), false);
   assert.equal(titleFor("/sales-operator"), "Workflow");
 
-  // Gated sections stay gated inside the tool.
-  const viewer = toolSections("Sales Agent", FEATURES_OFF, []).map((item) => item.href);
-  assert.deepEqual(viewer, ["/sales-operator", "/sales-operator/channels"]);
-  const everything = toolSections(
+  // One workflow: the setup and the settings are its tabs, not sections of their own.
+  // Gated sections and tabs stay gated inside the tool.
+  const viewerSections = toolSections("Sales Agent", FEATURES_OFF, []);
+  assert.deepEqual(viewerSections.map((item) => item.href), ["/sales-operator"]);
+  assert.deepEqual(viewerSections[0]!.tabs?.map((tab) => tab.href), ["/sales-operator", "/sales-operator/channels"]);
+  const everythingSections = toolSections(
     "Sales Agent",
     { ...FEATURES_OFF, conversations: true, leads: true, agentSetup: true },
     ["sales_operator.conversation.read", "sales_operator.lead.read"],
-  ).map((item) => item.href);
-  assert.deepEqual(everything, ["/sales-operator", "/sales-operator/conversations", "/sales-operator/leads", "/sales-operator/channels", "/sales-operator/agent"]);
+  );
+  assert.deepEqual(everythingSections.map((item) => item.href), ["/sales-operator", "/sales-operator/conversations", "/sales-operator/leads"]);
+  const workflow = everythingSections[0]!;
+  assert.deepEqual(workflow.tabs?.map((tab) => tab.href), ["/sales-operator", "/sales-operator/channels", "/sales-operator/knowledge", "/sales-operator/agent"]);
+  // The Workflow entry stays lit on every one of its tabs.
+  for (const path of ["/sales-operator", "/sales-operator/channels/instagram/return", "/sales-operator/knowledge", "/sales-operator/agent"]) {
+    assert.equal(workflow.match?.(path), true, path);
+  }
+  assert.equal(workflow.match?.("/sales-operator/leads"), false);
+  assert.equal(titleFor("/sales-operator/knowledge"), "Company knowledge");
+
+  // Teaching, prices and the test are done on Company knowledge.
+  assert.equal(stepHref({ id: "learn_business", section: "setup" }), "/sales-operator/knowledge");
+  assert.equal(stepHref({ id: "confirm_prices", section: "setup" }), "/sales-operator/knowledge");
+  assert.equal(stepHref({ id: "test_agent", section: "setup" }), "/sales-operator/knowledge");
+  assert.equal(stepHref({ id: "connect_channel", section: "channels" }), "/sales-operator/channels");
 
   const shell = await readFile(new URL("../components/sales-operator/SalesOperatorShell.tsx", import.meta.url), "utf8");
   assert.match(shell, /agent="Sales Agent"/);

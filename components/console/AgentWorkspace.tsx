@@ -45,6 +45,9 @@ export function AgentWorkspace({ agent, state, counts = {}, children }: {
     return key ? t(key) : label;
   };
   const name = word(agent);
+  const isActive = (item: { href: string; match?: (pathname: string) => boolean }) => (item.match ? item.match(pathname) : pathname === item.href);
+  // A section can hold pages as tabs, such as the workflow and its settings.
+  const tabs = sections.find(isActive)?.tabs ?? [];
 
   const agentNav = (
     <>
@@ -60,7 +63,7 @@ export function AgentWorkspace({ agent, state, counts = {}, children }: {
 
       <nav className="nav" aria-label={t("agentWorkspace.sections", { agent: name })}>
         {sections.map((item) => {
-          const active = item.match ? item.match(pathname) : pathname === item.href;
+          const active = isActive(item);
           const count = counts[item.href] ?? 0;
           return (
             <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}>
@@ -81,6 +84,16 @@ export function AgentWorkspace({ agent, state, counts = {}, children }: {
           <h1>{name}</h1>
           <span className={`pill ${state.tone}`} title={t(state.detail)}>{t(state.label)}</span>
         </header>
+        {tabs.length > 1 ? (
+          <nav className="agent-tabs" aria-label={t("agentWorkspace.tabs")}>
+            {tabs.map((tab) => (
+              <Link key={tab.href} href={tab.href} className="agent-tabs__tab" aria-current={isActive(tab) ? "page" : undefined}>
+                <Icon name={tab.icon} size={15} />
+                <span>{word(tab.label)}</span>
+              </Link>
+            ))}
+          </nav>
+        ) : null}
         {children}
       </div>
     </AppShell>

@@ -59,7 +59,7 @@ export function resolveFeatures(env: Record<string, string | undefined> = proces
 export const FEATURE_ROUTES: Record<Feature, string[]> = {
   conversations: ["/sales-operator/conversations"],
   leads: ["/sales-operator/leads"],
-  agentSetup: ["/sales-operator/agent"],
+  agentSetup: ["/sales-operator/agent", "/sales-operator/knowledge"],
   activity: ["/activity"],
   // A panel on the Billing page, not a page of its own: nothing to refuse by URL.
   credits: [],

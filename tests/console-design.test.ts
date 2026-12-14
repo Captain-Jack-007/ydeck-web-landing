@@ -90,3 +90,16 @@ test("inside an agent, its own sidebar replaces the workspace's", async () => {
     assert.match(await read(`components/${file}`), /<AgentWorkspace/, `${group.label} opens as an agent workspace`);
   }
 });
+
+test("an agent's workflow holds its setup and settings as tabs of one page", async () => {
+  const agent = await read("components/console/AgentWorkspace.tsx");
+  assert.match(agent, /className="agent-tabs"/, "the active section's tabs show under the heading");
+  assert.match(agent, /aria-current=\{isActive\(tab\) \? "page" : undefined\}/);
+  // Both settings tabs are the one setup view, so a jump can cross between them.
+  assert.match(await read("app/sales-operator/knowledge/page.tsx"), /<AgentSetupView part="knowledge" \/>/);
+  assert.match(await read("app/sales-operator/agent/page.tsx"), /<AgentSetupView part="settings" \/>/);
+  const setup = await read("components/sales-operator/AgentSetupView.tsx");
+  assert.match(setup, /router\.push\(`\$\{SETUP_PART_HREF\[home\]\}/, "a jump to a card on the other tab opens that tab");
+  // Company knowledge is gated like Agent setup, by the middleware too.
+  assert.match(await read("middleware.ts"), /"\/sales-operator\/knowledge"/);
+});
