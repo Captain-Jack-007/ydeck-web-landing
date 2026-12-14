@@ -47,7 +47,6 @@ export const uzLatn: Dictionary = {
   "tabs.searchPlaceholder": "Ochiq varaqni topish",
   "tabs.none": "Mos varaq yo‘q",
   "tabs.closeOthers": "Boshqa varaqlarni yopish",
-  "salesTool.kind": "Agent",
   "salesWorkflow.sections": "Sales Agent boʻlimlari",
   "salesWorkflow.loading": "Sales Agent ish jarayoni yuklanmoqda",
   "salesWorkflow.notInstalled.title": "Sales Agent bu ish maydoniga qoʻshilmagan",

@@ -72,7 +72,7 @@ export const NAV: NavGroup[] = [
       {
         href: "/sales-operator",
         label: "Workflow",
-        icon: "i-check",
+        icon: "i-flow",
         match: (p) => p === "/sales-operator",
       },
       {

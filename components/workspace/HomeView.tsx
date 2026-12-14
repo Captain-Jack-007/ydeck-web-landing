@@ -168,11 +168,10 @@ export function HomeView() {
         <div className="prod">
           <div className="prod-top">
             <span className="prod-ic"><svg aria-hidden><use href="#yw" /></svg></span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <b>Sales Agent</b>
-              <div className="muted" style={{ fontSize: 13 }}>{t("home.agent.text")}</div>
+            <div className="prod-id">
+              <div className="prod-name"><b>Sales Agent</b><span className={`pill ${agent.tone}`}>{t(agent.label)}</span></div>
+              <p>{t("home.agent.text")}</p>
             </div>
-            <span className={`pill ${agent.tone}`}>{t(agent.label)}</span>
           </div>
           <dl>
             <div><dt>{t("home.agent.channels")}</dt><dd>{connectedChannels}</dd></div>
@@ -194,13 +193,15 @@ export function HomeView() {
         <div className="prod">
           <div className="prod-top">
             <span className="prod-ic dk"><Icon name="i-desktop" /></span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <b>YDeck Desktop</b>
-              <div className="muted" style={{ fontSize: 13 }}>{t("home.desktop.text")}</div>
+            <div className="prod-id">
+              <div className="prod-name">
+                <b>YDeck Desktop</b>
+                <span className={`pill ${grouped.computerCount ? "ok" : "idle"}`}>
+                  {t(grouped.computerCount ? "home.desktop.connected" : "home.desktop.notPaired")}
+                </span>
+              </div>
+              <p>{t("home.desktop.text")}</p>
             </div>
-            <span className={`pill ${grouped.computerCount ? "ok" : "idle"}`}>
-              {t(grouped.computerCount ? "home.desktop.connected" : "home.desktop.notPaired")}
-            </span>
           </div>
           <dl>
             <div><dt>{t("home.desktop.computers")}</dt><dd>{grouped.computerCount}</dd></div>
@@ -252,7 +253,7 @@ export function HomeView() {
   const greet = (
     <div className="hello">
       <div>
-        <h2>{firstName ? t("home.greeting.named", { greeting: t(greeting), name: firstName }) : t(greeting)}</h2>
+        <h1>{firstName ? t("home.greeting.named", { greeting: t(greeting), name: firstName }) : t(greeting)}</h1>
         <p>{tm(subtitle)}</p>
       </div>
       {!setupComplete ? (

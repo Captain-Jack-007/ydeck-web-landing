@@ -98,7 +98,7 @@ export function DesktopView() {
       <div className="card dk-hero">
         <div>
           <span className="pill info">{t("desktop.beta")}</span>
-          <h2>{t("desktop.hero.title")}</h2>
+          <h1>{t("desktop.hero.title")}</h1>
           <p>{t("desktop.hero.text")}</p>
           <div className="muted" style={{ display: "flex", gap: 16, marginTop: 14, flexWrap: "wrap" }}>
             <span>

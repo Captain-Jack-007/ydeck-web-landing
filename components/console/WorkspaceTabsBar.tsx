@@ -25,8 +25,8 @@ import {
  * The bar of open tabs above every console page, ported from the Desktop app's
  * WorkspaceTabsBar.
  *
- * Home is the parent workflow and is pinned first. Opening an agent or a page
- * opens it as a tab, like a folder; an agent's tab keeps whichever of its
+ * It sits in the console's top bar. Home is the parent workflow and is pinned
+ * first. Opening an agent or a page opens it as a tab, like a folder; an agent's tab keeps whichever of its
  * sections you were in. Tabs can be closed, dragged into another order and
  * found from the list on the right, and they are kept per workspace in this
  * browser, so they are still there after a reload.
@@ -89,7 +89,7 @@ export function WorkspaceTabsBar() {
     if (tab.kind === "home") return { title: t("nav.home"), meta: t("tabs.meta.home"), icon: "i-home" };
     if (tab.kind === "agent") {
       const group = NAV.find((candidate) => candidate.tool?.match(path));
-      return { title: word(group?.label ?? groupFor(path)), meta: word(titleFor(path)), icon: "i-folder" };
+      return { title: word(group?.label ?? groupFor(path)), meta: word(titleFor(path)), icon: "i-agent" };
     }
     const item = NAV.flatMap((group) => group.items).find((candidate) => (candidate.match ? candidate.match(path) : candidate.href === path));
     return { title: word(titleFor(path)), meta: word(groupFor(path)) || t("tabs.meta.page"), icon: item?.icon ?? "i-info" };
@@ -140,8 +140,9 @@ export function WorkspaceTabsBar() {
             >
               <Link className="wtab-main" href={tab.href} aria-current={active ? "page" : undefined} title={shown.meta ? `${shown.title} · ${shown.meta}` : shown.title}>
                 <Icon name={shown.icon} size={15} />
+                {/* The section an agent's tab is on shows in the tool's own
+                    list and in the tooltip; on the tab it repeated it. */}
                 <span className="wtab-label">{shown.title}</span>
-                {tab.kind === "agent" && shown.meta ? <span className="wtab-meta">{shown.meta}</span> : null}
               </Link>
               {pinned ? null : (
                 <button className="wtab-close" type="button" aria-label={t("tabs.close", { title: shown.title })} onClick={() => close(tab.id)}>

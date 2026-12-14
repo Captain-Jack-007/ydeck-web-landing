@@ -43,7 +43,6 @@ export const ru: Dictionary = {
   "tabs.searchPlaceholder": "Найти открытую вкладку",
   "tabs.none": "Нет подходящих вкладок",
   "tabs.closeOthers": "Закрыть другие вкладки",
-  "salesTool.kind": "Агент",
   "salesWorkflow.sections": "Разделы Sales Agent",
   "salesWorkflow.loading": "Загружаем процесс Sales Agent",
   "salesWorkflow.notInstalled.title": "Sales Agent не добавлен в это рабочее пространство",

@@ -45,7 +45,6 @@ export const en = {
   "tabs.searchPlaceholder": "Find an open tab",
   "tabs.none": "No open tab matches",
   "tabs.closeOthers": "Close other tabs",
-  "salesTool.kind": "Agent",
   "salesWorkflow.sections": "Sales Agent sections",
   "salesWorkflow.loading": "Loading the Sales Agent workflow",
   "salesWorkflow.notInstalled.title": "Sales Agent isn't added to this workspace",
