@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon, IconSprite } from "@/components/console/IconSprite";
 import { WorkspaceTabsBar } from "@/components/console/WorkspaceTabsBar";
 import { SETTINGS_HREF, isSettingsPath, navLabelKey, settingsSections, visibleNav } from "@/components/console/nav";
@@ -42,6 +42,9 @@ export function AppShell({ children, agentNav }: {
   const [settingsQuery, setSettingsQuery] = useState("");
   const menuRef = useRef<HTMLButtonElement>(null);
   const meRef = useRef<HTMLDivElement>(null);
+  const meBtnRef = useRef<HTMLButtonElement>(null);
+  const mePopRef = useRef<HTMLDivElement>(null);
+  const [mePlace, setMePlace] = useState<CSSProperties | null>(null);
 
   const { user, signOut } = useAuth();
   const { workspace, workspaces, selectWorkspace, permissions } = useWorkspace();
@@ -68,7 +71,8 @@ export function AppShell({ children, agentNav }: {
       if (sideOpen) { setSideOpen(false); menuRef.current?.focus(); }
     };
     const onClick = (event: MouseEvent) => {
-      if (meOpen && !meRef.current?.contains(event.target as Node)) setMeOpen(false);
+      const target = event.target as Node;
+      if (meOpen && !meRef.current?.contains(target) && !mePopRef.current?.contains(target)) setMeOpen(false);
     };
     window.addEventListener("keydown", onKey);
     document.addEventListener("mousedown", onClick);
@@ -77,6 +81,28 @@ export function AppShell({ children, agentNav }: {
       document.removeEventListener("mousedown", onClick);
     };
   }, [sideOpen, meOpen]);
+
+  // The profile menu floats above the page, outside the sidebar, so the
+  // sidebar's edge never cuts it. It opens upward from the profile button,
+  // at least as wide as the sidebar.
+  useLayoutEffect(() => {
+    if (!meOpen) { setMePlace(null); return; }
+    const place = () => {
+      const button = meBtnRef.current;
+      if (!button) return;
+      const box = button.getBoundingClientRect();
+      const width = Math.min(Math.max(box.width, 280), window.innerWidth - box.left - 12);
+      setMePlace({ left: box.left, bottom: window.innerHeight - box.top + 8, width });
+    };
+    place();
+    // Follow the button if the window resizes or the sidebar scrolls.
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [meOpen]);
 
   const planName = summary?.subscription.planName ?? summary?.subscription.planKey ?? "Free";
   const role = t(workspace?.role === "member" ? "shell.role.member" : "shell.role.owner");
@@ -198,43 +224,8 @@ export function AppShell({ children, agentNav }: {
         {ownNav ?? homeNav}
 
         <div className="me-wrap" ref={meRef}>
-          {meOpen ? (
-            <div className="pop me-pop" role="menu" aria-label={t("shell.yourAccount")}>
-              <div className="who"><b>{personName}</b><span>{email}</span></div>
-              <hr />
-
-              <div className="ph">{t("shell.workspaces")}</div>
-              {workspaces.map((item) => {
-                const name = workspaceDisplayName(item, user);
-                return (
-                  <button
-                    key={item.id}
-                    className="pi"
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={item.id === workspace?.id}
-                    onClick={() => { void selectWorkspace(item.id); setMeOpen(false); }}
-                  >
-                    <span className="ws-av" style={{ width: 26, height: 26, fontSize: 11 }}>{workspaceInitials(name)}</span>
-                    <span>{name}<small>{t(item.type === "organization" ? "shell.workspace.business" : "shell.workspace.personal")}</small></span>
-                    {item.id === workspace?.id ? <span className="chk"><Icon name="i-check" /></span> : null}
-                  </button>
-                );
-              })}
-
-              <hr />
-              {/* Everything else is on the Settings page, so this menu stays short. */}
-              <Link className="pi" href={SETTINGS_HREF} role="menuitem" aria-current={isSettingsPath(pathname) ? "page" : undefined}>
-                <Icon name="i-gear" />{t("nav.settings")}
-              </Link>
-              <hr />
-              <button className="pi" type="button" onClick={() => void signOut()}>
-                <Icon name="i-out" />{t("shell.signOut")}
-              </button>
-            </div>
-          ) : null}
-
           <button
+            ref={meBtnRef}
             className="me-btn"
             type="button"
             aria-haspopup="true"
@@ -251,6 +242,43 @@ export function AppShell({ children, agentNav }: {
           </button>
         </div>
       </aside>
+
+      {/* The profile menu sits outside the sidebar, so the sidebar's edge never cuts it. */}
+      {meOpen && mePlace ? (
+        <div ref={mePopRef} className="pop me-pop" role="menu" aria-label={t("shell.yourAccount")} style={mePlace}>
+          <div className="who"><b>{personName}</b><span title={email}>{email}</span></div>
+          <hr />
+
+          <div className="ph">{t("shell.workspaces")}</div>
+          {workspaces.map((item) => {
+            const name = workspaceDisplayName(item, user);
+            return (
+              <button
+                key={item.id}
+                className="pi"
+                type="button"
+                role="menuitemradio"
+                aria-checked={item.id === workspace?.id}
+                onClick={() => { void selectWorkspace(item.id); setMeOpen(false); }}
+              >
+                <span className="ws-av" style={{ width: 26, height: 26, fontSize: 11 }}>{workspaceInitials(name)}</span>
+                <span>{name}<small>{t(item.type === "organization" ? "shell.workspace.business" : "shell.workspace.personal")}</small></span>
+                {item.id === workspace?.id ? <span className="chk"><Icon name="i-check" /></span> : null}
+              </button>
+            );
+          })}
+
+          <hr />
+          {/* Everything else is on the Settings page, so this menu stays short. */}
+          <Link className="pi" href={SETTINGS_HREF} role="menuitem" aria-current={isSettingsPath(pathname) ? "page" : undefined}>
+            <Icon name="i-gear" />{t("nav.settings")}
+          </Link>
+          <hr />
+          <button className="pi" type="button" onClick={() => void signOut()}>
+            <Icon name="i-out" />{t("shell.signOut")}
+          </button>
+        </div>
+      ) : null}
 
       {sideOpen ? <div className="scrim" role="presentation" onMouseDown={() => setSideOpen(false)} /> : null}
 
