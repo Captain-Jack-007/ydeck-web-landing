@@ -57,7 +57,7 @@ export const sample = {
   user: {
     id: "usr_sample",
     displayName: "Sardorbek S.",
-    primaryEmail: "serdarbusinessinvestors@gmail.com",
+    primaryEmail: "owner@example.com",
     avatarUrl: null,
     emailVerified: true,
     authenticationMethods: ["email_password"],
@@ -114,7 +114,7 @@ export const sample = {
   ],
 
   members: [
-    { id: "m1", displayName: "Sardorbek S.", email: "serdarbusinessinvestors@gmail.com", role: "owner", status: "active", lastSeenAt: at(-60 * 1000) },
+    { id: "m1", displayName: "Sardorbek S.", email: "owner@example.com", role: "owner", status: "active", lastSeenAt: at(-60 * 1000) },
     { id: "m2", displayName: "Aziza R.", email: "aziza@oslofurniture.uz", role: "admin", status: "active", lastSeenAt: at(-2 * 60 * 60 * 1000) },
     { id: "m3", displayName: "Bekzod T.", email: "bekzod@oslofurniture.uz", role: "member", status: "active", lastSeenAt: at(-1 * DAY) },
     { id: "m4", displayName: "Dilnoza K.", email: "dilnoza@oslofurniture.uz", role: "member", status: "invited", lastSeenAt: null },
@@ -401,7 +401,7 @@ export const fresh = {
     displayName: "Sardorbek",
     // A personal workspace is created with this as its name; the console shows
     // "Sardorbek's workspace" rather than printing the address.
-    primaryEmail: "serdarbusinessinvestors@gmail.com",
+    primaryEmail: "owner@example.com",
     avatarUrl: null,
     emailVerified: false,
     authenticationMethods: ["google"],
@@ -410,7 +410,7 @@ export const fresh = {
 
   workspace: {
     id: "wsp_new",
-    name: "serdarbusinessinvestors@gmail.com",
+    name: "owner@example.com",
     type: "personal",
     status: "active",
     role: "owner",
@@ -442,7 +442,7 @@ export const fresh = {
   })),
 
   members: [
-    { id: "m1", displayName: "Sardorbek", email: "serdarbusinessinvestors@gmail.com", role: "owner", status: "active", lastSeenAt: at(-60 * 1000) },
+    { id: "m1", displayName: "Sardorbek", email: "owner@example.com", role: "owner", status: "active", lastSeenAt: at(-60 * 1000) },
   ],
 
   sessions: [

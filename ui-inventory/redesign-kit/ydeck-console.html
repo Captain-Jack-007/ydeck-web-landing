@@ -549,7 +549,7 @@ ul.ticks li::before { content: '✓'; color: var(--ok); font-weight: 700; }
     <form class="si-form" id="siForm" novalidate>
       <h1>Sign in to ydeck</h1>
       <p class="muted" style="margin:-6px 0 4px">Continue to your workspace.</p>
-      <div class="field"><label for="siEmail">Email</label><input class="input" id="siEmail" type="email" autocomplete="email" value="serdarbusinessinvestors@gmail.com"></div>
+      <div class="field"><label for="siEmail">Email</label><input class="input" id="siEmail" type="email" autocomplete="email" value="owner@example.com"></div>
       <div class="field"><label for="siPass">Password</label><input class="input" id="siPass" type="password" autocomplete="current-password" value="example-pass"></div>
       <button class="btn primary" type="submit" style="padding:11px">Sign in</button>
       <div class="or">or</div>
@@ -615,7 +615,7 @@ const PLANS = {
 };
 const DATA = {
   sample: {
-    user: { name: 'Sardorbek S.', first: 'Sardorbek', email: 'serdarbusinessinvestors@gmail.com', verified: true, hasPassword: true, lang: 'English', tz: 'Asia/Tashkent (UTC+5)', deletion: null },
+    user: { name: 'Sardorbek S.', first: 'Sardorbek', email: 'owner@example.com', verified: true, hasPassword: true, lang: 'English', tz: 'Asia/Tashkent (UTC+5)', deletion: null },
     ws: { name: 'Oslo Furniture', short: 'OF', plan: 'business', renew: '1 Nov 2026' },
     channels: [{ id: 'ig1', name: 'Oslo Furniture', handle: '@oslo.furniture.uz', auto: true, paused: false, connected: '27 Sep 2026', lastIn: '2 minutes ago', expires: '22 Nov 2026' }],
     convs: CONVS, leads: LEADS,
@@ -625,7 +625,7 @@ const DATA = {
       { name: 'MacBook-Air.local', os: 'macOS · Apple silicon', owner: 'Sardorbek S.', stale: true, pairings: [{ id: 'p3', ver: '0.10.4', approved: '9 Jul 2026', last: '10 Sep 2026' }] },
     ],
     members: [
-      { n: 'Sardorbek S.', e: 'serdarbusinessinvestors@gmail.com', role: 'Owner', st: 'Active', last: 'Now', me: true },
+      { n: 'Sardorbek S.', e: 'owner@example.com', role: 'Owner', st: 'Active', last: 'Now', me: true },
       { n: 'Aziza R.', e: 'aziza@oslofurniture.uz', role: 'Admin', st: 'Active', last: 'Today' },
       { n: 'Bekzod T.', e: 'bekzod@oslofurniture.uz', role: 'Member', st: 'Active', last: 'Yesterday' },
       { n: 'Kamola S.', e: 'kamola@oslofurniture.uz', role: 'Member', st: 'Invited', last: '—' },
@@ -640,7 +640,7 @@ const DATA = {
     ],
   },
   new: {
-    user: { name: 'Sardorbek', first: 'Sardorbek', email: 'serdarbusinessinvestors@gmail.com', verified: false, hasPassword: false, lang: 'English', tz: 'Asia/Tashkent (UTC+5)', deletion: null },
+    user: { name: 'Sardorbek', first: 'Sardorbek', email: 'owner@example.com', verified: false, hasPassword: false, lang: 'English', tz: 'Asia/Tashkent (UTC+5)', deletion: null },
     ws: { name: "Sardorbek's workspace", short: 'S', plan: 'free', renew: null },
     channels: [], convs: [], leads: [],
     devices: [{ name: 'MacBook-Pro-2.local', os: 'macOS · arm64', owner: 'Sardorbek', pairings: [
@@ -648,7 +648,7 @@ const DATA = {
       { id: 'n3', ver: '0.11.1', approved: '16 Aug 2026', last: '17 Aug 2026, 12:39' }, { id: 'n4', ver: '0.11.1', approved: '17 Jul 2026', last: '16 Aug 2026, 03:10' },
       { id: 'n5', ver: '0.11.1', approved: '10 Aug 2026', last: '10 Aug 2026, 21:21' }, { id: 'n6', ver: '0.11.1', approved: '5 Aug 2026', last: '7 Aug 2026, 12:03' },
       { id: 'n7', ver: '0.10.9', approved: '1 Aug 2026', last: '2 Aug 2026, 10:15' }] }],
-    members: [{ n: 'Sardorbek', e: 'serdarbusinessinvestors@gmail.com', role: 'Owner', st: 'Active', last: 'Now', me: true }],
+    members: [{ n: 'Sardorbek', e: 'owner@example.com', role: 'Owner', st: 'Active', last: 'Now', me: true }],
     usage: { slides: 0 }, invoices: [],
     sessions: [{ label: 'This browser', sub: 'Chrome on macOS · Tashkent', count: 1, last: 'Now', current: true }, { label: 'Chrome on macOS', sub: 'Same computer, older sign-ins that were never ended', count: 76, last: '1 Oct 2026, 17:48' }, { label: 'Safari on iPhone', sub: 'Tashkent', count: 2, last: '28 Sep 2026' }],
     activity: [],
