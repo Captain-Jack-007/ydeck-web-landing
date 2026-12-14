@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { Alert, AuthShell, Button, PasswordInput, TextInput } from "@/components/account/ui";
 import { getGoogleStartUrl, loginWithPassword } from "@/src/api/auth";
@@ -18,7 +17,6 @@ export default function SignInClient({ appOrigin }: { appOrigin: string }) {
   const { setAuthenticatedUser } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -54,21 +52,9 @@ export default function SignInClient({ appOrigin }: { appOrigin: string }) {
         <TextInput label="Email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
         <PasswordInput
           label="Password"
-          type={showPassword ? "text" : "password"}
           autoComplete="current-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          trailing={
-            <button
-              className="account-field__toggle"
-              type="button"
-              onClick={() => setShowPassword((visible) => !visible)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              title={showPassword ? "Hide password" : "Show password"}
-            >
-              {showPassword ? <EyeOff aria-hidden size={17} /> : <Eye aria-hidden size={17} />}
-            </button>
-          }
         />
         <div className="auth-actions">
           <Button loading={busy} loadingLabel="Signing in…" type="submit">

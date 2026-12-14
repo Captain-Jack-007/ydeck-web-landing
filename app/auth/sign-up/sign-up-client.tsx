@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Alert, AuthShell, Button, TextInput } from "@/components/account/ui";
+import { Alert, AuthShell, Button, PasswordInput, TextInput } from "@/components/account/ui";
 import { detectClientLocale, readStoredLocalePreference, toAuthApiLocale } from "@/lib/locale";
 import { getGoogleStartUrl, registerWithEmail } from "@/src/api/auth";
 import { getHumanErrorMessage, YDeckApiError } from "@/src/api/client";
@@ -82,7 +82,7 @@ export default function SignUpClient({ appOrigin }: { appOrigin: string }) {
       <form className="auth-form" onSubmit={(event) => void handleSubmit(event)}>
         <TextInput label="Email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
         <TextInput label="Display name" autoComplete="name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
-        <TextInput label="Password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+        <PasswordInput label="Password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
         <div className="auth-actions">
           <Button loading={busy} loadingLabel="Creating account…" type="submit">
             Continue with email

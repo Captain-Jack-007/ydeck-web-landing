@@ -1923,3 +1923,42 @@
 .console .pop .ph .ic {
   vertical-align: -2px;
 }
+
+/* --- Password visibility ------------------------------------------------------
+   The eye button sits inside .ui-field__control as its trailing affordance, so
+   it lines up with the input whatever the field's width or language. */
+.ui-field__toggle {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--yd-radius-sm);
+  color: var(--yd-muted);
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  height: 32px;
+  justify-content: center;
+  padding: 0;
+  transition: background-color 140ms var(--yd-ease), color 140ms var(--yd-ease);
+  width: 32px;
+}
+
+.ui-field__toggle:hover {
+  background: var(--yd-surface-subtle);
+  color: var(--yd-ink);
+}
+
+.ui-field__toggle:focus-visible {
+  outline: 2px solid var(--yd-focus);
+  outline-offset: 1px;
+}
+
+.ui-field__toggle[aria-pressed="true"] {
+  color: var(--yd-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-field__toggle {
+    transition: none;
+  }
+}
