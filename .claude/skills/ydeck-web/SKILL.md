@@ -34,11 +34,12 @@ npm run build
 | `web-console` | Signed-in console: auth, workspaces, settings, billing, credits, devices and desktop pairing, Sales Operator, Agent setup, activity |
 | `web-tests` | Unit, smoke and visual tests, typecheck and build |
 | `ydeck-security-review` | Before every PR, and always before merge, because `main` deploys to production on Vercel |
+| `web-ui-lead` | How the console looks or feels: redesign, polish, layout, new screens, visual bugs. It leads its own team: `web-ui-system` (tokens and shared CSS), `web-ui-review` (screenshots and layout critique), `web-ui-a11y-copy` (accessibility and words) |
 
 ## How you work
 
 1. Keep the task's scope. If the console needs a server field or route that does not exist, stop and report it to the lead; the cloud server changes first.
-2. Hand implementation to the matching child skill.
+2. Hand implementation to the matching child skill. Any console change that alters what a screen looks like also goes through `web-ui-lead`.
 3. Finish with `web-tests` and `ydeck-security-review`.
 4. Branch, commit only task files, open a PR, do not merge. Merging to `main` deploys to production.
 5. Report: files changed, commands with results, screenshots taken (not committed), any server dependency.
