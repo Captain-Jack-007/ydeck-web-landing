@@ -8,10 +8,13 @@ import {
   AlertCircle,
   ArrowRight,
   Building2,
+  Eye,
+  EyeOff,
   Loader2,
   X,
 } from "lucide-react";
 import { useWorkspace } from "@/src/providers/workspace-provider";
+import { useI18n } from "@/src/providers/i18n-provider";
 import { getHumanErrorMessage } from "@/src/api/client";
 import { AppShell } from "@/components/console/AppShell";
 import {
@@ -84,8 +87,67 @@ export function TextInput({
   );
 }
 
-export function PasswordInput({ trailing, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string | null; trailing?: ReactNode }) {
-  return <TextInput {...props} trailing={trailing} />;
+/**
+ * The eye button inside a password field. It is a separate button (never a
+ * submit), its name says what pressing it will do, and `aria-pressed` says
+ * whether the password is shown now, so a screen reader hears both.
+ */
+export function PasswordVisibilityToggle({
+  visible,
+  onToggle,
+  controls,
+}: {
+  visible: boolean;
+  onToggle: () => void;
+  /** The id of the input it shows or hides. */
+  controls?: string;
+}) {
+  const { t } = useI18n();
+  const label = visible ? t("auth.password.hide") : t("auth.password.show");
+  const Icon = visible ? EyeOff : Eye;
+  return (
+    <button
+      className="ui-field__toggle"
+      type="button"
+      aria-label={label}
+      aria-pressed={visible}
+      aria-controls={controls}
+      title={label}
+      onClick={onToggle}
+    >
+      <Icon aria-hidden size={17} />
+    </button>
+  );
+}
+
+/**
+ * A password field with its own show/hide button. The field starts hidden on
+ * every visit; what someone types is only shown while they ask for it.
+ */
+export function PasswordInput({
+  trailing,
+  id,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { label: string; hint?: string; error?: string | null; trailing?: ReactNode }) {
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
+  const [visible, setVisible] = useState(false);
+  return (
+    <TextInput
+      {...props}
+      id={inputId}
+      type={visible ? "text" : "password"}
+      autoCapitalize="none"
+      autoCorrect="off"
+      spellCheck={false}
+      trailing={
+        <>
+          {trailing}
+          <PasswordVisibilityToggle visible={visible} controls={inputId} onToggle={() => setVisible((shown) => !shown)} />
+        </>
+      }
+    />
+  );
 }
 
 export function SelectInput({

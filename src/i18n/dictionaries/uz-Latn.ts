@@ -34,6 +34,8 @@ export const uzLatn: Dictionary = {
   "common.language.uzLatn": "Oʻzbekcha (lotin)",
   "common.language.uzCyrl": "Oʻzbekcha (kirill)",
   "common.language.uz": "Oʻzbekcha",
+  "auth.password.show": "Parolni koʻrsatish",
+  "auth.password.hide": "Parolni yashirish",
   "common.businessProfile": "Kompaniya profili",
 
   "nav.home": "Bosh sahifa",

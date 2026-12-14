@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Alert, AuthShell, Button, TextInput } from "@/components/account/ui";
+import { Alert, AuthShell, Button, PasswordInput, TextInput } from "@/components/account/ui";
 import { confirmPasswordReset } from "@/src/api/auth";
 import { getHumanErrorMessage } from "@/src/api/client";
 import { clearAuthChallenge, readAuthChallenge } from "@/src/lib/auth-flow-storage";
@@ -54,9 +54,8 @@ export default function ResetPasswordClient() {
       <form className="auth-form" onSubmit={(event) => void handleSubmit(event)}>
         <TextInput label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
         <TextInput label="Code" autoComplete="one-time-code" inputMode="numeric" value={code} onChange={(event) => setCode(event.target.value)} />
-        <TextInput
+        <PasswordInput
           label="New password"
-          type="password"
           autoComplete="new-password"
           value={newPassword}
           onChange={(event) => setNewPassword(event.target.value)}

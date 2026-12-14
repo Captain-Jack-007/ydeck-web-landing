@@ -31,6 +31,8 @@ export const en = {
   "common.language.uzLatn": "Uzbek (Latin)",
   "common.language.uzCyrl": "Uzbek (Cyrillic)",
   "common.language.uz": "Uzbek",
+  "auth.password.show": "Show password",
+  "auth.password.hide": "Hide password",
   "common.businessProfile": "Business profile",
 
   /* --- shell ------------------------------------------------------------ */

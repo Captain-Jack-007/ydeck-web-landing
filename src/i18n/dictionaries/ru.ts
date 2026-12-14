@@ -30,6 +30,8 @@ export const ru: Dictionary = {
   "common.language.uzLatn": "Узбекский (латиница)",
   "common.language.uzCyrl": "Узбекский (кириллица)",
   "common.language.uz": "Узбекский",
+  "auth.password.show": "Показать пароль",
+  "auth.password.hide": "Скрыть пароль",
   "common.businessProfile": "Профиль компании",
 
   "nav.home": "Главная",
