@@ -262,8 +262,8 @@ test("every signed-in screen uses one shell with the same navigation", async () 
   // The approved mock puts a sidebar on every signed-in screen, Home included.
   assert.match(workspaceRoute, /AppShell/);
   // Ported from the mock: its own class names, not a parallel set.
-  // Inside an agent the same sidebar also carries side--agent (AgentWorkspace).
-  assert.match(shell, /className=\{`side\$\{agentNav \? " side--agent" : ""\}`\}/);
+  // Inside an agent or Settings the same sidebar also carries side--agent.
+  assert.match(shell, /className=\{`side\$\{ownNav \? " side--agent" : ""\}`\}/);
   assert.match(shell, /className="nav"/);
   // The profile button sits at the foot of every sidebar, like a chat app.
   assert.match(shell, /className="me-wrap"/);

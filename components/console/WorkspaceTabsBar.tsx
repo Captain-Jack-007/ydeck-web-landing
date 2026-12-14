@@ -121,6 +121,7 @@ export function WorkspaceTabsBar() {
   const display = (tab: WorkspaceTab) => {
     const path = tab.href;
     if (tab.kind === "home") return { title: t("nav.home"), meta: t("tabs.meta.home"), icon: "i-home" };
+    if (tab.kind === "settings") return { title: t("nav.settings"), meta: word(titleFor(path)), icon: "i-gear" };
     if (tab.kind === "agent") {
       const group = NAV.find((candidate) => candidate.tool?.match(path));
       return { title: word(group?.label ?? groupFor(path)), meta: word(titleFor(path)), icon: "i-agent" };

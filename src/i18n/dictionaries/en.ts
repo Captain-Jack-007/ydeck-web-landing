@@ -37,6 +37,13 @@ export const en = {
 
   /* --- shell ------------------------------------------------------------ */
   "nav.home": "Home",
+  "nav.settings": "Settings",
+  "nav.general": "General",
+  "nav.group.privacy": "Privacy and data",
+  "settings.general.text": "Choices that apply to you everywhere in YDeck, like its language.",
+  "settings.search": "Search settings",
+  "settings.searchEmpty": "No settings match that.",
+  "settings.language.text": "The language YDeck shows you. It's saved to your profile, so it follows you to other devices.",
   "nav.addAgent": "Add an agent",
   "nav.group.setup": "Setup",
   "nav.desktopApp": "Desktop app",

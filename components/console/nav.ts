@@ -47,11 +47,12 @@ export type NavItem = {
 export type NavTool = { href: string; icon: string; match: (pathname: string) => boolean };
 
 /**
- * Where a group shows. "side" groups are Home's sidebar. "profile" groups are
- * the workspace and Desktop pages, kept in the profile menu at the bottom of
- * every sidebar, as Claude and ChatGPT keep settings.
+ * Where a group shows. "side" groups are Home's sidebar. "settings" groups are
+ * the Settings page's own sidebar (account, workspace and Desktop pages), which
+ * the profile menu opens, as Claude and ChatGPT keep settings on a page of
+ * their own. "catalogue" is the agents catalogue, reached from "Add an agent".
  */
-export type NavPlace = "side" | "profile";
+export type NavPlace = "side" | "settings" | "catalogue";
 
 export type NavGroup = { label?: string; crumb?: string; tool?: NavTool; place?: NavPlace; items: NavItem[] };
 
@@ -98,8 +99,22 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    // Settings opens here. Like the first rows of a settings window, it has
+    // no heading of its own.
+    place: "settings",
+    items: [{ href: "/settings/general", label: "General", icon: "i-sliders" }],
+  },
+  {
+    label: "Your account",
+    place: "settings",
+    items: [
+      { href: "/settings/profile", label: "Profile", icon: "i-user" },
+      { href: "/settings/security", label: "Security", icon: "i-shield" },
+    ],
+  },
+  {
     label: "Workspace",
-    place: "profile",
+    place: "settings",
     items: [
       { href: "/settings/access", label: "Members", icon: "i-members" },
       {
@@ -109,16 +124,25 @@ export const NAV: NavGroup[] = [
         match: (p) => ["/settings/billing", "/settings/plans", "/settings/invoices"].includes(p),
       },
       { href: "/activity", label: "Activity log", icon: "i-activity", built: true },
-      { href: "/agents", label: "Agents", icon: "i-agent" },
     ],
   },
   {
     label: "Desktop",
-    place: "profile",
+    place: "settings",
     items: [
       { href: "/desktop-portal", label: "Desktop app", icon: "i-desktop" },
       { href: "/settings/devices", label: "Devices", icon: "i-laptop" },
     ],
+  },
+  {
+    label: "Privacy and data",
+    place: "settings",
+    items: [{ href: "/settings/account", label: "Account & data", icon: "i-trash" }],
+  },
+  {
+    label: "Agents",
+    place: "catalogue",
+    items: [{ href: "/agents", label: "Agents", icon: "i-agent" }],
   },
 ];
 
@@ -148,6 +172,22 @@ export function toolSections(
   return group?.items ?? [];
 }
 
+/** Settings' sections in order: General, account, workspace, Desktop, privacy. Same permissions as the sidebar. */
+export function settingsSections(permissions: readonly string[] = []): NavGroup[] {
+  return visibleNav(permissions).filter((group) => group.place === "settings");
+}
+
+/** Where the profile menu's "Settings" goes. */
+export const SETTINGS_HREF = "/settings/general";
+
+/** True on every page of Settings, which shows the Settings sidebar instead of Home's. */
+export function isSettingsPath(pathname: string): boolean {
+  if (pathname === "/settings" || pathname.startsWith("/settings/")) return true;
+  return NAV.some((group) => group.place === "settings" && group.items.some((item) => (
+    item.match ? item.match(pathname) : pathname === item.href
+  )));
+}
+
 /**
  * Top-bar title and breadcrumb per route, copied from the mock's ROUTES table.
  *
@@ -173,7 +213,8 @@ const ROUTES: Record<string, [title: string, crumb: string]> = {
   "/settings/invoices": ["Billing", "Workspace"],
   "/settings/profile": ["Profile", "Your account"],
   "/settings/security": ["Security", "Your account"],
-  "/settings/account": ["Account & data", "Your account"],
+  "/settings/account": ["Account & data", "Privacy and data"],
+  "/settings/general": ["General", "Settings"],
   "/integrations": ["Integrations", "Workspace"],
   "/admin": ["Growth", "Admin"],
   "/admin/users": ["Users", "Admin"],
@@ -229,9 +270,13 @@ const LABEL_KEYS: Record<string, MessageKey> = {
   "Desktop": "nav.group.desktop",
   "Workspace": "nav.group.workspace",
   "Your account": "nav.group.account",
+  "Privacy and data": "nav.group.privacy",
+  "General": "nav.general",
   "Profile": "shell.title.profile",
   "Security": "shell.title.security",
   "Account & data": "shell.title.accountData",
+  "Language": "shell.language",
+  "Settings": "nav.settings",
   "Integrations": "shell.title.integrations",
 };
 
@@ -254,6 +299,6 @@ export function newTabChoices(permissions: readonly string[] = []): NewTabChoice
     }
     return group.items
       .filter((item) => item.href !== "/workspace")
-      .map((item) => ({ href: item.href, label: item.label, icon: item.icon, group: group.label ?? null, agent: false }));
+      .map((item) => ({ href: item.href, label: item.label, icon: item.icon, group: group.label ?? (group.place === "settings" ? "Settings" : null), agent: false }));
   });
 }

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { NAV } from "@/components/console/nav";
+import { NAV, SETTINGS_HREF, isSettingsPath, settingsSections } from "@/components/console/nav";
 
 const read = (path: string) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -72,10 +73,11 @@ test("inside an agent, its own sidebar replaces the workspace's", async () => {
   const shell = await read("components/console/AppShell.tsx");
   // Home's own list shows only when no agent sidebar is given; Home's list
   // holds no workspace or Desktop pages, which live in the profile menu.
-  assert.match(shell, /\{agentNav \?\? homeNav\}/);
+  assert.match(shell, /const ownNav = agentNav \?\? settingsNav/);
+  assert.match(shell, /\{ownNav \?\? homeNav\}/);
   assert.match(shell, /const groups = visibleNav\(permissions\)/);
   const home = shell.slice(shell.indexOf("const homeNav"), shell.indexOf("return (", shell.indexOf("const homeNav")));
-  assert.match(home, /group\.place !== "profile"/, "workspace and Desktop pages stay out of the sidebar list");
+  assert.match(home, /!group\.tool && !group\.place/, "Settings pages stay out of Home's list");
   // The tab bar spans the window above every sidebar, with Home pinned first.
   const top = shell.slice(shell.indexOf('<header className="top">'), shell.indexOf("</header>"));
   assert.ok(top.indexOf("<WorkspaceTabsBar />") > top.indexOf('className="brand"'), "the logo, then the tabs");
@@ -83,7 +85,7 @@ test("inside an agent, its own sidebar replaces the workspace's", async () => {
   assert.match(await read("src/lib/workspace-tabs.ts"), /HOME_HREF = "\/workspace"/, "Home is always a tab away");
   // The profile button sits at the foot of whichever sidebar is shown.
   const side = shell.slice(shell.indexOf("<aside"), shell.indexOf("</aside>"));
-  assert.ok(side.indexOf("me-wrap") > side.indexOf("{agentNav ?? homeNav}"), "profile menu below the list");
+  assert.ok(side.indexOf("me-wrap") > side.indexOf("{ownNav ?? homeNav}"), "profile menu below the list");
   const agent = await read("components/console/AgentWorkspace.tsx");
   assert.match(agent, /<AppShell agentNav=\{agentNav\}>/);
   assert.match(agent, /toolSections\(agent, permissions\)/, "sections keep their permissions");
@@ -97,6 +99,46 @@ test("inside an agent, its own sidebar replaces the workspace's", async () => {
     assert.ok(file, `${shellName} exists`);
     assert.match(await read(`components/${file}`), /<AgentWorkspace/, `${group.label} opens as an agent workspace`);
   }
+});
+
+test("Settings is a page of its own, and the profile menu stays short", async () => {
+  const shell = await read("components/console/AppShell.tsx");
+  // Every Settings page gets the Settings sidebar instead of Home's.
+  assert.match(shell, /isSettingsPath\(pathname\)/);
+  assert.match(shell, /settingsSections\(permissions\)/);
+  assert.match(shell, /\{ownNav \?\? homeNav\}/);
+  for (const path of ["/settings/profile", "/settings/general", "/settings/access", "/settings/plans", "/activity", "/desktop-portal", "/settings/devices"]) {
+    assert.ok(isSettingsPath(path), path);
+  }
+  for (const path of ["/workspace", "/agents", "/sales-operator/agent"]) {
+    assert.equal(isSettingsPath(path), false, path);
+  }
+  // The menu: the account, the workspaces, Settings and sign out. Nothing else.
+  const menu = shell.slice(shell.indexOf('className="pop me-pop"'), shell.indexOf('className="me-btn"'));
+  assert.match(menu, /href=\{SETTINGS_HREF\}/);
+  assert.match(menu, /selectWorkspace/);
+  assert.match(menu, /signOut/);
+  assert.doesNotMatch(menu, /LOCALES|\/settings\/security|\/settings\/access|\/desktop-portal/);
+  assert.ok(existsSync(new URL("../app/settings/general/page.tsx", import.meta.url)), "the language sits on Settings' General page");
+  // No visible scrollbar in a sidebar or the menu.
+  const css = await read("app/console.css");
+  assert.match(css, /\.console \.side, \.console \.me-pop[^{]*\{ scrollbar-width: none;/);
+});
+
+test("Settings' sidebar has a search, the account, then sections in groups", async () => {
+  // Settings opens on General, which has no heading; the rest come in groups, privacy last.
+  assert.equal(SETTINGS_HREF, "/settings/general");
+  const sections = settingsSections(["workspace.billing.read", "workspace.members.read", "workspace.audit.read"]);
+  assert.equal(sections[0].label, undefined);
+  assert.deepEqual(sections[0].items.map((item) => item.href), ["/settings/general"]);
+  assert.deepEqual(sections.slice(1).map((group) => group.label), ["Your account", "Workspace", "Desktop", "Privacy and data"]);
+  assert.deepEqual(sections.at(-1)!.items.map((item) => item.href), ["/settings/account"]);
+  const shell = await read("components/console/AppShell.tsx");
+  const nav = shell.slice(shell.indexOf("const settingsNav"), shell.indexOf("const ownNav"));
+  assert.match(nav, /className="set-search"/);
+  assert.match(nav, /type="search"/);
+  assert.match(nav, /className="set-me" href="\/settings\/profile"/);
+  assert.match(nav, /settingsGroups\.length === 0/);
 });
 
 test("an agent's sidebar lists its pages flat, with its setup under one heading", async () => {

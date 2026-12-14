@@ -11,7 +11,7 @@
  * components/console/WorkspaceTabsBar.tsx only draws this state and stores it.
  */
 
-export type WorkspaceTabKind = "home" | "agent" | "page";
+export type WorkspaceTabKind = "home" | "agent" | "settings" | "page";
 
 export type WorkspaceTab = {
   /** Stable per destination: the same agent or page always reuses its tab. */
@@ -41,10 +41,13 @@ const AGENT_ROOTS: { id: string; root: string }[] = [
   { id: "agent:sales-operator", root: "/sales-operator" },
 ];
 
-/** Pages whose address has more parts than the page itself (Billing's plans and invoices). */
-const PAGE_ROOTS: { id: string; roots: string[] }[] = [
-  { id: "page:/settings/billing", roots: ["/settings/billing", "/settings/plans", "/settings/invoices"] },
-];
+/**
+ * Settings is one tab, like an agent: the account, the workspace and the
+ * Desktop pages share its sidebar. Kept in step with the "settings" groups in
+ * components/console/nav.ts.
+ */
+export const SETTINGS_TAB_ID = "settings";
+const SETTINGS_ROOTS = ["/settings", "/activity", "/desktop-portal"];
 
 function within(pathname: string, root: string) {
   return pathname === root || pathname.startsWith(`${root}/`);
@@ -63,8 +66,7 @@ export function tabFor(address: string): WorkspaceTab | null {
   if (pathname === HOME_HREF) return { ...HOME_TAB };
   const agent = AGENT_ROOTS.find((candidate) => within(pathname, candidate.root));
   if (agent) return { id: agent.id, kind: "agent", href };
-  const grouped = PAGE_ROOTS.find((candidate) => candidate.roots.some((root) => within(pathname, root)));
-  if (grouped) return { id: grouped.id, kind: "page", href };
+  if (SETTINGS_ROOTS.some((root) => within(pathname, root))) return { id: SETTINGS_TAB_ID, kind: "settings", href };
   return { id: `page:${pathname}`, kind: "page", href };
 }
 

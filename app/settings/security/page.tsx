@@ -17,7 +17,6 @@ import {
   StatusBadge,
   TextInput,
 } from "@/components/account/ui";
-import { AccountTabs } from "@/components/console/SectionTabs";
 import { changePassword, logoutAll, setAccountPassword } from "@/src/api/auth";
 import { getHumanErrorMessage } from "@/src/api/client";
 import { formatDateTime } from "@/src/lib/format";
@@ -224,7 +223,6 @@ export default function SecurityPage() {
         action={securityStatus === "ready" ? (
           <span className={`security-health ${needsAttention ? "security-health--attention" : "security-health--secure"}`}>
             <span aria-hidden />
-      <AccountTabs />
             {needsAttention
               ? `${recommendedStepCount} ${recommendedStepCount === 1 ? "step" : "steps"} recommended`
               : "Protection active"}
