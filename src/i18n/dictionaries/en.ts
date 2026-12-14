@@ -59,8 +59,6 @@ export const en = {
   "addAgent.text": "It answers your Instagram customers. You connect a channel next, and replies stay off until you turn them on.",
   "addAgent.action": "Add Sales Agent",
   "addAgent.adding": "Adding…",
-  "addAgent.next.contact": "Ask for access",
-  "addAgent.error.notOpen": "Sales Agent isn't open to new workspaces yet. Ask us and we'll turn it on.",
   "addAgent.error.owner": "Only the workspace owner can add Sales Agent.",
   "addAgent.error.generic": "Sales Agent couldn't be added just now. Try again in a moment.",
   "salesWorkflow.unavailable.title": "The workflow isn't available yet",
