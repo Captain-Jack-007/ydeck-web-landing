@@ -20,7 +20,7 @@ import { isReadyToBuy, leadStatusKey, leadStatusLabel, lostReasonKey } from "@/s
 import type { MessageKey } from "@/src/i18n/keys";
 import type { Translate } from "@/src/i18n/translate";
 import { useI18n } from "@/src/providers/i18n-provider";
-import { Bone, Loading } from "@/components/console/Skeleton";
+import { Bone, CardSkeleton, Loading } from "@/components/console/Skeleton";
 
 /**
  * Conversations, ported from V.conversations() in
@@ -207,8 +207,10 @@ export function ConversationsView() {
   });
 
   const conversation = detail?.conversation ?? null;
-  // The list and the open thread each draw a skeleton until their first answer,
-  // so "No conversations match" or an empty thread never shows on the way.
+  // Until the first list answers, the page is one plain card of rows: the
+  // loaded page may be the three-panel inbox or a single "no conversations
+  // yet" card, and a three-panel skeleton jumped when it turned out empty.
+  // The thread and lead panels only wait once a conversation is selected.
   const listLoading = (listStatus === "idle" || listStatus === "loading") && items.length === 0;
   const detailLoading = Boolean(currentId) && !detailFailed && (!detail || detail.conversation.id !== currentId);
   const current = items.find((item) => item.id === currentId) ?? null;
@@ -248,6 +250,10 @@ export function ConversationsView() {
    */
   if (workspaceStatus === "ready" && !hasPermission("sales_operator.conversation.read")) {
     notFound();
+  }
+
+  if (listLoading) {
+    return <Loading><CardSkeleton rows={3} avatar heading={false} /></Loading>;
   }
 
   if (listStatus === "ready" && items.length === 0 && filter === "all") {
@@ -299,18 +305,6 @@ export function ConversationsView() {
           </div>
 
           <ul>
-            {listLoading ? (
-              <li className="sk-wrap" aria-hidden>
-                <ul className="sk-rows">
-                  {Array.from({ length: 6 }, (_, index) => (
-                    <li key={index}>
-                      <Bone w={32} h={32} r={999} />
-                      <span className="sk-lines"><Bone w={`${70 - (index % 3) * 12}%`} h={12} /><Bone w="85%" h={10} /></span>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ) : null}
             {listStatus === "error" && items.length === 0 ? (
               <li className="empty" role="alert">
                 <b>{t("conv.error.list")}</b>
@@ -441,8 +435,8 @@ export function ConversationsView() {
             </div>
           ) : null}
 
-          <div className="msgs" ref={messagesRef} aria-live="polite" aria-busy={detailLoading || listLoading}>
-            {detailLoading || listLoading ? (
+          <div className="msgs" ref={messagesRef} aria-live="polite" aria-busy={detailLoading}>
+            {detailLoading ? (
               <Loading label={t("conv.loadingThread")}>
                 {[["in", 46], ["agent", 58], ["in", 34], ["agent", 50]].map(([side, width], index) => (
                   <Bone key={index} className={`sk-bubble sk-bubble--${side}`} w={`${width}%`} h={38} r={14} />
@@ -554,7 +548,7 @@ export function ConversationsView() {
         <aside className="lead-panel">
           <div>
             <h3>{t("conv.lead.title")}</h3>
-            {detailLoading || listLoading ? (
+            {detailLoading ? (
               <Loading className="sk-lines"><Bone w="60%" h={12} /><Bone w="80%" h={12} /><Bone w="40%" h={12} /></Loading>
             ) : detail?.lead ? (
               <div className="kv">
