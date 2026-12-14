@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
+import { Bone, HomeSkeleton, Loading } from "@/components/console/Skeleton";
 import { AddSalesAgentButton } from "@/components/sales-operator/AddSalesAgent";
 import * as activityApi from "@/src/api/sales-operator/activity";
 import type { ActivityEvent } from "@/src/api/sales-operator/activity";
@@ -53,18 +54,22 @@ function greetingFor(hour: number): MessageKey {
   return "home.greeting.evening";
 }
 
-/** Member count for the "Invite a teammate" step; null while unknown. */
+/**
+ * Member count for the members meter: null when unknown, and `loading` until
+ * the server has answered, so the meter never shows 0 members on the way.
+ */
 function useMemberCount(workspaceId: string | null) {
-  const [count, setCount] = useState<number | null>(null);
+  const [state, setState] = useState<{ workspaceId: string | null; count: number | null }>({ workspaceId: null, count: null });
   useEffect(() => {
-    if (!workspaceId) { setCount(null); return; }
+    if (!workspaceId) return;
     let active = true;
     listWorkspaceMembers(workspaceId)
-      .then((members) => { if (active) setCount(members.length); })
-      .catch(() => { if (active) setCount(null); });
+      .then((members) => { if (active) setState({ workspaceId, count: members.length }); })
+      .catch(() => { if (active) setState({ workspaceId, count: null }); });
     return () => { active = false; };
   }, [workspaceId]);
-  return count;
+  const current = state.workspaceId === workspaceId;
+  return { count: current ? state.count : null, loading: Boolean(workspaceId) && !current };
 }
 
 function Meter({ label, used, limit, zero }: { label: string; used: number; limit: number | null; zero?: string }) {
@@ -126,7 +131,17 @@ function RecentActivity({ workspaceId }: { workspaceId: string | null }) {
         </div>
       </div>
       {events === null ? (
-        <div className="card-b"><p className="muted" style={{ margin: 0 }}>{t("home.subtitle.checking")}</p></div>
+        <Loading label={t("home.activity.recent")}>
+          <ul className="sk-rows">
+            {Array.from({ length: 4 }, (_, index) => (
+              <li key={index}>
+                <Bone w={40} h={10} />
+                <Bone w={28} h={28} r={999} />
+                <span className="sk-lines"><Bone w={`${70 - index * 8}%`} h={12} /></span>
+              </li>
+            ))}
+          </ul>
+        </Loading>
       ) : events.length === 0 ? (
         <div className="empty">
           <div className="empty-mark"><Icon name="i-activity" /></div>
@@ -170,11 +185,11 @@ function RecentActivity({ workspaceId }: { workspaceId: string | null }) {
 
 export function HomeView() {
   const { user } = useAuth();
-  const { workspace } = useWorkspace();
+  const { workspace, status: workspaceStatus } = useWorkspace();
   const { security, securityStatus } = useAccount();
-  const { summary, status: billingStatus } = useBilling();
+  const { summary, status: billingStatus, summaryStatus } = useBilling();
   const { devices, status: devicesStatus } = useDevices();
-  const { connections, status: channelsStatus, error: channelsError, instagramEnabled, overview } = useSalesOperatorChannels();
+  const { connections, status: channelsStatus, error: channelsError, instagramEnabled, overview, overviewStatus } = useSalesOperatorChannels();
 
   const { t, tn, tm, locale } = useI18n();
   const number = (value: number) => value.toLocaleString(INTL_LOCALE[locale]);
@@ -182,7 +197,8 @@ export function HomeView() {
   const [greeting, setGreeting] = useState<MessageKey>("home.greeting.back");
   useEffect(() => { setGreeting(greetingFor(new Date().getHours())); }, []);
 
-  const memberCount = useMemberCount(workspace?.id ?? null);
+  const members = useMemberCount(workspace?.id ?? null);
+  const memberCount = members.count;
   const grouped = groupDevices(devices);
   const desktop = getDesktopConnectionSummary(devices, devicesStatus);
   const agent = resolveAgentStatus({ channels: connections, status: channelsStatus, instagramEnabled, errorCode: channelsError?.code });
@@ -230,6 +246,21 @@ export function HomeView() {
     waiting,
   });
 
+  // Until the counts Home is built from are in, Home is a skeleton: a 0 or a
+  // "Not paired" drawn before the server answered read as a real answer. An
+  // error is settled too, and each card keeps its own way of saying so.
+  const settled = (value: string) => value === "ready" || value === "error";
+  const noWorkspace = settled(workspaceStatus) && !workspace;
+  const loaded = noWorkspace || (
+    settled(channelsStatus)
+    && settled(summaryStatus)
+    && devicesStatus !== "loading"
+    && securityLoaded
+    && !members.loading
+  );
+  // The overview (waiting and total conversations) comes in on its own call.
+  const overviewLoading = !noWorkspace && !settled(overviewStatus);
+
   const meters = resolveHomeMeters({ usage: summary?.usage ?? [], memberCount, connectedChannelCount: connectedChannels });
   const firstName = user?.displayName?.trim().split(/\s+/)[0] ?? null;
   const olderPairings = grouped.pairingCount - grouped.computerCount;
@@ -255,7 +286,7 @@ export function HomeView() {
         <dl>
           <div><dt>{t("home.agent.channels")}</dt><dd>{connectedChannels}</dd></div>
           <div><dt>{t("home.agent.autoReplies")}</dt><dd>{autoReplies ? t(autoReplies === "on" ? "home.on" : "home.off") : "—"}</dd></div>
-          <div><dt>{t("home.agent.waiting")}</dt><dd>{waiting ?? "—"}</dd></div>
+          <div><dt>{t("home.agent.waiting")}</dt><dd>{overviewLoading ? <Bone className="sk-inline" w={24} h={14} /> : waiting ?? "—"}</dd></div>
         </dl>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <Link className="btn sm" href="/sales-operator">{t("nav.desktopOverview")}</Link>
@@ -327,19 +358,20 @@ export function HomeView() {
 
   const repliesOn = connections.filter((channel) => isChannelConnected(channel.status) && channel.automatedRepliesEnabled).length;
   const stat = (value: number | null) => (value === null ? "—" : number(value));
+  const pending = <Bone className="sk-inline" w={44} h={26} r={7} />;
 
   const stats = (
     <div className="kpis home-stats">
       <div className="card kpi">
         <span className="lbl">{t("home.stats.waiting")}</span>
-        <span className="val tnum">{stat(waiting)}</span>
-        {waiting !== null && waiting > 0
+        <span className="val tnum">{overviewLoading ? pending : stat(waiting)}</span>
+        {overviewLoading ? <Bone w="60%" h={10} /> : waiting !== null && waiting > 0
           ? <Link className="delta link" href="/sales-operator/conversations">{t("home.stats.someWaiting")}</Link>
           : <span className="delta">{t("home.stats.allHandled")}</span>}
       </div>
       <div className="card kpi">
         <span className="lbl">{t("home.stats.conversations")}</span>
-        <span className="val tnum">{stat(overview?.conversationsTotal ?? null)}</span>
+        <span className="val tnum">{overviewLoading ? pending : stat(overview?.conversationsTotal ?? null)}</span>
         <span className="delta">{t("home.stats.total")}</span>
       </div>
       <div className="card kpi">
@@ -435,6 +467,8 @@ export function HomeView() {
       </ul>
     </div>
   );
+
+  if (!loaded) return <HomeSkeleton />;
 
   return (
     <>

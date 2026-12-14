@@ -28,6 +28,7 @@ import type { MessageKey } from "@/src/i18n/keys";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
+import { Bone, CardSkeleton, Loading, TableSkeleton } from "@/components/console/Skeleton";
 
 /**
  * Agent setup.
@@ -429,7 +430,28 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
         </div>
       ) : null}
 
-      {part === "knowledge" ? (
+      {/* The first load draws the page's shape, not an empty knowledge list
+          or settings that read as off. */}
+      {status === "loading" ? (
+        <Loading label={t("common.loading")}>
+          {part === "knowledge" ? (
+            <div className="stack">
+              <CardSkeleton rows={3} avatar />
+              <div className="card sk-card">
+                <div className="card-h"><Bone w={150} h={14} /></div>
+                <TableSkeleton rows={4} cols={3} />
+              </div>
+            </div>
+          ) : (
+            <div className="grid-main">
+              <div className="stack"><CardSkeleton rows={3} /><CardSkeleton rows={2} /></div>
+              <div className="stack"><CardSkeleton rows={3} /></div>
+            </div>
+          )}
+        </Loading>
+      ) : null}
+
+      {part === "knowledge" && status !== "loading" ? (
         <ReadinessCard
           readiness={readiness}
           canManage={canEditBehaviour}
@@ -440,7 +462,7 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
         />
       ) : null}
 
-      <div className={part === "settings" ? "grid-main setup-grid" : "setup-grid"}>
+      <div className={part === "settings" ? "grid-main setup-grid" : "setup-grid"} style={status === "loading" ? { display: "none" } : undefined}>
         <div className="stack">
           {part === "knowledge" ? (
           <div className="card" id="knowledge">

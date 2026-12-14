@@ -40,6 +40,8 @@ type SalesOperatorChannelsContextValue = {
   instagramAuthorization: InstagramAuthorizationState | null;
   /** Server-reported waiting count and attention items; null when unavailable. */
   overview: SalesOperatorOverview | null;
+  /** Whether the overview has been answered yet, so a page can wait for it rather than show 0. */
+  overviewStatus: LoadStatus;
   refreshChannels: () => Promise<void>;
   beginInstagramConnection: () => Promise<void>;
   consumeInstagramCallback: (input: { workspaceId: string; authorizationSessionId: string }) => Promise<void>;
@@ -69,6 +71,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
   const [status, setStatus] = useState<LoadStatus>("idle");
   const [connections, setConnections] = useState<SalesChannelConnection[]>([]);
   const [overview, setOverview] = useState<SalesOperatorOverview | null>(null);
+  const [overviewStatus, setOverviewStatus] = useState<LoadStatus>("idle");
   const [connectionsWorkspaceId, setConnectionsWorkspaceId] = useState<string | null>(null);
   const [error, setError] = useState<SafeChannelError | null>(null);
   const [connectionActionError, setConnectionActionError] = useState<{ connectionId: string; error: SafeChannelError } | null>(null);
@@ -133,11 +136,19 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
    * server has been reporting all along.
    */
   const refreshDependents = useCallback(async (workspaceId: string) => {
-    const [raw] = await Promise.all([
-      salesOperatorApi.getSalesOperatorOverview(workspaceId),
-      salesOperatorApi.reloadSalesOperatorDependents(workspaceId),
-    ]);
-    setOverview(parseSalesOperatorOverview(raw));
+    try {
+      const [raw] = await Promise.all([
+        salesOperatorApi.getSalesOperatorOverview(workspaceId),
+        salesOperatorApi.reloadSalesOperatorDependents(workspaceId),
+      ]);
+      if (currentWorkspaceIdRef.current !== workspaceId) return;
+      setOverview(parseSalesOperatorOverview(raw));
+      setOverviewStatus("ready");
+    } catch (loadError) {
+      // A refresh after a change that fails keeps the overview already shown.
+      if (currentWorkspaceIdRef.current === workspaceId) setOverviewStatus((current) => (current === "ready" ? current : "error"));
+      throw loadError;
+    }
   }, []);
 
   useEffect(() => {
@@ -146,7 +157,9 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     void refreshChannels();
     // The overview was only refreshed after a mutation, so on a fresh load the
     // waiting count and attention items were never fetched at all.
-    if (currentWorkspaceId) void refreshDependents(currentWorkspaceId);
+    setOverview(null);
+    setOverviewStatus(currentWorkspaceId ? "loading" : "idle");
+    if (currentWorkspaceId) void refreshDependents(currentWorkspaceId).catch(() => undefined);
 
     // Deliberately no abort in the cleanup. It aborted whatever controller was
     // current, not the one this run created, so a re-run — and the workspace
@@ -426,6 +439,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     pendingAction,
     instagramAuthorization: visibleInstagramAuthorization,
     overview,
+    overviewStatus,
     refreshChannels,
     beginInstagramConnection,
     consumeInstagramCallback,
@@ -445,6 +459,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     beginInstagramConnection,
     canManage,
     overview,
+    overviewStatus,
     clearInstagramAuthorization,
     confirmInstagramAssets,
     visibleConnections,

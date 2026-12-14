@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Camera, Laptop, MessagesSquare, Send } from "lucide-react";
 import { PageHeader, SectionHeader } from "@/components/console/PageHeader";
+import { CardSkeleton, Loading } from "@/components/console/Skeleton";
 import { EmptyState, StatusBadge } from "@/components/account/ui";
 import { getDesktopConnectionSummary } from "@/src/lib/desktop-portal";
 import { isChannelConnected } from "@/src/lib/sales-operator-channels";
@@ -57,7 +58,12 @@ export function IntegrationsPage() {
         />
 
         {channelsStatus === "loading" || channelsStatus === "idle" ? (
-          <div className="card sec-wait" aria-live="polite">{t("integrations.channels.loading")}</div>
+          <Loading label={t("integrations.channels.loading")}><CardSkeleton rows={2} avatar heading={false} /></Loading>
+        ) : channelsStatus === "error" ? (
+          <div className="card sec-wait" role="alert">
+            <b>{t("channels.error.title")}</b>
+            <p>{t("status.unavailable.detail")}</p>
+          </div>
         ) : connections.length === 0 ? (
           <EmptyState
             title={t("integrations.channels.empty.title")}
@@ -102,7 +108,12 @@ export function IntegrationsPage() {
         />
 
         {desktop.state === "loading" ? (
-          <div className="card sec-wait" aria-live="polite">{t("integrations.devices.loading")}</div>
+          <Loading label={t("integrations.devices.loading")}><CardSkeleton rows={1} avatar heading={false} /></Loading>
+        ) : desktop.state === "unavailable" ? (
+          <div className="card sec-wait" role="alert">
+            <b>{tm(desktop.title)}</b>
+            <p>{tm(desktop.detail)}</p>
+          </div>
         ) : desktop.activeCount === 0 ? (
           <EmptyState
             title={t("integrations.devices.empty.title")}
