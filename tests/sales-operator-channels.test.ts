@@ -20,7 +20,9 @@ import {
   instagramErrorExperience,
   markInstagramConfirmationStarted,
   parseInstagramCompletionContext,
+  noteInstagramJustConnected,
   pendingInstagramCompletion,
+  takeInstagramJustConnected,
   readInstagramCompletionContext,
   resolveConnectedInstagramChannel,
   saveInstagramCompletionContext,
@@ -553,4 +555,59 @@ test("the confirm step says the account is not connected yet and never fails sil
   assert.match(page, /pendingInstagramCompletion\(workspace\.id\)/);
   assert.match(page, /t\("channels\.pending\.action"\)/);
   assert.equal(en["channels.pending.action"], "Finish connecting");
+});
+
+test("one Instagram account connects without a second press; a choice or problem still shows the page", async () => {
+  const selection = await readFile(new URL("../components/sales-operator/InstagramAssetSelection.tsx", import.meta.url), "utf8");
+  const page = await readFile(new URL("../components/sales-operator/ChannelsView.tsx", import.meta.url), "utf8");
+  const styles = await readFile(new URL("../app/sales-operator/sales-operator.css", import.meta.url), "utf8");
+
+  const ready = selection.slice(selection.indexOf("const autoConfirmReady"), selection.indexOf("useEffect(() => {\n    if (!autoConfirmReady"));
+  // Only exactly one eligible account, with permission, an untouched approval
+  // and no error, connects by itself.
+  assert.match(ready, /assets\.length === 1/);
+  assert.match(ready, /canConfirm/);
+  assert.match(ready, /!instagramAuthorization\.error/);
+  assert.match(ready, /!completionContext\?\.confirmationStarted/);
+  assert.match(ready, /!submissionRef\.current/);
+  // It starts once, through the same authenticated confirm call.
+  assert.match(selection, /if \(!autoConfirmReady \|\| autoConfirmRef\.current\) return;\s*autoConfirmRef\.current = true;\s*void confirmSelection\(\);/);
+  // Several accounts still offer a choice.
+  assert.match(selection, /assets\.length === 1 \? "Connect Instagram" : "Connect selected account"/);
+  // A failed confirm stays on its error instead of returning to the selection.
+  assert.match(selection, /if \(instagramAuthorization\.error && submissionRef\.current\) return;/);
+  // Success lands on Channels with a one-time note; desktop keeps its hand-off.
+  assert.match(selection, /if \(!isDesktopDeepLinkEnabled\(\)\) \{\s*\/\/[^\n]*\n\s*noteInstagramJustConnected\(workspace\.id\);\s*router\.replace\("\/sales-operator\/channels"\);/);
+  assert.match(page, /takeInstagramJustConnected\(workspace\.id\)/);
+  assert.equal(en["channels.connected.title"], "Instagram connected");
+  // The button link keeps light text on its dark background.
+  assert.match(styles, /\.console a\.account-button--primary,\s*\.console a\.account-button--primary:hover \{\s*color: var\(--account-accent-ink\);/);
+});
+
+test("the just-connected note is read once and only for its own workspace", () => {
+  const values = new Map<string, string>();
+  const previous = globalThis.sessionStorage;
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { values.set(key, value); },
+      removeItem: (key: string) => { values.delete(key); },
+    },
+  });
+  try {
+    noteInstagramJustConnected("ws-1", 1_000);
+    assert.equal(takeInstagramJustConnected("ws-1", 2_000), true);
+    assert.equal(takeInstagramJustConnected("ws-1", 2_000), false);
+    noteInstagramJustConnected("ws-1", 1_000);
+    assert.equal(takeInstagramJustConnected("ws-2", 2_000), false);
+    noteInstagramJustConnected("ws-1", 1_000);
+    assert.equal(takeInstagramJustConnected("ws-1", 1_000 + 6 * 60 * 1000), false);
+  } finally {
+    if (previous) {
+      Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: previous });
+    } else {
+      Reflect.deleteProperty(globalThis, "sessionStorage");
+    }
+  }
 });

@@ -905,6 +905,8 @@ export const ru: Dictionary = {
   "channels.pending.title": "Instagram ещё не подключён",
   "channels.pending.text": "Вы разрешили доступ в Instagram, но последний шаг не завершён. Нажмите «Завершить подключение», чтобы добавить аккаунт. Запрос действует 10 минут.",
   "channels.pending.action": "Завершить подключение",
+  "channels.connected.title": "Instagram подключён",
+  "channels.connected.text": "Новые сообщения из Instagram теперь приходят в Sales Agent.",
 
   "activity.title": "Журнал действий",
   "activity.subtitle": "Всё, что сделали Sales Agent, ваша команда и система в этом пространстве.",

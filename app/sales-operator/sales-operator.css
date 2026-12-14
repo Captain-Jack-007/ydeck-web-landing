@@ -776,3 +776,10 @@
   .console .so-tool__nav { position: static; display: flex; overflow-x: auto; }
   .console .so-tool__nav a { white-space: nowrap; }
 }
+
+/* A link drawn as a primary button keeps its light text inside the console,
+   whose plain link colour is for text links and was dark on the dark button. */
+.console a.account-button--primary,
+.console a.account-button--primary:hover {
+  color: var(--account-accent-ink);
+}

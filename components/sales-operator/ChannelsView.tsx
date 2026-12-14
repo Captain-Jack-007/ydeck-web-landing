@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
 import type { MessageKey } from "@/src/i18n/keys";
 import { formatDateTime } from "@/src/lib/format";
-import { pendingInstagramCompletion } from "@/src/lib/instagram-oauth-completion";
+import { pendingInstagramCompletion, takeInstagramJustConnected } from "@/src/lib/instagram-oauth-completion";
 import { INSTAGRAM_RETURN_PATH, isChannelConnected } from "@/src/lib/sales-operator-channels";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
@@ -197,6 +197,12 @@ export function ChannelsView() {
   useEffect(() => {
     setPendingApproval(Boolean(workspace?.id && pendingInstagramCompletion(workspace.id)));
   }, [workspace?.id, connections]);
+  // Set once by the Instagram return page right after a connection, so this
+  // page can say so. Read once, then removed.
+  const [justConnected, setJustConnected] = useState(false);
+  useEffect(() => {
+    if (workspace?.id && takeInstagramJustConnected(workspace.id)) setJustConnected(true);
+  }, [workspace?.id]);
   const hasConnectedInstagram = connections.some(
     (channel) => channel.provider === "instagram" && isChannelConnected(channel.status),
   );
@@ -244,6 +250,15 @@ export function ChannelsView() {
 
   const alerts = (
     <>
+      {justConnected && hasConnectedInstagram ? (
+        <div className="alert info" role="status">
+          <Icon name="i-check" />
+          <div>
+            <b>{t("channels.connected.title")}</b>
+            <p>{t("channels.connected.text")}</p>
+          </div>
+        </div>
+      ) : null}
       {pendingApproval && !hasConnectedInstagram && !gated && !member ? (
         <div className="alert warn" role="status">
           <Icon name="i-info" />
