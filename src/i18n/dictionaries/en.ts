@@ -863,6 +863,8 @@ export const en = {
   "channels.pending.title": "Instagram isn't connected yet",
   "channels.pending.text": "You approved access on Instagram, but the last step wasn't finished. Press Finish connecting to add the account. The request stays open for 10 minutes.",
   "channels.pending.action": "Finish connecting",
+  "channels.connected.title": "Instagram connected",
+  "channels.connected.text": "New Instagram messages now come to Sales Agent.",
 
   "activity.title": "Activity log",
   "activity.subtitle": "Everything Sales Agent, your team and the system did in this workspace.",
