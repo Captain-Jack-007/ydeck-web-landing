@@ -42,7 +42,7 @@ import {
 export function Button({
   children,
   loading,
-  loadingLabel = "Working…",
+  loadingLabel,
   variant = "primary",
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -50,8 +50,9 @@ export function Button({
   loadingLabel?: ReactNode;
   variant?: "primary" | "secondary" | "danger" | "ghost";
 }) {
+  const { t } = useI18n();
   return (
-    <UiButton {...props} variant={variant} loading={loading} loadingLabel={loadingLabel}>
+    <UiButton {...props} variant={variant} loading={loading} loadingLabel={loadingLabel ?? t("ui.button.working")}>
       {children}
     </UiButton>
   );
@@ -181,6 +182,7 @@ export function Alert({
   title?: string;
   children: ReactNode;
 }) {
+  const { t } = useI18n();
   const mapped = tone === "danger" ? "crit" : tone === "warning" ? "warn" : tone === "success" ? "ok" : "info";
 
   // A request ID belongs behind a disclosure, not in the sentence a person has
@@ -195,8 +197,8 @@ export function Alert({
         <>
           <span>{requestIdMatch[1]}</span>
           <details className="ui-details">
-            <summary>Technical details</summary>
-            <small>Request ID: {requestIdMatch[2]}</small>
+            <summary>{t("ui.alert.technicalDetails")}</summary>
+            <small>{t("ui.alert.requestId", { id: requestIdMatch[2] })}</small>
           </details>
         </>
       ) : children}
@@ -395,6 +397,7 @@ export function RecoveryState({
   timestamp: string;
   onRetry: () => void;
 }) {
+  const { t } = useI18n();
   const safeMessage = message.replace(/\s+Request ID:\s+[A-Za-z0-9_.-]+\.?$/, "");
 
   return (
@@ -405,7 +408,7 @@ export function RecoveryState({
         <p>{description}</p>
         <div className="settings-recovery__message" role="alert">{safeMessage}</div>
         <div className="settings-recovery__footer">
-          <Button type="button" variant="secondary" onClick={onRetry}>Retry</Button>
+          <Button type="button" variant="secondary" onClick={onRetry}>{t("ui.recovery.retry")}</Button>
           <ErrorDetails requestId={requestId} category={category} timestamp={timestamp} />
         </div>
       </div>
@@ -414,12 +417,13 @@ export function RecoveryState({
 }
 
 export function WorkspaceRequiredState({
-  title = "Workspace required",
-  description = "Select a workspace before opening billing, plans, invoices, or workspace-scoped access controls.",
+  title,
+  description,
 }: {
   title?: string;
   description?: string;
 }) {
+  const { t } = useI18n();
   const { workspaces, selectWorkspace, createWorkspace, refreshWorkspace, status, error } = useWorkspace();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [workspaceName, setWorkspaceName] = useState("");
@@ -429,7 +433,7 @@ export function WorkspaceRequiredState({
   async function handleCreateWorkspace() {
     const name = workspaceName.trim();
     if (name.length < 2) {
-      setActionError("Enter a workspace name with at least 2 characters.");
+      setActionError(t("ui.workspaceRequired.nameTooShort"));
       return;
     }
     setBusy(true);
@@ -452,8 +456,8 @@ export function WorkspaceRequiredState({
           <Loader2 className="ui-spin" size={22} />
         </div>
         <div>
-          <h2>Restoring workspace</h2>
-          <p>YDeck is loading the workspace selected by your authenticated session.</p>
+          <h2>{t("ui.workspaceRequired.loading.title")}</h2>
+          <p>{t("ui.workspaceRequired.loading.text")}</p>
           <SkeletonBlock rows={3} />
         </div>
       </section>
@@ -467,12 +471,12 @@ export function WorkspaceRequiredState({
           <AlertCircle size={22} />
         </div>
         <div>
-          <h2>Workspace unavailable</h2>
-          <p>YDeck could not restore the workspace selected by your account. Your workspace data remains protected.</p>
+          <h2>{t("ui.workspaceRequired.error.title")}</h2>
+          <p>{t("ui.workspaceRequired.error.text")}</p>
           {error ? <Alert tone="danger">{error}</Alert> : null}
           <div className="account-actions">
             <Button type="button" variant="secondary" onClick={() => void refreshWorkspace()}>
-              Retry workspace
+              {t("ui.workspaceRequired.error.retry")}
             </Button>
           </div>
         </div>
@@ -487,20 +491,20 @@ export function WorkspaceRequiredState({
           <Building2 size={22} />
         </div>
         <div>
-          <h2>{title}</h2>
-          <p>{description}</p>
-          <div className="workspace-required__features" aria-label="Workspace features">
-            <span>Subscription and payment state</span>
-            <span>Plan limits and usage</span>
-            <span>Invoice history and permissions</span>
+          <h2>{title ?? t("ui.workspaceRequired.title")}</h2>
+          <p>{description ?? t("ui.workspaceRequired.text")}</p>
+          <div className="workspace-required__features" aria-label={t("ui.workspaceRequired.features.label")}>
+            <span>{t("ui.workspaceRequired.features.subscription")}</span>
+            <span>{t("ui.workspaceRequired.features.limits")}</span>
+            <span>{t("ui.workspaceRequired.features.invoices")}</span>
           </div>
           <div className="account-actions">
             <Button type="button" onClick={() => setCreateDialogOpen(true)}>
-              Create workspace
+              {t("ui.workspaceRequired.create")}
             </Button>
             {workspaces[0] ? (
               <Button type="button" variant="secondary" onClick={() => void selectWorkspace(workspaces[0].id)}>
-                Use {workspaces[0].name}
+                {t("ui.workspaceRequired.use", { name: workspaces[0].name })}
               </Button>
             ) : null}
           </div>
@@ -508,9 +512,9 @@ export function WorkspaceRequiredState({
       </section>
       <ConfirmationDialog
         open={createDialogOpen}
-        title="Create a workspace"
-        description="Workspaces keep billing, plan limits, and shared access separate from your personal account."
-        confirmLabel="Create workspace"
+        title={t("ui.workspaceRequired.dialog.title")}
+        description={t("ui.workspaceRequired.dialog.text")}
+        confirmLabel={t("ui.workspaceRequired.create")}
         confirmVariant="primary"
         loading={busy}
         disabled={workspaceName.trim().length < 2}
@@ -523,12 +527,12 @@ export function WorkspaceRequiredState({
         <div className="account-form">
           {actionError ? <Alert tone="danger">{actionError}</Alert> : null}
           <TextInput
-            label="Workspace name"
+            label={t("ui.workspaceRequired.dialog.nameLabel")}
             autoFocus
             value={workspaceName}
             maxLength={80}
             onChange={(event) => setWorkspaceName(event.target.value)}
-            placeholder="Design team"
+            placeholder={t("ui.workspaceRequired.dialog.namePlaceholder")}
           />
         </div>
       </ConfirmationDialog>
@@ -593,6 +597,7 @@ export function ConfirmationDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const { t } = useI18n();
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLElement>(null);
@@ -667,7 +672,7 @@ export function ConfirmationDialog({
         aria-describedby={descriptionId}
         tabIndex={-1}
       >
-        <button className="ui-dialog__close" type="button" onClick={onCancel} aria-label="Close dialog">
+        <button className="ui-dialog__close" type="button" onClick={onCancel} aria-label={t("ui.dialog.close")}>
           <X aria-hidden size={17} />
         </button>
         <div className="ui-dialog__heading">
@@ -677,7 +682,7 @@ export function ConfirmationDialog({
         {children ? <div className="ui-dialog__body">{children}</div> : null}
         <div className="ui-dialog__actions">
           <Button type="button" variant="secondary" onClick={onCancel} disabled={loading}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button type="button" variant={confirmVariant} loading={loading} disabled={disabled} onClick={onConfirm}>
             {confirmLabel}

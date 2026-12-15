@@ -9,6 +9,17 @@ import { formatMiniSlideAlt } from "@/components/ydeck/utils/formatters";
 import { translations } from "@/lib/i18n";
 import { detectDesktopPlatform } from "@/src/lib/desktop-platform";
 
+/**
+ * A page's source followed by the English text of every key it asks for, so a
+ * test can check what the page says now that its words live in the dictionary.
+ */
+function withEnglish(source: string): string {
+  const dictionary = en as Record<string, string>;
+  const keys = [...source.matchAll(/\btn?\(\s*"([\w.]+)"/g)].map((match) => match[1]);
+  const text = keys.flatMap((key) => [dictionary[key], dictionary[`${key}.one`], dictionary[`${key}.other`]]).filter(Boolean);
+  return [source, ...text].join("\n");
+}
+
 function collectStrings(value: unknown): string[] {
   if (typeof value === "string") return [value];
   if (Array.isArray(value)) return value.flatMap(collectStrings);
@@ -72,7 +83,7 @@ test("Desktop overview fails closed without hardcoded release data", async () =>
 
 test("Desktop pairing UI preserves the browser-only security boundary", async () => {
   const pairing = await readFile(new URL("../app/desktop/pairing/pairing-client.tsx", import.meta.url), "utf8");
-  const devices = await readFile(new URL("../app/settings/devices/page.tsx", import.meta.url), "utf8");
+  const devices = withEnglish(await readFile(new URL("../app/settings/devices/page.tsx", import.meta.url), "utf8"));
   const provider = await readFile(new URL("../src/providers/device-provider.tsx", import.meta.url), "utf8");
 
   assert.match(pairing, /Switch account/);
@@ -169,7 +180,7 @@ test("settings pages present product language instead of raw backend data", asyn
   const account = await readFile(new URL("../app/settings/account/page.tsx", import.meta.url), "utf8");
   const access = await readFile(new URL("../app/settings/access/page.tsx", import.meta.url), "utf8");
   const billing = await readFile(new URL("../app/settings/billing/page.tsx", import.meta.url), "utf8");
-  const devices = await readFile(new URL("../app/settings/devices/page.tsx", import.meta.url), "utf8");
+  const devices = withEnglish(await readFile(new URL("../app/settings/devices/page.tsx", import.meta.url), "utf8"));
   const security = await readFile(new URL("../app/settings/security/page.tsx", import.meta.url), "utf8");
   const layout = await readFile(new URL("../app/settings/layout.tsx", import.meta.url), "utf8");
 
@@ -239,14 +250,14 @@ test("Account Center data sources fail independently", async () => {
 });
 
 test("Desktop pairing and session revocation require deliberate actions", async () => {
-  const devices = await readFile(new URL("../app/settings/devices/page.tsx", import.meta.url), "utf8");
-  const security = await readFile(new URL("../app/settings/security/page.tsx", import.meta.url), "utf8");
+  const devices = withEnglish(await readFile(new URL("../app/settings/devices/page.tsx", import.meta.url), "utf8"));
+  const security = withEnglish(await readFile(new URL("../app/settings/security/page.tsx", import.meta.url), "utf8"));
   const accountApi = await readFile(new URL("../src/api/account/index.ts", import.meta.url), "utf8");
 
   assert.match(devices, /const \[pairingOpen, setPairingOpen\] = useState\(false\)/);
   assert.match(devices, /Enter pairing code/);
   assert.match(devices, /pairingOpen \? <form/);
-  assert.match(devices, /Revoked: \$\{device\.revokeReason/);
+  assert.match(devices, /settings\.devices\.device\.revokedReason", \{ reason: device\.revokeReason/);
 
   assert.match(security, /Revoke other sessions/);
   assert.match(security, /This session remains active/);

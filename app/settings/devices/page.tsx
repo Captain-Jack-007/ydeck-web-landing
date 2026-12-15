@@ -7,18 +7,33 @@ import { getHumanErrorMessage } from "@/src/api/client";
 import type { AccountDesktopDevice } from "@/src/api/types";
 import { groupDevices } from "@/src/lib/agent-status";
 import { formatDateTime } from "@/src/lib/format";
+import type { Translate } from "@/src/i18n/translate";
 import { formatPairingCodeInput, isCompletePairingCode, isPairingFailureDecision } from "@/src/lib/desktop-pairing";
 import { useAuth } from "@/src/providers/auth-provider";
 import { useDevices } from "@/src/providers/device-provider";
+import { useI18n } from "@/src/providers/i18n-provider";
 
 /** API values like "revoked" are identifiers; the console shows labels. */
-function humanLabel(value: string | null | undefined): string | null {
+function humanLabel(value: string | null | undefined, t: Translate): string | null {
   if (!value) return null;
+  switch (value) {
+    case "pending":
+      return t("settings.devices.device.status.pending");
+    case "active":
+      return t("settings.devices.device.status.active");
+    case "revoked":
+      return t("settings.devices.device.status.revoked");
+    case "blocked":
+      return t("settings.devices.device.status.blocked");
+    case "disabled":
+      return t("settings.devices.device.status.disabled");
+  }
   const words = value.replaceAll("_", " ").trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 export default function DevicesPage() {
+  const { t, tn, locale } = useI18n();
   const { user, signOut } = useAuth();
   const { devices, status, error, approveCode, denyCode, resetPairingDecision, revokeDevice, revokeAll, pairingDecision, refreshDevices } =
     useDevices();
@@ -98,7 +113,7 @@ export default function DevicesPage() {
     setFeedback(null);
     try {
       await revokeDevice(deviceToRevoke.id);
-      setFeedback({ tone: "success", message: "Desktop access was revoked for that device." });
+      setFeedback({ tone: "success", message: t("settings.devices.feedback.revoked") });
       return true;
     } catch (error) {
       setFeedback({ tone: "danger", message: getHumanErrorMessage(error) });
@@ -115,7 +130,10 @@ export default function DevicesPage() {
       const result = await revokeAll(reason.trim() || undefined);
       setFeedback({
         tone: "success",
-        message: `Revoked ${result.revokedDevices} Desktop ${result.revokedDevices === 1 ? "device" : "devices"} and ${result.revokedSessions} active ${result.revokedSessions === 1 ? "session" : "sessions"}.`,
+        message: t("settings.devices.feedback.revokedAll", {
+          devices: tn("settings.devices.feedback.devices", result.revokedDevices),
+          sessions: tn("settings.devices.feedback.sessions", result.revokedSessions),
+        }),
       });
       setReason("");
       setRevokeAllConfirmation("");
@@ -153,8 +171,8 @@ export default function DevicesPage() {
   return (
     <>
       <SettingsHeader
-        title="Devices"
-        description="Connect YDeck Desktop, review trusted devices, and revoke access when needed."
+        title={t("home.desktop.devices")}
+        description={t("settings.devices.description")}
         scope="Desktop"
         action={
           <Button
@@ -164,60 +182,63 @@ export default function DevicesPage() {
             disabled={pendingRevokeAll || pendingDeviceId !== null}
             onClick={() => void handleRefreshDevices()}
           >
-            Refresh devices
+            {t("settings.devices.refresh")}
           </Button>
         }
       />
       {feedback ? <Alert tone={feedback.tone}>{feedback.message}</Alert> : null}
       <Panel
-        title="Pair YDeck Desktop"
-        description="Pairing starts in YDeck Desktop and uses a short-lived code."
+        title={t("settings.devices.pair.title")}
+        description={t("settings.devices.pair.text")}
         className="account-panel--feature device-pairing-panel"
         action={!pairingOpen ? (
-          <Button type="button" onClick={() => setPairingOpen(true)}>Enter pairing code</Button>
+          <Button type="button" onClick={() => setPairingOpen(true)}>{t("settings.devices.pair.enterCode")}</Button>
         ) : undefined}
       >
         <ol className="pairing-steps pairing-steps--compact">
           <li>
             <span>1</span>
             <div>
-              <strong>Start in YDeck Desktop</strong>
-              <small>Choose Connect Account to create a short-lived pairing code.</small>
+              <strong>{t("settings.devices.pair.step1.title")}</strong>
+              <small>{t("settings.devices.pair.step1.text")}</small>
             </div>
           </li>
           <li>
             <span>2</span>
             <div>
-              <strong>Enter the matching code</strong>
-              <small>Confirm that every character matches the code shown in Desktop.</small>
+              <strong>{t("settings.devices.pair.step2.title")}</strong>
+              <small>{t("settings.devices.pair.step2.text")}</small>
             </div>
           </li>
           <li>
             <span>3</span>
             <div>
-              <strong>Approve and return</strong>
-              <small>Desktop completes the secure exchange and appears in your device list.</small>
+              <strong>{t("settings.devices.pair.step3.title")}</strong>
+              <small>{t("settings.devices.pair.step3.text")}</small>
             </div>
           </li>
         </ol>
         {!pairingOpen ? (
           <div className="pairing-idle-state">
-            <strong>No pairing request is open in this browser.</strong>
-            <span>Start Connect Account in YDeck Desktop, then enter the code here. Approve only a request you initiated.</span>
+            <strong>{t("settings.devices.pair.idle.title")}</strong>
+            <span>{t("settings.devices.pair.idle.text")}</span>
           </div>
         ) : null}
-        {pairingOpen ? <Alert tone="info">Device details appear after approval. Confirm only a code you started in YDeck Desktop.</Alert> : null}
+        {pairingOpen ? <Alert tone="info">{t("settings.devices.pair.info")}</Alert> : null}
         {pairingDecision.status === "approved" ? (
-          <Alert tone="success" title="Pairing approved">
-            {`Approval was recorded for ${pairingDecision.response.device.name ?? "YDeck Desktop"} on ${pairingDecision.response.device.platform}. Return to Desktop to finish the secure exchange; the device is not connected yet.`}
+          <Alert tone="success" title={t("settings.devices.pair.approved.title")}>
+            {t("settings.devices.pair.approved.text", {
+              name: pairingDecision.response.device.name ?? "YDeck Desktop",
+              platform: pairingDecision.response.device.platform,
+            })}
           </Alert>
         ) : null}
-        {pairingDecision.status === "denied" ? <Alert tone="warning" title="Pairing denied">Start a new request from YDeck Desktop if you want to try again.</Alert> : null}
+        {pairingDecision.status === "denied" ? <Alert tone="warning" title={t("settings.devices.pair.denied.title")}>{t("settings.devices.pair.denied.text")}</Alert> : null}
         {pairingFailure ? (
           <div className="pairing-decision-error">
             <Alert tone={pairingFailure.status === "rate_limited" ? "warning" : "danger"}>
               {pairingFailure.status === "rate_limited" && retrySeconds > 0
-                ? `${pairingFailure.message} Try again in ${retrySeconds} seconds.`
+                ? tn("settings.devices.pair.retryIn", retrySeconds, { message: pairingFailure.message })
                 : pairingFailure.message}
             </Alert>
             {pairingFailure.requestId ? (
@@ -226,20 +247,20 @@ export default function DevicesPage() {
           </div>
         ) : null}
         {pairingOpen ? <div className="pairing-account-inline">
-          <span><small>Approving as</small><strong>{user?.displayName || user?.primaryEmail || "YDeck account"}</strong></span>
+          <span><small>{t("settings.devices.pair.approvingAs")}</small><strong>{user?.displayName || user?.primaryEmail || t("settings.devices.pair.accountFallback")}</strong></span>
           <Button variant="ghost" type="button" loading={switchingAccount} disabled={pairingBusy} onClick={() => void handleSwitchAccount()}>
-            Switch account
+            {t("settings.devices.pair.switchAccount")}
           </Button>
         </div> : null}
         {pairingOpen ? <form className="account-form pairing-form" onSubmit={(event) => void handleApprove(event)}>
           <TextInput
-            label="Pairing code"
+            label={t("settings.devices.pair.code.label")}
             value={userCode}
             onChange={(event) => {
               setUserCode(formatPairingCodeInput(event.target.value));
               resetPairingDecision();
             }}
-            hint="This request expires soon. Enter only the code shown in YDeck Desktop."
+            hint={t("settings.devices.pair.code.hint")}
             autoComplete="one-time-code"
             autoCapitalize="characters"
             spellCheck={false}
@@ -247,25 +268,25 @@ export default function DevicesPage() {
             className="pairing-code-input"
           />
           <div className="account-actions">
-            <Button loading={pairingAction === "approve"} loadingLabel="Recording approval…" type="submit" disabled={!codeComplete || pairingBusy || retrySeconds > 0}>
-              Approve pairing
+            <Button loading={pairingAction === "approve"} loadingLabel={t("settings.devices.pair.approving")} type="submit" disabled={!codeComplete || pairingBusy || retrySeconds > 0}>
+              {t("settings.devices.pair.approve")}
             </Button>
             <Button
               variant="secondary"
               loading={pairingAction === "deny"}
-              loadingLabel="Recording denial…"
+              loadingLabel={t("settings.devices.pair.denying")}
               type="button"
               onClick={() => void handleDeny()}
               disabled={!codeComplete || pairingBusy || retrySeconds > 0}
             >
-              Deny pairing
+              {t("settings.devices.pair.deny")}
             </Button>
             <Button variant="ghost" type="button" disabled={pairingBusy} onClick={() => {
               setPairingOpen(false);
               setUserCode("");
               resetPairingDecision();
             }}>
-              Cancel
+              {t("common.cancel")}
             </Button>
           </div>
         </form> : null}
@@ -273,11 +294,11 @@ export default function DevicesPage() {
 
       <Panel
         title={status === "ready"
-          ? `${grouped.computerCount} computer${grouped.computerCount === 1 ? "" : "s"}`
-          : "Connected computers"}
+          ? tn("settings.devices.computers.title", grouped.computerCount)
+          : t("settings.devices.computers.fallbackTitle")}
         description={grouped.pairingCount > grouped.computerCount
-          ? `${grouped.pairingCount} pairings · repeat pairings are grouped under one computer`
-          : "Computers that can use YDeck Desktop with this account."}
+          ? tn("settings.devices.computers.grouped", grouped.pairingCount)
+          : t("settings.devices.computers.text")}
       >
         {error ? <Alert tone="danger">{error}</Alert> : null}
         {status === "loading" ? (
@@ -285,22 +306,22 @@ export default function DevicesPage() {
         ) : status === "error" ? (
           <EmptyState
             icon={<Monitor aria-hidden size={20} />}
-            title="Connected devices unavailable"
+            title={t("settings.devices.computers.error.title")}
             action={
               <Button type="button" variant="secondary" loading={refreshingDevices} onClick={() => void handleRefreshDevices()}>
-                Try again
+                {t("common.tryAgain")}
               </Button>
             }
           >
-            YDeck could not load the trusted device list. Existing device access has not been changed.
+            {t("settings.devices.computers.error.text")}
           </EmptyState>
         ) : devices.length === 0 ? (
           <EmptyState
             icon={<Monitor aria-hidden size={20} />}
-            title="No desktop devices connected"
-            action={<Button type="button" onClick={() => setPairingOpen(true)}>Pair a device</Button>}
+            title={t("settings.devices.computers.empty.title")}
+            action={<Button type="button" onClick={() => setPairingOpen(true)}>{t("integrations.devices.pair")}</Button>}
           >
-            Start pairing from YDeck Desktop and approve the request here to connect your first device.
+            {t("settings.devices.computers.empty.text")}
           </EmptyState>
         ) : (
           <div className="dev-list">
@@ -312,16 +333,16 @@ export default function DevicesPage() {
                   <span className="dev-row__icon" aria-hidden><Monitor size={19} /></span>
 
                   <div className="dev-row__body">
-                    <strong>{device.name ?? "Unnamed Desktop device"}</strong>
+                    <strong>{device.name ?? t("settings.devices.device.unnamed")}</strong>
                     <small>
-                      {[device.platform, device.architecture].filter(Boolean).join(" · ") || "Platform details unavailable"}
+                      {[device.platform, device.architecture].filter(Boolean).join(" · ") || t("settings.devices.device.noPlatform")}
                       {device.appVersion ? ` · YDeck Desktop ${device.appVersion}` : ""}
                     </small>
-                    <small>Last used {formatDateTime(device.lastSeenAt ?? device.firstSeenAt ?? null)}</small>
+                    <small>{t("settings.devices.device.lastUsed", { date: formatDateTime(device.lastSeenAt ?? device.firstSeenAt ?? null, locale) })}</small>
                     {/* Why access ended matters more than that it ended: it is
                         the difference between "I did that" and "I did not". */}
                     {device.status === "revoked" && device.revokeReason ? (
-                      <small>{`Revoked: ${device.revokeReason.replaceAll("_", " ")}`}</small>
+                      <small>{t("settings.devices.device.revokedReason", { reason: device.revokeReason.replaceAll("_", " ") })}</small>
                     ) : null}
 
                     {/* One computer can hold many pairings; listing each as its
@@ -330,15 +351,19 @@ export default function DevicesPage() {
                     {older.length > 0 ? (
                       <details className="dev-row__older">
                         <summary>
-                          {older.length} older pairing{older.length > 1 ? "s" : ""} for this computer
+                          {tn("settings.devices.older.summary", older.length)}
                         </summary>
                         <ul>
                           {older.map((pairing) => (
                             <li key={pairing.id}>
                               <span>
-                                {pairing.appVersion ? `Version ${pairing.appVersion}` : "Version unavailable"}
-                                {" · paired "}
-                                {formatDateTime(pairing.approvedAt ?? pairing.firstSeenAt ?? null)}
+                                {pairing.appVersion
+                                  ? t("settings.devices.older.version", { version: pairing.appVersion })
+                                  : t("settings.devices.older.noVersion")}
+                                {" · "}
+                                {t("settings.devices.older.paired", {
+                                  date: formatDateTime(pairing.approvedAt ?? pairing.firstSeenAt ?? null, locale),
+                                })}
                               </span>
                               <Button
                                 variant="ghost"
@@ -347,7 +372,7 @@ export default function DevicesPage() {
                                 disabled={pendingDeviceId !== null || pendingRevokeAll || refreshingDevices}
                                 onClick={() => setDeviceToRevoke(pairing)}
                               >
-                                Revoke
+                                {t("settings.devices.revoke")}
                               </Button>
                             </li>
                           ))}
@@ -357,13 +382,13 @@ export default function DevicesPage() {
                   </div>
 
                   <div className="dev-row__end">
-                    {device.current ? <StatusBadge tone="current">This computer</StatusBadge> : null}
+                    {device.current ? <StatusBadge tone="current">{t("settings.devices.device.current")}</StatusBadge> : null}
                     {computer.hasActive ? (
                       computer.active.length > 1
-                        ? <StatusBadge tone="active">{computer.active.length} pairings</StatusBadge>
-                        : <StatusBadge tone="active">Connected</StatusBadge>
+                        ? <StatusBadge tone="active">{tn("settings.devices.device.pairings", computer.active.length)}</StatusBadge>
+                        : <StatusBadge tone="active">{t("home.desktop.connected")}</StatusBadge>
                     ) : (
-                      <StatusBadge tone={device.status ?? "neutral"}>{humanLabel(device.status) ?? "Not connected"}</StatusBadge>
+                      <StatusBadge tone={device.status ?? "neutral"}>{humanLabel(device.status, t) ?? t("settings.devices.device.status.none")}</StatusBadge>
                     )}
                     {computer.hasActive ? (
                       <Button
@@ -373,7 +398,7 @@ export default function DevicesPage() {
                         disabled={pendingDeviceId !== null || pendingRevokeAll || refreshingDevices}
                         onClick={() => setDeviceToRevoke(device)}
                       >
-                        {computer.active.length > 1 ? "Revoke all" : "Revoke access"}
+                        {computer.active.length > 1 ? t("settings.devices.revokeAll") : t("settings.devices.revokeAccess")}
                       </Button>
                     ) : null}
                   </div>
@@ -385,20 +410,20 @@ export default function DevicesPage() {
       </Panel>
 
       {hasRevocableDevices ? <DangerZone
-        title="Revoke all Desktop devices"
-        description="Use this if you are rotating access or no longer trust connected Desktop installations."
+        title={t("settings.devices.revokeAll.title")}
+        description={t("settings.devices.revokeAll.text")}
       >
         <div className="account-actions">
           <Button variant="danger" type="button" onClick={() => setRevokeAllDialogOpen(true)} disabled={refreshingDevices}>
-            Revoke all
+            {t("settings.devices.revokeAll")}
           </Button>
         </div>
       </DangerZone> : null}
       <ConfirmationDialog
         open={revokeAllDialogOpen}
-        title="Revoke all Desktop devices?"
-        description="All Desktop installations and their Cloud sessions will lose access. This browser remains signed in, and local presentation files are not deleted."
-        confirmLabel="Revoke all"
+        title={t("settings.devices.revokeAll.dialog.title")}
+        description={t("settings.devices.revokeAll.dialog.text")}
+        confirmLabel={t("settings.devices.revokeAll")}
         loading={pendingRevokeAll}
         disabled={revokeAllConfirmation !== "REVOKE" || !reasonValid}
         onCancel={() => {
@@ -417,27 +442,29 @@ export default function DevicesPage() {
       >
         <div className="account-form">
           <TextInput
-            label="Type REVOKE to continue"
+            label={t("settings.devices.revokeAll.confirm.label")}
             value={revokeAllConfirmation}
             onChange={(event) => setRevokeAllConfirmation(event.target.value.toUpperCase())}
             autoComplete="off"
           />
           <TextInput
-            label="Reason"
+            label={t("settings.devices.revokeAll.reason.label")}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
-            placeholder="Optional"
+            placeholder={t("home.setup.optional")}
             maxLength={500}
-            hint="If provided, use 3 to 500 characters. This may appear in security records."
-            error={reasonValid ? null : "Use at least 3 characters or leave the reason empty."}
+            hint={t("settings.devices.revokeAll.reason.hint")}
+            error={reasonValid ? null : t("settings.devices.revokeAll.reason.error")}
           />
         </div>
       </ConfirmationDialog>
       <ConfirmationDialog
         open={deviceToRevoke !== null}
-        title="Revoke Desktop access?"
-        description={`${deviceToRevoke?.name ?? "This Desktop device"} will immediately lose YDeck Cloud access and its active Desktop sessions. Local presentation files will not be deleted.`}
-        confirmLabel="Revoke access"
+        title={t("settings.devices.revokeOne.title")}
+        description={t("settings.devices.revokeOne.text", {
+          name: deviceToRevoke?.name ?? t("settings.devices.revokeOne.unnamed"),
+        })}
+        confirmLabel={t("settings.devices.revokeAccess")}
         loading={pendingDeviceId === deviceToRevoke?.id}
         onCancel={() => setDeviceToRevoke(null)}
         onConfirm={() => {

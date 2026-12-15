@@ -203,3 +203,26 @@ test("the Agents and Integrations pages only use classes a stylesheet defines", 
     }
   }
 });
+
+test("every Settings section shares one look: interface font, console tabs, no dark blocks", async () => {
+  const css = await read("app/console.css");
+  const settingsCss = await read("app/settings/settings-production.css");
+  const tabs = await read("components/console/SectionTabs.tsx");
+  const settingsWindow = await read("components/console/SettingsWindow.tsx");
+  // Pills, table headings and section titles in the shared parts read in the interface font, as the console's own do.
+  assert.match(css, /\.console :is\(\.ui-pill, \.ui-next, \.ui-section-head h2, \.ui-table th\) \{ font-family: var\(--ui\); \}/);
+  // Section tabs look like the console's tabs, not like blue links.
+  assert.match(css, /\.console \.ui-tab \{[^}]*color: var\(--muted\)/);
+  assert.match(css, /\.console \.ui-tab\[aria-current="page"\] \{[^}]*border-bottom-color: var\(--blue\)/);
+  // Inside the window the address is the page underneath, so the open tab comes from the window.
+  assert.match(settingsWindow, /<SettingsAtContext\.Provider value=\{at\}>/);
+  assert.match(tabs, /useSettingsAt\(\)/);
+  assert.doesNotMatch(tabs, /label: "[A-Z]/);
+  // The plan and profile summaries are light like every other card, and greys come from the theme.
+  for (const block of [".billing-plan-summary {", ".profile-identity {"]) {
+    const rules = settingsCss.split(block).slice(1).map((rest) => rest.slice(0, rest.indexOf("}")));
+    assert.ok(rules.length > 0, block);
+    for (const rule of rules) assert.doesNotMatch(rule, /background: var\(--yd-ink\)/, block);
+  }
+  assert.deepEqual([...new Set(settingsCss.match(/#[0-9a-fA-F]{6}\b/g) ?? [])], []);
+});

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, Suspense, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Icon } from "@/components/console/IconSprite";
 import { isSettingsPath, navLabelKey, settingsSections } from "@/components/console/nav";
+import { SettingsAtContext } from "@/components/console/settings-at";
 import { settingsSectionFor } from "@/components/console/settings-sections";
 import { useAuth } from "@/src/providers/auth-provider";
 import { useBilling } from "@/src/providers/billing-provider";
@@ -146,9 +147,11 @@ export function SettingsWindow({ at, onGo, onClose, children }: {
           <button className="icon-btn setw-close" type="button" aria-label={t("settings.close")} title={t("settings.close")} onClick={onClose}>
             <Icon name="i-x" />
           </button>
-          <Suspense fallback={<div className="setw-loading" aria-hidden />}>
-            {children ?? (Section ? <Section /> : null)}
-          </Suspense>
+          <SettingsAtContext.Provider value={at}>
+            <Suspense fallback={<div className="setw-loading" aria-hidden />}>
+              {children ?? (Section ? <Section /> : null)}
+            </Suspense>
+          </SettingsAtContext.Provider>
         </div>
       </div>
     </div>
