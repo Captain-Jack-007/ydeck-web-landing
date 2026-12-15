@@ -21,6 +21,9 @@ export type VoiceSpeechChoice = { listen: VoiceSpeechEngine | null; speak: Voice
 
 export type VoiceAgentStatus = {
   agentId: string;
+  /** Whether this workspace has added Voice Agent. Missing on older servers, which had no add step. */
+  added?: boolean;
+  addedAt?: string | null;
   availability: "coming_soon" | "available";
   canTakeCalls: boolean;
   defaultRole: VoiceRoleId;
@@ -110,6 +113,21 @@ function base(workspaceId: string) {
 
 export function getVoiceAgentStatus(workspaceId: string, signal?: AbortSignal) {
   return apiRequest<VoiceAgentStatus>(`${base(workspaceId)}/status`, { signal });
+}
+
+/** Adds Voice Agent to the workspace. Adding it again changes nothing. */
+export function addVoiceAgent(workspaceId: string) {
+  return apiRequest<{ added: boolean; addedAt: string | null }>(`${base(workspaceId)}/install`, { method: "POST" });
+}
+
+/** Removes Voice Agent from the workspace; its settings and calls stay for when it is added back. */
+export function removeVoiceAgent(workspaceId: string) {
+  return apiRequest<{ added: boolean; addedAt: string | null }>(`${base(workspaceId)}/install`, { method: "DELETE" });
+}
+
+/** Whether a status says the workspace has Voice Agent. An older server has no add step, so its answer counts as added. */
+export function isVoiceAgentAdded(status: Pick<VoiceAgentStatus, "added"> | null | undefined): boolean {
+  return Boolean(status) && status!.added !== false;
 }
 
 export async function getVoiceAgentSettings(workspaceId: string, signal?: AbortSignal) {

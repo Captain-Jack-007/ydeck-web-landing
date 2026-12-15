@@ -81,6 +81,7 @@ export const VOICE_TEST_ERROR_KEYS: Record<string, MessageKey> = {
   VOICE_REPLY_UNAVAILABLE: "voice.test.error.reply",
   TEST_CHAT_LIMIT_REACHED: "voice.test.error.limit",
   RATE_LIMITED: "voice.test.error.rate",
+  VOICE_AGENT_NOT_ADDED: "voice.test.error.notAdded",
 };
 const MIC_KEYS: Record<string, MessageKey> = {
   unsupported: "voice.test.mic.unsupported",
@@ -95,4 +96,11 @@ export function voiceTestErrorKey(error: unknown): MessageKey {
   if (mic) return MIC_KEYS[mic];
   if (error instanceof YDeckApiError) return VOICE_TEST_ERROR_KEYS[error.code] ?? "voice.test.error.generic";
   return "voice.test.error.generic";
+}
+
+/** Why adding failed, in words: a member can't add agents; anything else is worth another try. */
+export function addVoiceAgentErrorKey(code: string | null): MessageKey | null {
+  if (!code) return null;
+  if (code === "FORBIDDEN" || code === "HTTP_403") return "voiceAdd.error.owner";
+  return "voiceAdd.error.generic";
 }

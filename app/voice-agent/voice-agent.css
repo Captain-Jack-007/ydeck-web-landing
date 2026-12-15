@@ -281,3 +281,8 @@
   .console .vc-engines__head { display: none; }
   .console .vc-engines__lang { padding-top: 0; }
 }
+
+/* Removing Voice Agent sits under the settings form, apart from what Save covers. */
+.console .vc-settings + .card { max-width: 880px; margin-top: -60px; margin-bottom: 24px; }
+.console .vc-remove { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.console .vc-remove p { margin: 0; flex: 1 1 320px; }

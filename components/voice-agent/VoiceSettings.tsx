@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
 import { CardSkeleton, Loading } from "@/components/console/Skeleton";
+import { RemoveVoiceAgent } from "@/components/voice-agent/AddVoiceAgent";
 import { useVoiceAgent } from "@/components/voice-agent/VoiceAgentProvider";
 import { ENGINE_KEYS, engineKey, LANGUAGE_KEYS, ROLE_KEYS } from "@/components/voice-agent/words";
 import { getHumanErrorMessage } from "@/src/api/client";
@@ -114,6 +115,7 @@ export function VoiceSettings() {
   };
 
   return (
+    <>
     <form className="vc-settings" onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <section className="card">
         <div className="card-h"><h2>{t("voice.settings.identity")}</h2><span className="sub">{t("voice.settings.identitySub")}</span></div>
@@ -238,5 +240,7 @@ export function VoiceSettings() {
         </span>
       </div>
     </form>
+    <RemoveVoiceAgent />
+    </>
   );
 }

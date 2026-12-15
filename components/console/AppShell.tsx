@@ -7,13 +7,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { Icon, IconSprite } from "@/components/console/IconSprite";
 import { WorkspaceTabsBar } from "@/components/console/WorkspaceTabsBar";
 import { SettingsWindow } from "@/components/console/SettingsWindow";
-import { SETTINGS_HREF, isSettingsPath, navLabelKey, visibleNav } from "@/components/console/nav";
+import { SETTINGS_HREF, isSettingsPath, listedAgentGroups, navLabelKey, visibleNav } from "@/components/console/nav";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { resolveAgentStatus } from "@/src/lib/agent-status";
 import { workspaceDisplayName, workspaceInitials } from "@/src/lib/workspace-name";
 import { useAuth } from "@/src/providers/auth-provider";
 import { useBilling } from "@/src/providers/billing-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
+import { useVoiceAgent } from "@/src/providers/voice-agent-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
 /** Home, drawn under Settings when Settings is opened by its own address. */
@@ -130,6 +131,8 @@ export function AppShell({ children, agentNav }: {
   const personName = user?.displayName?.trim() || email || t("shell.yourAccount");
   const wsName = workspaceDisplayName(workspace, user);
   const groups = visibleNav(permissions);
+  // Voice Agent lists here once the workspace has added it, as Sales Agent does.
+  const { added: voiceAdded } = useVoiceAgent();
   // Under the Settings window opened by its address, Home is the page behind it.
   const navPath = settingsRoute ? "/workspace" : pathname;
   const isActive = (item: { href: string; match?: (pathname: string) => boolean }) => (item.match ? item.match(navPath) : navPath === item.href);
@@ -144,7 +147,7 @@ export function AppShell({ children, agentNav }: {
       ))}
 
       <h6>{t("nav.agents")}</h6>
-      {groups.filter((group) => group.tool).map((group) => {
+      {listedAgentGroups(groups, { "voice-agent": voiceAdded }).map((group) => {
         // One agent, one entry: it opens in its own tab, with its own sidebar.
         const tool = group.tool!;
         const hasInbox = group.items.some((item) => item.href === "/sales-operator/conversations");

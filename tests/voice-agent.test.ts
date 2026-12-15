@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { afterEach, test } from "node:test";
-import { NAV, visibleNav } from "@/components/console/nav";
+import { NAV, listedAgentGroups, visibleNav } from "@/components/console/nav";
 import {
+  addVoiceAgentErrorKey,
   ENGINE_KEYS,
   LANGUAGE_KEYS,
   ROLE_KEYS,
@@ -19,6 +20,9 @@ import { en } from "@/src/i18n/dictionaries/en";
 import { microphoneProblem } from "@/src/lib/voice/recorder";
 import { SPEECH_SAMPLE_RATE, base64ToBytes, downsample, encodeWav, level } from "@/src/lib/voice/wav";
 import { tabFor } from "@/src/lib/workspace-tabs";
+import { AGENTS, groupAgents, resolveAgentStatus } from "@/src/lib/agents";
+import { ru } from "@/src/i18n/dictionaries/ru";
+import { uzLatn } from "@/src/i18n/dictionaries/uz-Latn";
 
 const originalFetch = globalThis.fetch;
 
@@ -211,4 +215,88 @@ test("the sidebar shows each section only to people who may use it", () => {
   assert.ok(!member.includes("/voice-agent/settings"));
   assert.ok(itemsFor(["voice.call.read", "voice.settings.manage"]).includes("/voice-agent/test"));
   assert.deepEqual(itemsFor([]), [], "someone without voice permissions sees none of it");
+});
+
+/* --- Adding Voice Agent to a workspace ----------------------------------------------- */
+
+test("adding and removing Voice Agent call the workspace's install address", async () => {
+  const calls = captureFetch({ added: true, addedAt: "2026-12-15T20:00:00.000Z" });
+  await voiceApi.addVoiceAgent("ws 1");
+  await voiceApi.removeVoiceAgent("ws 1");
+  assert.equal(calls.length, 2);
+  assert.match(calls[0]!.url, /\/api\/v1\/workspaces\/ws%201\/voice-agent\/install$/);
+  assert.equal(calls[0]!.init.method, "POST");
+  assert.match(calls[1]!.url, /\/voice-agent\/install$/);
+  assert.equal(calls[1]!.init.method, "DELETE");
+});
+
+test("a server that says nothing about adding counts Voice Agent as added, as before", () => {
+  assert.equal(voiceApi.isVoiceAgentAdded({}), true, "an older server had no add step");
+  assert.equal(voiceApi.isVoiceAgentAdded({ added: true }), true);
+  assert.equal(voiceApi.isVoiceAgentAdded({ added: false }), false);
+  assert.equal(voiceApi.isVoiceAgentAdded(null), false, "no answer is not an added agent");
+});
+
+test("the sidebar lists Voice Agent only once the workspace has added it", () => {
+  const groups = visibleNav(["voice.call.read", "voice.settings.manage", "sales_operator.conversation.read", "sales_operator.channel.manage"]);
+  const listed = (added: boolean | null) => listedAgentGroups(groups, { "voice-agent": added }).map((group) => group.label);
+  assert.ok(listed(true).includes("Voice Agent"));
+  assert.ok(!listed(false).includes("Voice Agent"), "not added: it waits on the Agents page");
+  assert.ok(!listed(null).includes("Voice Agent"), "while checking it stays out, so it doesn't appear and vanish");
+  for (const added of [true, false, null]) assert.ok(listed(added).includes("Sales Agent"), "Sales Agent keeps its place");
+  assert.ok(listed(true).every((label) => groups.find((group) => group.label === label)?.tool), "only agents are listed");
+});
+
+test("the Agents page puts an agent that isn't added under Available to add", () => {
+  const notAdded = groupAgents(AGENTS, { "voice-agent": false });
+  assert.deepEqual(notAdded.toAdd.map((agent) => agent.id), ["voice-agent"]);
+  assert.ok(!notAdded.inWorkspace.some((agent) => agent.id === "voice-agent"));
+  assert.ok(notAdded.inWorkspace.some((agent) => agent.id === "sales-operator"));
+  assert.ok(notAdded.planned.every((agent) => agent.availability === "coming_soon"));
+
+  const added = groupAgents(AGENTS, { "voice-agent": true });
+  assert.deepEqual(added.toAdd, []);
+  assert.ok(added.inWorkspace.some((agent) => agent.id === "voice-agent"));
+  assert.ok(groupAgents(AGENTS, { "voice-agent": null }).inWorkspace.some((agent) => agent.id === "voice-agent"), "unknown stays where it was");
+  assert.deepEqual(groupAgents(AGENTS, { "sales-operator": false }).toAdd.map((agent) => agent.id), ["sales-operator"]);
+});
+
+test("the Voice Agent card says whether it is added and ready to test", () => {
+  const voice = AGENTS.find((agent) => agent.id === "voice-agent")!;
+  const base = { channels: [], channelsStatus: "ready", desktop: { state: "none", activeCount: 0 } as never };
+  const status = (added: boolean | null, speechReady = true) => resolveAgentStatus(voice, { ...base, voice: { added, speechReady } });
+  assert.equal(status(null).label, "agents.status.checking");
+  assert.equal(status(false).label, "agents.status.notAdded");
+  assert.equal(status(true, false).label, "agents.status.needsSetup");
+  assert.equal(status(true).label, "agents.status.added");
+  assert.equal(status(true).tone, "active");
+  assert.equal(resolveAgentStatus(voice, base).label, "agents.status.available", "without an answer from the server it reads as before");
+});
+
+test("adding Voice Agent explains a refusal, and a test call explains a missing add", () => {
+  assert.equal(addVoiceAgentErrorKey(null), null);
+  assert.equal(addVoiceAgentErrorKey("FORBIDDEN"), "voiceAdd.error.owner");
+  assert.equal(addVoiceAgentErrorKey("HTTP_403"), "voiceAdd.error.owner");
+  assert.equal(addVoiceAgentErrorKey("HTTP_500"), "voiceAdd.error.generic");
+  assert.equal(voiceTestErrorKey(new YDeckApiError({ status: 409, code: "VOICE_AGENT_NOT_ADDED", message: "x" })), "voice.test.error.notAdded");
+  const keys = [
+    "agents.toAdd", "agents.toAdd.text", "agents.status.added", "agents.status.voiceBrowserTests", "agents.status.voiceSpeech",
+    "voice.state.notAddedDetail", "voiceAdd.title", "voiceAdd.text", "voiceAdd.action", "voiceAdd.adding", "voiceAdd.ownerOnly",
+    "voiceAdd.error.owner", "voiceAdd.error.generic", "voiceRemove.title", "voiceRemove.text", "voiceRemove.action",
+    "voiceRemove.confirmTitle", "voiceRemove.confirmText", "voiceRemove.error", "voice.test.error.notAdded",
+  ];
+  for (const key of keys) {
+    known(key);
+    assert.ok(key in ru, `${key} has no Russian`);
+    assert.ok(key in uzLatn, `${key} has no Uzbek`);
+  }
+});
+
+test("the Voice Agent workspace offers to add it, and the console keeps one status for every page", async () => {
+  const shell = await readFile("components/voice-agent/VoiceAgentShell.tsx", "utf8");
+  assert.match(shell, /VoiceAgentNotAdded/);
+  const providers = await readFile("src/providers/app-providers.tsx", "utf8");
+  assert.match(providers, /<VoiceAgentProvider>/, "the sidebar and Agents page read the same status");
+  const settings = await readFile("components/voice-agent/VoiceSettings.tsx", "utf8");
+  assert.match(settings, /<RemoveVoiceAgent \/>/);
 });

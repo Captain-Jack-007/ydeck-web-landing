@@ -54,7 +54,15 @@ export type NavTool = { href: string; icon: string; match: (pathname: string) =>
  */
 export type NavPlace = "side" | "settings" | "catalogue";
 
-export type NavGroup = { label?: string; crumb?: string; tool?: NavTool; place?: NavPlace; items: NavItem[] };
+export type NavGroup = {
+  label?: string;
+  crumb?: string;
+  tool?: NavTool;
+  place?: NavPlace;
+  /** An agent the workspace adds first: its catalogue id. The sidebar lists it only once it is added. */
+  addedAgent?: string;
+  items: NavItem[];
+};
 
 export const NAV: NavGroup[] = [
   {
@@ -100,6 +108,7 @@ export const NAV: NavGroup[] = [
   },
   {
     label: "Voice Agent",
+    addedAgent: "voice-agent",
     // Its own agent, in customer service or sales, taking calls. Shown to people whose workspace role can read
     // calls, which the server grants once it has Voice Agent; until then the tab stays hidden.
     tool: { href: "/voice-agent", icon: "i-wave", match: (p) => p === "/voice-agent" || p.startsWith("/voice-agent/") },
@@ -179,6 +188,14 @@ export function visibleNav(permissions: readonly string[] = []): NavGroup[] {
     ...group,
     items: group.items.filter(shown),
   })).filter((group) => group.items.length > 0);
+}
+
+/**
+ * The agents to list in Home's sidebar: every agent tool, except one the workspace adds first and hasn't added.
+ * While that is still being checked it stays out, so it doesn't appear and then vanish.
+ */
+export function listedAgentGroups(groups: NavGroup[], added: Partial<Record<string, boolean | null>>): NavGroup[] {
+  return groups.filter((group) => group.tool && (!group.addedAgent || added[group.addedAgent] === true));
 }
 
 /**
