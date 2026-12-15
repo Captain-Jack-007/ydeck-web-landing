@@ -65,7 +65,8 @@ test("Sales Agent pages show their shape while loading and never an empty or zer
 
 test("Agents, Integrations, Activity and Desktop wait for their data, and keep errors apart", async () => {
   const agents = await read("components/console/AgentsPage.tsx");
-  assert.match(agents, /channelsStatus === "idle" \|\| channelsStatus === "loading" \? \(\s*<Loading><AgentGridSkeleton/);
+  assert.match(agents, /const loading = channelsStatus === "idle" \|\| channelsStatus === "loading" \|\| voice\.load === "loading";/);
+  assert.match(agents, /\{loading \? \(\s*<Loading><AgentGridSkeleton/, "Sales Agent's channels and Voice Agent's status both come in first");
 
   const integrations = await read("components/console/IntegrationsPage.tsx");
   assert.match(integrations, /channelsStatus === "error" \? \(/, "a failed load is not 'no channels'");

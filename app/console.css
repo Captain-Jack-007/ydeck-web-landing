@@ -682,6 +682,11 @@
 .console .agent-card__foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .console .agent-card__meta { color: var(--muted); font-size: 12.5px; min-width: 0; }
 .console .agent-card__action { display: inline-flex; align-items: center; gap: 4px; color: var(--blue-ink); font-weight: 600; font-size: 13px; flex: none; }
+.console .agent-card--to-add { border-style: dashed; border-color: var(--line-strong); }
+.console .agent-card__foot--action { display: grid; gap: 6px; justify-content: stretch; }
+.console .agent-card__foot--action .btn { justify-self: start; }
+.console .agent-card__note { margin: 0; color: var(--muted); font-size: 12.5px; }
+.console .agent-card__note[role="alert"] { color: var(--crit); }
 .console .agent-card--unavailable { min-height: 0; background: transparent; box-shadow: none; border-style: dashed; }
 .console .agent-card--unavailable .agent-card__icon { background: var(--sel); color: var(--blue-ink); }
 

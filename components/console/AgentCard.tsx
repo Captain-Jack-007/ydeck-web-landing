@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowRight, AudioLines, Bot, CircleDashed, Laptop, LineChart, Building2, Wallet, Settings2 } from "lucide-react";
 import type { AgentDefinition, AgentStatus } from "@/src/lib/agents";
 import { useI18n } from "@/src/providers/i18n-provider";
@@ -26,7 +27,12 @@ const ICONS: Record<string, typeof Bot> = {
  */
 const PILL: Record<string, string> = { active: "ok", attention: "warn", setup: "info", neutral: "idle" };
 
-export function AgentCard({ agent, status }: { agent: AgentDefinition; status: AgentStatus }) {
+export function AgentCard({ agent, status, action }: {
+  agent: AgentDefinition;
+  status: AgentStatus;
+  /** A button in the card's foot, such as Add, for an agent the workspace hasn't added. The card is then not a link. */
+  action?: ReactNode;
+}) {
   const { t, tm } = useI18n();
   const Icon = ICONS[agent.id] ?? CircleDashed;
   const name = tm(agent.name);
@@ -57,6 +63,24 @@ export function AgentCard({ agent, status }: { agent: AgentDefinition; status: A
       ) : null}
     </>
   );
+
+  if (action) {
+    return (
+      <article className="card agent-card agent-card--to-add" aria-label={label}>
+        <span className="agent-card__top">
+          <span className="agent-card__icon" aria-hidden>
+            <Icon size={20} />
+          </span>
+          <span className={`pill ${PILL[status.tone] ?? "idle"}`}>{t(status.label)}</span>
+        </span>
+        <span className="agent-card__body">
+          <strong className="agent-card__name">{name}</strong>
+          <span className="agent-card__description">{t(agent.description)}</span>
+        </span>
+        <div className="agent-card__foot agent-card__foot--action">{action}</div>
+      </article>
+    );
+  }
 
   if (unavailable) {
     return (
