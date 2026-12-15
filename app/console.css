@@ -726,3 +726,12 @@
 .console .list .sk-rows { padding: 0 14px; }
 .console .sk-wrap.sk-inline-wrap { display: inline-block; vertical-align: middle; }
 .console .sk-bubble { max-width: 74%; }
+
+/* Company knowledge: a source learned in the background, part by part. */
+.console .knowledge-progress { margin-top: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.console .knowledge-progress progress { display: block; width: 100%; max-width: 220px; height: 4px; margin-top: 4px; appearance: none; border: 0; border-radius: 999px; background: var(--idle-bg); overflow: hidden; }
+.console .knowledge-progress progress::-webkit-progress-bar { background: var(--idle-bg); }
+.console .knowledge-progress progress::-webkit-progress-value { background: var(--info); border-radius: 999px; }
+.console .knowledge-progress progress::-moz-progress-bar { background: var(--info); border-radius: 999px; }
+.console .knowledge-part-failed { margin-top: 6px; font-size: 12px; color: var(--crit); }
+.console .knowledge-part-failed .btn { margin-left: 4px; vertical-align: middle; }

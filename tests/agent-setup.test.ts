@@ -146,6 +146,46 @@ test("a source nothing was learned from is shown, and reading it again is offere
   assert.equal(knowledgeApi.learningFailureKey(null), "knowledge.failure.modelUnavailable");
 });
 
+test("a long source learned in the background shows the part it reads, its facts, and the parts that failed", async () => {
+  const background = (progress: { partsTotal: number; partsDone: number; failedParts: { index: number; errorCode: string }[] }, status = "processing", factCount = 4) => ({
+    state: "ready", extractionStatus: "ready", approvalStatus: "approved", activeState: "active",
+    companyExtraction: { status, factCount, errorCode: null, completedAt: null, progress },
+  }) as unknown as Parameters<typeof knowledgeApi.learningProgress>[0];
+
+  const reading = background({ partsTotal: 5, partsDone: 1, failedParts: [] });
+  assert.equal(knowledgeApi.learningInBackground(reading), true);
+  assert.deepEqual(knowledgeApi.learningProgress(reading), { part: 2, total: 5, facts: 4 });
+  assert.equal(
+    `${t("knowledge.progress.reading", { part: 2, total: 5 })} · ${t("knowledge.progress.facts", { count: 4 })}`,
+    "Reading part 2 of 5 · Facts found: 4",
+  );
+  // The part shown never runs past the last one while the last part is read.
+  assert.deepEqual(knowledgeApi.learningProgress(background({ partsTotal: 3, partsDone: 3, failedParts: [] })), { part: 3, total: 3, facts: 4 });
+
+  // Once it settles there is no "reading", but a failed part stays, with why, and can be tried again.
+  const settled = background({ partsTotal: 3, partsDone: 3, failedParts: [{ index: 2, errorCode: "CREDITS_EXHAUSTED" }, { index: 0, errorCode: "LLM_EMPTY_RESPONSE" }] }, "ready");
+  assert.equal(knowledgeApi.learningInBackground(settled), false);
+  assert.equal(knowledgeApi.learningProgress(settled), null);
+  assert.deepEqual(knowledgeApi.failedLearningParts(settled), [
+    { index: 0, part: 1, reason: "knowledge.failure.modelAnswer" },
+    { index: 2, part: 3, reason: "knowledge.failure.noCredits" },
+  ]);
+  assert.equal(t("knowledge.part.failed", { part: 3, reason: t("knowledge.failure.noCredits") }), "Part 3 couldn’t be read: your credits ran out.");
+  assert.equal(knowledgeApi.learningFailureKey("LEARNING_INTERRUPTED"), "knowledge.failure.interrupted");
+  assert.equal(knowledgeApi.learningFailureKey("LLM_TRUNCATED_RESPONSE"), "knowledge.failure.modelAnswer");
+
+  // A source read in one go has no parts to show.
+  const inline = { companyExtraction: { status: "processing", factCount: 0, errorCode: null, completedAt: null, progress: null } } as unknown as Parameters<typeof knowledgeApi.learningProgress>[0];
+  assert.equal(knowledgeApi.learningInBackground(inline), false);
+  assert.deepEqual(knowledgeApi.failedLearningParts(inline), []);
+
+  const calls = captureFetch({ id: "src 1" });
+  await knowledgeApi.retryKnowledgePart("wsp 1", "src 1", 2);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/knowledge\/src%201\/parts\/2\/retry$/);
+  assert.equal(calls[0].init.method, "POST");
+});
+
 test("money facts are counted down, and nothing to confirm yet is not an action", () => {
   const eight = say(step("money_facts_confirmed", false, { toConfirm: 8 }));
   assert.deepEqual({ said: eight.said, actionable: eight.actionable, target: eight.target }, { said: "8 to confirm", actionable: true, target: { section: "knowledge", field: "knowledge-confirm" } });

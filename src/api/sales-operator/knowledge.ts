@@ -42,6 +42,15 @@ export type KnowledgeSource = {
     factCount: number;
     errorCode: string | null;
     completedAt: string | null;
+    /**
+     * Learning in the background, one part of the text at a time: how far it is, and the parts that failed
+     * (each can be read again). Null for a source read in one go.
+     */
+    progress?: {
+      partsTotal: number;
+      partsDone: number;
+      failedParts: Array<{ index: number; errorCode: string }>;
+    } | null;
   } | null;
   /** Why reading the source failed. An object, not text: render `.message`. */
   processingError: { code: string; message: string } | null;
@@ -247,6 +256,14 @@ export function reprocessKnowledgeSource(workspaceId: string, sourceId: string) 
   );
 }
 
+/** Reads one part of a source that failed again, in the background. `partIndex` counts from 0. */
+export function retryKnowledgePart(workspaceId: string, sourceId: string, partIndex: number) {
+  return apiRequest<KnowledgeSource>(
+    `${basePath(workspaceId)}/${encodeURIComponent(sourceId)}/parts/${partIndex}/retry`,
+    { method: "POST", body: {} },
+  );
+}
+
 export function deleteKnowledgeSource(workspaceId: string, sourceId: string) {
   return apiRequest<null>(
     `${basePath(workspaceId)}/${encodeURIComponent(sourceId)}`,
@@ -403,9 +420,34 @@ export function learningFailed(source: Pick<KnowledgeSource, "companyExtraction"
 
 /** Why learning failed, in words for the owner, from the server's error code. */
 export function learningFailureKey(errorCode: string | null | undefined): MessageKey {
-  return errorCode === "LLM_EMPTY_RESPONSE" || errorCode === "COMPANY_KNOWLEDGE_MODEL_OUTPUT_INVALID"
-    ? "knowledge.failure.modelAnswer"
-    : "knowledge.failure.modelUnavailable";
+  if (errorCode === "LLM_EMPTY_RESPONSE" || errorCode === "LLM_TRUNCATED_RESPONSE" || errorCode === "COMPANY_KNOWLEDGE_MODEL_OUTPUT_INVALID") return "knowledge.failure.modelAnswer";
+  if (errorCode === "CREDITS_EXHAUSTED") return "knowledge.failure.noCredits";
+  if (errorCode === "LEARNING_INTERRUPTED" || errorCode === "SOURCE_CHANGED") return "knowledge.failure.interrupted";
+  return "knowledge.failure.modelUnavailable";
+}
+
+/** The source is being learned in the background right now, part by part. */
+export function learningInBackground(source: Pick<KnowledgeSource, "companyExtraction">): boolean {
+  return source.companyExtraction?.status === "processing" && Boolean(source.companyExtraction.progress);
+}
+
+/**
+ * "Reading part 2 of 5", and the facts found so far, while a source is learned in the background. The part
+ * shown is the one being read: one past those finished, never past the last.
+ */
+export function learningProgress(source: Pick<KnowledgeSource, "companyExtraction">): { part: number; total: number; facts: number } | null {
+  const extraction = source.companyExtraction;
+  if (!extraction || extraction.status !== "processing" || !extraction.progress || extraction.progress.partsTotal <= 0) return null;
+  const { partsDone, partsTotal } = extraction.progress;
+  return { part: Math.min(partsDone + 1, partsTotal), total: partsTotal, facts: extraction.factCount };
+}
+
+/** Parts of the source that could not be read, numbered from 1 for the owner, each with why. */
+export function failedLearningParts(source: Pick<KnowledgeSource, "companyExtraction">): Array<{ index: number; part: number; reason: MessageKey }> {
+  return (source.companyExtraction?.progress?.failedParts ?? [])
+    .slice()
+    .sort((a, b) => a.index - b.index)
+    .map((failed) => ({ index: failed.index, part: failed.index + 1, reason: learningFailureKey(failed.errorCode) }));
 }
 
 /** A short status and tone for a source, from the guide's state table. */
