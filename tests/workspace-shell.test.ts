@@ -187,7 +187,9 @@ test("settings pages present product language instead of raw backend data", asyn
   assert.match(access, /permission-disclosure/);
   assert.doesNotMatch(access, /permissions\.join\(", "\)/);
   assert.doesNotMatch(account, /permission-disclosure/);
-  assert.match(billing, /formatMetric\(item\.metric\)/);
+  // Billing shows credits, not the old slide and report counters.
+  assert.match(billing, /<CreditsPanel \/>/);
+  assert.doesNotMatch(billing, /summary\.usage|formatMetric/);
   assert.match(devices, /Approve and return/);
   assert.doesNotMatch(devices, /<span>4<\/span>|<span>5<\/span>/);
   assert.match(security, /security-posture/);

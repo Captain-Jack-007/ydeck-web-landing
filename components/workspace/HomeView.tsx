@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
 import { Bone, HomeSkeleton, Loading } from "@/components/console/Skeleton";
 import { AddSalesAgentButton } from "@/components/sales-operator/AddSalesAgent";
+import * as creditsApi from "@/src/api/credits";
 import * as activityApi from "@/src/api/sales-operator/activity";
 import type { ActivityEvent } from "@/src/api/sales-operator/activity";
 import { listWorkspaceMembers } from "@/src/api/workspace";
@@ -70,6 +71,24 @@ function useMemberCount(workspaceId: string | null) {
   }, [workspaceId]);
   const current = state.workspaceId === workspaceId;
   return { count: current ? state.count : null, loading: Boolean(workspaceId) && !current };
+}
+
+/**
+ * This period's credits for the credits meter, the same way: null when credits
+ * are not charged yet or cannot be read, `loading` until the server answered.
+ */
+function useCreditsMeter(workspaceId: string | null) {
+  const [state, setState] = useState<{ workspaceId: string | null; meter: { used: number; limit: number } | null }>({ workspaceId: null, meter: null });
+  useEffect(() => {
+    if (!workspaceId) return;
+    const controller = new AbortController();
+    creditsApi.getCreditsOverview(workspaceId, controller.signal)
+      .then((overview) => { if (!controller.signal.aborted) setState({ workspaceId, meter: creditsApi.creditsMeter(overview) }); })
+      .catch(() => { if (!controller.signal.aborted) setState({ workspaceId, meter: null }); });
+    return () => controller.abort();
+  }, [workspaceId]);
+  const current = state.workspaceId === workspaceId;
+  return { meter: current ? state.meter : null, loading: Boolean(workspaceId) && !current };
 }
 
 function Meter({ label, used, limit, zero }: { label: string; used: number; limit: number | null; zero?: string }) {
@@ -198,6 +217,7 @@ export function HomeView() {
   useEffect(() => { setGreeting(greetingFor(new Date().getHours())); }, []);
 
   const members = useMemberCount(workspace?.id ?? null);
+  const credits = useCreditsMeter(workspace?.id ?? null);
   const memberCount = members.count;
   const grouped = groupDevices(devices);
   const desktop = getDesktopConnectionSummary(devices, devicesStatus);
@@ -257,11 +277,12 @@ export function HomeView() {
     && devicesStatus !== "loading"
     && securityLoaded
     && !members.loading
+    && !credits.loading
   );
   // The overview (waiting and total conversations) comes in on its own call.
   const overviewLoading = !noWorkspace && !settled(overviewStatus);
 
-  const meters = resolveHomeMeters({ usage: summary?.usage ?? [], memberCount, connectedChannelCount: connectedChannels });
+  const meters = resolveHomeMeters({ usage: summary?.usage ?? [], memberCount, connectedChannelCount: connectedChannels, credits: credits.meter });
   const firstName = user?.displayName?.trim().split(/\s+/)[0] ?? null;
   const olderPairings = grouped.pairingCount - grouped.computerCount;
 

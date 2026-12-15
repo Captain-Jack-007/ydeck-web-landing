@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarClock, CreditCard, Gauge, ShieldCheck } from "lucide-react";
+import { CalendarClock, CreditCard, ShieldCheck } from "lucide-react";
 import { Alert, Button, ConfirmationDialog, EmptyState, Panel, SettingsHeader, SettingsRow, SkeletonBlock, StatusBadge, WorkspaceRequiredState } from "@/components/account/ui";
 import { CreditsPanel } from "@/components/console/CreditsPanel";
 import { BillingTabs } from "@/components/console/SectionTabs";
@@ -86,7 +86,6 @@ export default function BillingPage() {
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const handledReturn = useRef(false);
   const busy = busyAction !== null;
-  const formatMetric = (value: string) => value.replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 
   useEffect(() => {
     const success = searchParams.get("success") === "true";
@@ -242,40 +241,6 @@ export default function BillingPage() {
             {t("billing.portal.unavailable")}
           </div>
         ) : null}
-      </Panel>
-
-      <Panel title={t("billing.usage.title")} description={t("billing.usage.description")}>
-        {summaryStatus === "loading" || summaryStatus === "idle" ? (
-          <SkeletonBlock rows={3} />
-        ) : summary?.usage?.length ? (
-          <div className="usage-list">
-            {summary.usage.map((item) => (
-              <div className="usage-item" key={item.metric}>
-                <span className="usage-item__icon" aria-hidden><Gauge size={17} /></span>
-                <div className="usage-item__body">
-                  <strong>{formatMetric(item.metric)}</strong>
-                  <small>
-                    {item.limit == null ? t("billing.usage.usedUnlimited", { used: item.used }) : t("billing.usage.usedOfLimit", { used: item.used, limit: item.limit })}
-                  </small>
-                  <span>{item.periodEnd ? t("billing.usage.periodEnd", { date: formatDateTime(item.periodEnd, locale) }) : t("billing.usage.periodNone")}</span>
-                </div>
-                <StatusBadge tone={item.remaining === 0 ? "danger" : "neutral"}>
-                  {item.remaining == null ? t("billing.usage.unlimited") : t("billing.usage.remaining", { remaining: item.remaining })}
-                </StatusBadge>
-                {item.limit != null ? (
-                  <span className="usage-meter" aria-label={t("billing.usage.meter", { metric: item.metric })}>
-                    <span style={{ width: `${Math.min(100, Math.max(0, (item.used / item.limit) * 100))}%` }} />
-                  </span>
-                ) : null}
-              </div>
-            ))}
-            <p className="usage-scope-note">{t("billing.usage.scopeNote")}</p>
-          </div>
-        ) : (
-          <EmptyState title={t("billing.usage.empty.title")}>
-            {t("billing.usage.empty.text")}
-          </EmptyState>
-        )}
       </Panel>
 
       <CreditsPanel />

@@ -166,3 +166,26 @@ export function creditWarningKey(warning: CreditWarning | null): MessageKey | nu
   if (!warning) return null;
   return WARNINGS.includes(warning.type) ? (`credits.warning.${warning.type}` as MessageKey) : "credits.warning.other";
 }
+
+/* --- Pricing and meters ----------------------------------------------------- */
+
+/**
+ * What an action costs, for the "What uses credits" list. Free actions (drafts,
+ * test messages, lead analysis) are left out: the list answers what spends
+ * credits. Largest first.
+ */
+export function chargedPrices(prices: CreditPrice[]): CreditPrice[] {
+  return prices
+    .filter((price) => price.credits > 0 && price.purpose !== "daily_report")
+    .sort((a, b) => b.credits - a.credits || a.purpose.localeCompare(b.purpose));
+}
+
+/**
+ * Credits used this period against the plan allowance, for a meter. Only real
+ * figures: null unless credits are charged (`enforce`) and the plan grants an
+ * allowance. Used is the allowance less what is left of it, never below 0.
+ */
+export function creditsMeter(overview: Pick<CreditsOverview, "mode" | "allowance" | "balance"> | null): { used: number; limit: number } | null {
+  if (!overview || overview.mode !== "enforce" || overview.allowance <= 0) return null;
+  return { used: Math.max(0, overview.allowance - Math.max(0, overview.balance)), limit: overview.allowance };
+}

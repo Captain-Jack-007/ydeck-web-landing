@@ -161,13 +161,17 @@ export type HomeMeter = {
 };
 
 const METRIC_MATCHERS: { id: string; label: MessageKey; match: (metric: string) => boolean; zeroLabel?: MessageKey }[] = [
-  { id: "slides", label: "home.meter.slides", match: (m) => m.includes("slide") },
   { id: "members", label: "home.meter.members", match: (m) => m.includes("member") || m.includes("seat") },
   { id: "channels", label: "home.meter.channels", match: (m) => m.includes("channel"), zeroLabel: "home.meter.notInPlan" },
 ];
 
 /**
- * The three meters the mock shows, read from billing usage.
+ * The plan card's meters: credits this period, team members and channels.
+ *
+ * Credits come from the credits balance, and only when credits are charged and
+ * the plan grants an allowance (`creditsMeter`); otherwise there is no credits
+ * meter at all, never a 0 that reads as "none left". Slides are not a meter:
+ * YDeck charges for what agents do, in credits.
  *
  * Metric keys come from the API, so they are matched rather than hard-coded.
  * When billing has no row for a metric we fall back to the count we can prove
@@ -178,14 +182,17 @@ export function resolveHomeMeters(input: {
   usage: UsageSummary[];
   memberCount: number | null;
   connectedChannelCount: number;
+  credits?: { used: number; limit: number } | null;
 }): HomeMeter[] {
   const fallbacks: Record<string, number | null> = {
     members: input.memberCount,
     channels: input.connectedChannelCount,
-    slides: null,
   };
 
-  return METRIC_MATCHERS.map((matcher) => {
+  const credits: HomeMeter[] = input.credits
+    ? [{ id: "credits", label: "home.meter.credits", used: input.credits.used, limit: input.credits.limit }]
+    : [];
+  return [...credits, ...METRIC_MATCHERS.map((matcher) => {
     const row = input.usage.find((item) => matcher.match(item.metric.toLowerCase()));
     const fallback = fallbacks[matcher.id];
     return {
@@ -195,7 +202,7 @@ export function resolveHomeMeters(input: {
       limit: row?.limit ?? null,
       zeroLabel: matcher.zeroLabel,
     };
-  });
+  })];
 }
 
 /**
