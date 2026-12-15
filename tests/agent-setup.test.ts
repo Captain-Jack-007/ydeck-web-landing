@@ -481,3 +481,88 @@ test("every question word has an English text, with both plural forms", () => {
     assert.ok(en[key], key);
   }
 });
+
+/* ------------------------------------------------------------------ settings from company knowledge */
+
+const WEEK_9_TO_6: BusinessHours = {
+  mon: [{ from: "09:00", to: "18:00" }], tue: [{ from: "09:00", to: "18:00" }], wed: [{ from: "09:00", to: "18:00" }],
+  thu: [{ from: "09:00", to: "18:00" }], fri: [{ from: "09:00", to: "18:00" }], sat: [], sun: [],
+};
+
+function behaviourWith(overrides: Partial<agentSetupApi.AgentBehaviour>): agentSetupApi.AgentBehaviour {
+  return {
+    replyLanguages: ["uz", "ru"],
+    timezone: null,
+    businessHours: null,
+    hoursNote: "",
+    hoursChangedElsewhere: false,
+    companyName: "Company",
+    contactDetails: "",
+    fromSources: {
+      companyName: "SmartGrain Woods",
+      contactDetails: "+998 90 000 00 00",
+      replyLanguages: ["uz", "ru"],
+      businessHours: WEEK_9_TO_6,
+      hoursText: "Mon-Fri 9:00-18:00",
+      timezone: "Asia/Samarkand",
+    },
+    ...overrides,
+  } as agentSetupApi.AgentBehaviour;
+}
+
+test("empty settings are suggested from the company knowledge, and Use all fills only those", () => {
+  const suggestions = agentSetupApi.settingSuggestions(behaviourWith({}), "Asia/Tashkent");
+  assert.deepEqual(suggestions.companyName, { state: "empty", value: "SmartGrain Woods" }, "the starting name counts as empty");
+  assert.deepEqual(suggestions.contactDetails, { state: "empty", value: "+998 90 000 00 00" });
+  assert.equal(suggestions.replyLanguages, null, "the same languages: nothing to say");
+  assert.deepEqual(suggestions.businessHours, { state: "empty", value: WEEK_9_TO_6 });
+  assert.deepEqual(suggestions.timezone, { state: "empty", value: "Asia/Samarkand" });
+  assert.deepEqual(agentSetupApi.useAllSuggestionsPatch(suggestions), {
+    companyName: "SmartGrain Woods",
+    contactDetails: "+998 90 000 00 00",
+    businessHours: WEEK_9_TO_6,
+    timezone: "Asia/Samarkand",
+  });
+});
+
+test("a week with every day closed is not set, so the sources' hours are offered", () => {
+  const closed: BusinessHours = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] };
+  assert.equal(agentSetupApi.hasOpenHours(closed), false);
+  assert.deepEqual(agentSetupApi.settingSuggestions(behaviourWith({ businessHours: closed }), "Asia/Tashkent").businessHours?.state, "empty");
+  // Old free-text hours are the owner's own: the sources are not offered over them.
+  assert.equal(agentSetupApi.settingSuggestions(behaviourWith({ hoursNote: "By appointment" }), "Asia/Tashkent").businessHours, null);
+});
+
+test("a value the owner set is never replaced: the sources are shown beside it", () => {
+  const own = behaviourWith({
+    companyName: "SmartGrain",
+    contactDetails: "@smartgrain",
+    replyLanguages: ["ru"],
+    businessHours: { ...WEEK_9_TO_6, sat: [{ from: "10:00", to: "15:00" }] },
+    timezone: "Asia/Tashkent",
+  });
+  const suggestions = agentSetupApi.settingSuggestions(own, "Asia/Tashkent");
+  assert.deepEqual(suggestions.companyName, { state: "differs", value: "SmartGrain Woods" });
+  assert.deepEqual(suggestions.contactDetails, { state: "differs", value: "+998 90 000 00 00" });
+  assert.deepEqual(suggestions.replyLanguages, { state: "differs", value: ["uz", "ru"] });
+  assert.equal(suggestions.businessHours?.state, "differs");
+  assert.equal(suggestions.timezone, null);
+  assert.deepEqual(agentSetupApi.useAllSuggestionsPatch(suggestions), {}, "Use all changes nothing the owner set");
+
+  const same = agentSetupApi.settingSuggestions(behaviourWith({ companyName: "smartgrain woods ", businessHours: WEEK_9_TO_6, timezone: "Asia/Tashkent" }), "Asia/Tashkent");
+  assert.equal(same.companyName, null, "case and spaces do not make a difference");
+  assert.equal(same.businessHours, null);
+});
+
+test("an older server without suggestions offers only the time zone, as before", () => {
+  const old = behaviourWith({ fromSources: undefined, companyName: undefined, contactDetails: undefined });
+  const suggestions = agentSetupApi.settingSuggestions(old, "Asia/Tashkent");
+  assert.deepEqual(suggestions, { companyName: null, contactDetails: null, replyLanguages: null, businessHours: null, timezone: { state: "empty", value: "Asia/Tashkent" } });
+  assert.deepEqual(agentSetupApi.hoursSummary(WEEK_9_TO_6).map((entry) => entry.day), ["mon", "tue", "wed", "thu", "fri"]);
+});
+
+test("the settings suggestion words exist in every language", () => {
+  const { t } = translator("en");
+  assert.equal(t("basics.sources.say", { value: "SmartGrain Woods" }), "Your sources say: SmartGrain Woods");
+  assert.equal(t("hours.notSet"), en["hours.notSet"]);
+});

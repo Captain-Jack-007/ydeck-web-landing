@@ -1384,6 +1384,51 @@
   color: var(--yd-warn);
 }
 
+/* What the company knowledge says about a setting: offered, never saved by itself. */
+.console .sources-all {
+  align-items: center;
+  border: 1px dashed var(--yd-line);
+  border-radius: var(--yd-radius-lg);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 12px;
+}
+
+.console .sources-say {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.console .sources-hours {
+  align-items: flex-start;
+  background: var(--yd-surface-subtle);
+  border-radius: var(--yd-radius-lg);
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 10px 12px;
+}
+
+.console .sources-hours__days {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.console .sources-hours__days li {
+  display: flex;
+  gap: 8px;
+}
+
+.console .sources-hours__days li span:first-child {
+  min-width: 110px;
+}
+
 .console .table-map__header {
   align-items: center;
   display: flex;

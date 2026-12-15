@@ -308,6 +308,14 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
   };
 
   const behaviourDisabled = !canEditBehaviour || busy !== null || !behaviour;
+  // What the company knowledge says about the basics: offered, never saved by itself.
+  const suggestions = behaviour ? agentSetupApi.settingSuggestions(behaviour, SUGGESTED_TIME_ZONE) : null;
+  const suggestedZone = suggestions?.timezone?.value ?? SUGGESTED_TIME_ZONE;
+  const useAllPatch = suggestions && behaviour?.fromSources ? agentSetupApi.useAllSuggestionsPatch(suggestions) : {};
+  const useAllCount = Object.keys(useAllPatch).length;
+  const languageNames = (languages: ReplyLanguage[]) => languages
+    .map((language) => t(agentSetupApi.REPLY_LANGUAGES.find((entry) => entry.key === language)!.label))
+    .join(", ");
   const toggleLanguage = (language: ReplyLanguage, on: boolean) => {
     if (!behaviour) return;
     const next = on
@@ -829,8 +837,24 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
           <div className="card" id="business">
             <div className="card-h"><h2>{t("basics.title")}</h2></div>
             <div className="card-b form">
+              {useAllCount > 0 ? (
+                <div className="sources-all" id="use-all-suggestions">
+                  <button
+                    className="btn primary sm"
+                    type="button"
+                    disabled={behaviourDisabled}
+                    onClick={() => void saveBehaviour("use-all", useAllPatch, "basics.useAll.saved")}
+                  >
+                    {busy === "use-all" ? t("common.saving") : t("basics.useAll")}
+                  </button>
+                  <small>{t("basics.useAll.hint")}</small>
+                </div>
+              ) : null}
               <div className="field" id="field-company">
-                <label htmlFor="company">{t("basics.company.label")}</label>
+                <label htmlFor="company">
+                  {t("basics.company.label")}
+                  {suggestions?.companyName?.state === "empty" ? <span className="loc-text__state loc-text__state--suggested">{t("common.suggested")}</span> : null}
+                </label>
                 <input
                   className="input"
                   id="company"
@@ -844,8 +868,75 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
                     void saveConfig({ ...config, businessProfile: { ...config.businessProfile, companyName: value } });
                   }}
                 />
-                <small>{t("basics.company.hint")}</small>
+                {suggestions?.companyName?.state === "empty" ? (
+                  <div className="loc-text__acts">
+                    <button
+                      className="btn primary sm"
+                      type="button"
+                      disabled={behaviourDisabled}
+                      onClick={() => void saveBehaviour("company", { companyName: suggestions.companyName!.value }, "basics.company.saved")}
+                    >
+                      {t("basics.company.use", { name: suggestions.companyName.value })}
+                    </button>
+                    <small>{t("basics.company.suggestedHint", { name: suggestions.companyName.value })}</small>
+                  </div>
+                ) : (
+                  <>
+                    {suggestions?.companyName?.state === "differs" ? (
+                      <SourcesSay
+                        text={t("basics.sources.say", { value: suggestions.companyName.value })}
+                        action={t("basics.sources.use")}
+                        disabled={behaviourDisabled}
+                        onUse={() => void saveBehaviour("company", { companyName: suggestions.companyName!.value }, "basics.company.saved")}
+                      />
+                    ) : null}
+                    <small>{t("basics.company.hint")}</small>
+                  </>
+                )}
               </div>
+
+              {behaviour?.contactDetails !== undefined ? (
+                <div className="field" id="field-contacts">
+                  <label htmlFor="contacts">
+                    {t("basics.contacts.label")}
+                    {suggestions?.contactDetails?.state === "empty" ? <span className="loc-text__state loc-text__state--suggested">{t("common.suggested")}</span> : null}
+                  </label>
+                  <textarea
+                    className="input"
+                    id="contacts"
+                    rows={2}
+                    key={behaviour.contactDetails}
+                    defaultValue={behaviour.contactDetails}
+                    placeholder={suggestions?.contactDetails?.state === "empty" ? suggestions.contactDetails.value : undefined}
+                    maxLength={1000}
+                    disabled={behaviourDisabled}
+                    onBlur={(event) => {
+                      const value = event.target.value.trim();
+                      if (value !== (behaviour.contactDetails ?? "").trim()) void saveBehaviour("contacts", { contactDetails: value }, "basics.contacts.saved");
+                    }}
+                  />
+                  {suggestions?.contactDetails?.state === "empty" ? (
+                    <div className="loc-text__acts">
+                      <button
+                        className="btn primary sm"
+                        type="button"
+                        disabled={behaviourDisabled}
+                        onClick={() => void saveBehaviour("contacts", { contactDetails: suggestions.contactDetails!.value }, "basics.contacts.saved")}
+                      >
+                        {t("basics.contacts.use")}
+                      </button>
+                    </div>
+                  ) : suggestions?.contactDetails?.state === "differs" ? (
+                    <SourcesSay
+                      text={t("basics.sources.say", { value: suggestions.contactDetails.value })}
+                      action={t("basics.sources.use")}
+                      disabled={behaviourDisabled}
+                      onUse={() => void saveBehaviour("contacts", { contactDetails: suggestions.contactDetails!.value }, "basics.contacts.saved")}
+                    />
+                  ) : null}
+                  <small>{t("basics.contacts.hint")}</small>
+                </div>
+              ) : null}
 
               {behaviour ? (
                 <>
@@ -869,6 +960,14 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
                         );
                       })}
                     </div>
+                    {suggestions?.replyLanguages ? (
+                      <SourcesSay
+                        text={t("basics.sources.say", { value: languageNames(suggestions.replyLanguages.value) })}
+                        action={t("basics.sources.use")}
+                        disabled={behaviourDisabled}
+                        onUse={() => void saveBehaviour("languages", { replyLanguages: suggestions.replyLanguages!.value }, "basics.languages.saved")}
+                      />
+                    ) : null}
                     <small>{t("basics.languages.hint")}</small>
                   </div>
 
@@ -883,13 +982,13 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
                         id="timezone"
                         // Nothing is stored yet: the picker starts on the
                         // suggestion, and choosing any zone saves that zone.
-                        value={behaviour.timezone ?? SUGGESTED_TIME_ZONE}
+                        value={behaviour.timezone ?? suggestedZone}
                         disabled={behaviourDisabled}
                         onChange={(event) => {
                           if (event.target.value) void saveBehaviour("timezone", { timezone: event.target.value }, "basics.timezone.saved");
                         }}
                       >
-                        {[behaviour.timezone, SUGGESTED_TIME_ZONE]
+                        {[behaviour.timezone, suggestedZone]
                           .filter((zone): zone is string => Boolean(zone) && !zones.includes(zone as string))
                           .map((zone) => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}
                         {zones.map((zone) => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}
@@ -899,11 +998,11 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
                         className="input"
                         id="timezone"
                         key={behaviour.timezone ?? ""}
-                        defaultValue={behaviour.timezone ?? SUGGESTED_TIME_ZONE}
+                        defaultValue={behaviour.timezone ?? suggestedZone}
                         disabled={behaviourDisabled}
                         onBlur={(event) => {
                           const value = event.target.value.trim();
-                          if (value && value !== behaviour.timezone && value !== SUGGESTED_TIME_ZONE) {
+                          if (value && value !== behaviour.timezone && value !== suggestedZone) {
                             void saveBehaviour("timezone", { timezone: value }, "basics.timezone.saved");
                           }
                         }}
@@ -917,9 +1016,9 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
                           className="btn primary sm"
                           type="button"
                           disabled={behaviourDisabled}
-                          onClick={() => void saveBehaviour("timezone", { timezone: SUGGESTED_TIME_ZONE }, "basics.timezone.saved")}
+                          onClick={() => void saveBehaviour("timezone", { timezone: suggestedZone }, "basics.timezone.saved")}
                         >
-                          {t("basics.timezone.use", { zone: SUGGESTED_TIME_ZONE.replaceAll("_", " ") })}
+                          {t("basics.timezone.use", { zone: suggestedZone.replaceAll("_", " ") })}
                         </button>
                         <small>{t("basics.timezone.suggestedHint")}</small>
                       </div>
@@ -933,6 +1032,8 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
                     disabled={behaviourDisabled}
                     saving={busy === "hours"}
                     onSave={(businessHours) => void saveBehaviour("hours", { businessHours }, "hours.saved")}
+                    suggestion={suggestions?.businessHours ?? null}
+                    sourcesText={behaviour.fromSources?.hoursText ?? null}
                   />
                 </>
               ) : null}
@@ -1192,6 +1293,16 @@ function CustomInstructions({
         {t("voice.instructions.hint")}
         {" "}<span className="tnum">{text.length}/{maxLength}</span>
       </small>
+    </div>
+  );
+}
+
+/** What the company knowledge says beside a value the owner set. Their value stays until they press Use. */
+function SourcesSay({ text, action, disabled, onUse }: { text: string; action: string; disabled: boolean; onUse: () => void }) {
+  return (
+    <div className="sources-say">
+      <small>{text}</small>
+      <button className="btn sm" type="button" disabled={disabled} onClick={onUse}>{action}</button>
     </div>
   );
 }
