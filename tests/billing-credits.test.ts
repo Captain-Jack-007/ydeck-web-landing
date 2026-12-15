@@ -139,3 +139,11 @@ test("a source left unread for lack of credits says so", async () => {
   const read = sourceStatus({ ...base, companyExtraction: { status: "ready", factCount: 3, errorCode: null, completedAt: null } } as never);
   assert.equal(read.label, "knowledge.status.needsReview");
 });
+
+test("som prices show in whole som in the console's language", async () => {
+  const { formatCurrencyMinor } = await import("@/src/lib/format");
+  assert.equal(formatCurrencyMinor(150_000_00, "UZS", "uz-Latn").replace(/\s/gu, " "), "150 000 soʻm");
+  assert.equal(formatCurrencyMinor(150_000_00, "UZS", "ru").replace(/\s/gu, " "), "150 000 UZS");
+  assert.ok(!formatCurrencyMinor(2_240_000_00, "UZS", "en").includes("."), "no tiyin");
+  assert.equal(formatCurrencyMinor(3000, "USD", "en"), "US$30.00");
+});

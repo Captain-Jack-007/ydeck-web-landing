@@ -15,7 +15,7 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
  * top-ups or the server cannot list them: the plans above still stand.
  */
 export function TopUpPacksPanel() {
-  const { t, tn } = useI18n();
+  const { t, tn, locale } = useI18n();
   const { workspace } = useWorkspace();
   const workspaceId = workspace?.id ?? null;
   const [packs, setPacks] = useState<CreditTopUpPack[] | null>(null);
@@ -50,7 +50,7 @@ export function TopUpPacksPanel() {
               <strong>{tn("credits.amount", pack.credits, { count: number(pack.credits) })}</strong>
               <small>{tn("topups.validDays", pack.validDays, { count: number(pack.validDays) })}</small>
             </div>
-            <StatusBadge tone="neutral">{formatCurrencyMinor(pack.priceMinor, pack.currency)}</StatusBadge>
+            <StatusBadge tone="neutral">{formatCurrencyMinor(pack.priceMinor, pack.currency, locale)}</StatusBadge>
           </div>
         ))}
         <p className="usage-scope-note">{t("topups.howToBuy")}</p>

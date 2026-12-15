@@ -14,7 +14,7 @@ import { useWorkspace } from "@/src/providers/workspace-provider";
 
 export default function PlansPage() {
   const { workspace } = useWorkspace();
-  const { t, tn } = useI18n();
+  const { t, tn, locale } = useI18n();
   const number = (value: number) => value.toLocaleString("en-US").replaceAll(",", "\u00a0");
   const { plans, plansStatus, plansError, checkout, summary, summaryStatus, refreshBilling, refreshPlans } = useBilling();
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
@@ -85,7 +85,7 @@ export default function PlansPage() {
                     <div className="plan-offers">
                       {offers.map((offer) => (
                         <div key={`${plan.key}-${offer.billingInterval}`}>
-                          <strong>{formatCurrencyMinor(offer.amountMinor, offer.currency)}</strong>
+                          <strong>{formatCurrencyMinor(offer.amountMinor, offer.currency, locale)}</strong>
                           <small>{offer.label ?? (offer.billingInterval === "annual" ? t("plans.offer.perYear") : t("plans.offer.perMonth"))}</small>
                         </div>
                       ))}
@@ -93,7 +93,7 @@ export default function PlansPage() {
                   ) : listPrice ? (
                     <div className="plan-offers">
                       <div>
-                        <strong>{formatCurrencyMinor(listPrice.amountMinor, listPrice.currency)}</strong>
+                        <strong>{formatCurrencyMinor(listPrice.amountMinor, listPrice.currency, locale)}</strong>
                         <small>{t("plans.offer.perMonth")}</small>
                       </div>
                     </div>
