@@ -526,6 +526,8 @@ export type QuestionAnswerResult = {
   question: CustomerQuestion;
   followUps: CustomerQuestion[];
   facts: AnswerFact[];
+  /** When the agent could use the answer at once: what happened to the customers waiting for it. */
+  followUp?: WaitingCustomersFollowUp;
 };
 
 const questionsPath = (workspaceId: string) =>

@@ -282,6 +282,7 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
     (result) => {
       const outcome = knowledgeApi.answerOutcome(result);
       const lines = [
+        ...followUpText(result.followUp),
         ...(outcome.waiting ? [tn("questions.result.waiting", outcome.waiting)] : []),
         ...(outcome.followUp ? [t("questions.result.followUp")] : []),
       ];
