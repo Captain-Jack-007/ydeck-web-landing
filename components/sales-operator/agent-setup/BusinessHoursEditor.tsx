@@ -7,8 +7,10 @@ import {
   WEEKDAYS,
   businessHoursIssue,
   emptyBusinessHours,
+  hasOpenHours,
+  hoursSummary,
 } from "@/src/api/sales-operator/agent-setup";
-import type { BusinessHours, Weekday } from "@/src/api/sales-operator/agent-setup";
+import type { BusinessHours, SourceSuggestion, Weekday } from "@/src/api/sales-operator/agent-setup";
 import { useI18n } from "@/src/providers/i18n-provider";
 
 /**
@@ -22,6 +24,14 @@ import { useI18n } from "@/src/providers/i18n-provider";
  * `changedElsewhere` means that line was edited outside this page after hours
  * were saved here, so what the agent reads is no longer these ranges. Saving
  * again replaces it, and the person should know that before pressing Save.
+ *
+ * A week with no day open is "not set", not "closed every day": the agent then
+ * never tells a customer the shop is closed. The days say so until one is
+ * switched on.
+ *
+ * `suggestion` is what the company knowledge says, offered with a Use button:
+ * as the hours when none are set, beside them when they differ. `sourcesText`
+ * is the sources' own words, shown when they could not be read as a week.
  */
 
 const DEFAULT_SLOT = { from: "09:00", to: "18:00" };
@@ -34,6 +44,8 @@ export function BusinessHoursEditor({
   disabled,
   saving,
   onSave,
+  suggestion = null,
+  sourcesText = null,
 }: {
   value: BusinessHours | null;
   note: string;
@@ -41,6 +53,8 @@ export function BusinessHoursEditor({
   disabled: boolean;
   saving: boolean;
   onSave: (hours: BusinessHours) => void;
+  suggestion?: SourceSuggestion<BusinessHours>;
+  sourcesText?: string | null;
 }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState<BusinessHours>(value ?? emptyBusinessHours());
@@ -68,6 +82,8 @@ export function BusinessHoursEditor({
   const dayName = (day: Weekday) => t(WEEKDAYS.find((entry) => entry.key === day)!.label);
   const issue = businessHoursIssue(draft);
   const locked = disabled || saving;
+  const notSet = !touched && !hasOpenHours(value) && !(value === null && note.trim());
+  const suggested = suggestion ? hoursSummary(suggestion.value) : [];
 
   return (
     <div className="field" id="field-hours">
@@ -75,6 +91,30 @@ export function BusinessHoursEditor({
 
       {value === null && note.trim() ? <small>{t("hours.usesText", { text: note.trim() })}</small> : null}
       {changedElsewhere ? <small className="hours__warn">{t("hours.changedElsewhere", { text: note.trim() })}</small> : null}
+      {notSet ? <small>{t("hours.notSetHint")}</small> : null}
+
+      {suggestion && !touched ? (
+        <div className={suggestion.state === "empty" ? "sources-hours" : "sources-hours sources-hours--differs"}>
+          <span className="lbl">
+            {suggestion.state === "empty"
+              ? <span className="loc-text__state loc-text__state--suggested">{t("common.suggested")}</span>
+              : <small>{t("basics.sources.label")}</small>}
+          </span>
+          <ul className="sources-hours__days">
+            {suggested.map(({ day, slots }) => <li key={day}><span>{dayName(day)}</span> <span>{slots}</span></li>)}
+          </ul>
+          <button
+            className={suggestion.state === "empty" ? "btn primary sm" : "btn sm"}
+            type="button"
+            disabled={locked}
+            onClick={() => onSave(suggestion.value)}
+          >
+            {suggestion.state === "empty" ? t("hours.useSources") : t("basics.sources.use")}
+          </button>
+        </div>
+      ) : !suggestion && notSet && sourcesText ? (
+        <small>{t("hours.sourcesText", { text: sourcesText })}</small>
+      ) : null}
 
       <div className="hours">
         {WEEKDAYS.map(({ key }) => {
@@ -85,7 +125,7 @@ export function BusinessHoursEditor({
             <div className="hours__day" key={key}>
               <label className="hours__name" htmlFor={`hours-${key}`}>{day}</label>
               <span className="hours__state">
-                <span className={open ? "" : "muted"}>{open ? t("hours.open") : t("hours.closed")}</span>
+                <span className={open ? "" : "muted"}>{open ? t("hours.open") : notSet ? t("hours.notSet") : t("hours.closed")}</span>
                 <span className="sw">
                   <input
                     type="checkbox"

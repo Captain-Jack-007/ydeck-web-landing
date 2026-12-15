@@ -61,10 +61,32 @@ export type AgentBehaviour = {
   learnFromTeamReplies: boolean;
   willBuyCheckIn: { enabled: boolean; texts: LanguageTexts; automatic: UzbekScript[] };
   templates: Record<TemplateField, LocalizedTexts>;
+  /** As stored. Absent on a server that does not send it yet. */
+  companyName?: string;
+  contactDetails?: string;
+  /**
+   * What the approved company knowledge says. Suggestions only: nothing is
+   * used until it is saved like any other setting. Absent on an older server.
+   */
+  fromSources?: SettingsFromSources;
   revision: number;
 };
 
+export type SettingsFromSources = {
+  companyName: string | null;
+  contactDetails: string | null;
+  replyLanguages: ReplyLanguage[] | null;
+  /** Set when the sources' hours read as a weekly schedule. */
+  businessHours: BusinessHours | null;
+  /** The sources' hours in their own words. */
+  hoursText: string | null;
+  /** The owner's account time zone. */
+  timezone: string | null;
+};
+
 export type AgentBehaviourPatch = {
+  companyName?: string;
+  contactDetails?: string;
   tonePreset?: TonePreset | "custom" | null;
   customInstructions?: string;
   replyLanguages?: ReplyLanguage[];
@@ -433,4 +455,83 @@ const REASON_KEY: Record<string, MessageKey> = {
 /** Why the team would be notified, in the console's words. */
 export function flagReasonKey(reasonCode: string | null | undefined): MessageKey {
   return (reasonCode && REASON_KEY[reasonCode]) || "chat.reason.other";
+}
+
+/* ------------------------------------------------------------------ suggestions from company knowledge */
+
+
+/** Hours with at least one day open. A week with every day closed means the hours are not set. */
+export function hasOpenHours(hours: BusinessHours | null | undefined): boolean {
+  return Boolean(hours) && Object.values(hours!).some((slots) => slots.length > 0);
+}
+
+function sameHours(a: BusinessHours, b: BusinessHours): boolean {
+  return WEEKDAYS.every(({ key }) => JSON.stringify(a[key] ?? []) === JSON.stringify(b[key] ?? []));
+}
+
+/**
+ * How one setting stands against the company knowledge.
+ *
+ * `empty`: the setting has no value of its own (or still the starting one),
+ * and the sources have one to offer. `differs`: the owner's value and the
+ * sources disagree; the owner's value stays, and the sources are shown beside
+ * it. null: nothing to say.
+ */
+export type SourceSuggestion<T> = { state: "empty" | "differs"; value: T } | null;
+
+export type SettingSuggestions = {
+  companyName: SourceSuggestion<string>;
+  contactDetails: SourceSuggestion<string>;
+  replyLanguages: SourceSuggestion<ReplyLanguage[]>;
+  businessHours: SourceSuggestion<BusinessHours>;
+  timezone: SourceSuggestion<string>;
+};
+
+/**
+ * What to offer on the settings page. `fallbackTimeZone` is offered when no
+ * zone is set and the sources name none.
+ */
+export function settingSuggestions(behaviour: AgentBehaviour, fallbackTimeZone: string): SettingSuggestions {
+  const sources = behaviour.fromSources;
+  const text = (own: string | undefined, suggested: string | null | undefined, isEmpty: (value: string) => boolean): SourceSuggestion<string> => {
+    if (own === undefined || !suggested) return null;
+    if (isEmpty(own)) return { state: "empty", value: suggested };
+    return own.trim().toLocaleLowerCase() === suggested.trim().toLocaleLowerCase() ? null : { state: "differs", value: suggested };
+  };
+  const languages = sources?.replyLanguages ?? null;
+  const sameLanguages = languages !== null
+    && languages.length === behaviour.replyLanguages.length
+    && languages.every((language) => behaviour.replyLanguages.includes(language));
+  const hours = sources?.businessHours ?? null;
+  const hoursSet = hasOpenHours(behaviour.businessHours) || (behaviour.businessHours === null && behaviour.hoursNote.trim() !== "");
+  return {
+    companyName: text(behaviour.companyName, sources?.companyName, (value) => !companyNameIsSet(value)),
+    contactDetails: text(behaviour.contactDetails, sources?.contactDetails, (value) => !value.trim()),
+    // Reply languages always hold at least one: the sources are only ever shown beside them.
+    replyLanguages: languages && !sameLanguages ? { state: "differs", value: languages } : null,
+    businessHours: !hours
+      ? null
+      : !hoursSet
+        ? { state: "empty", value: hours }
+        : behaviour.businessHours && hasOpenHours(behaviour.businessHours) && !sameHours(behaviour.businessHours, hours)
+          ? { state: "differs", value: hours }
+          : null,
+    timezone: behaviour.timezone ? null : { state: "empty", value: sources?.timezone ?? fallbackTimeZone },
+  };
+}
+
+/** One save that fills every empty setting the sources have a value for. Never touches a value the owner set. */
+export function useAllSuggestionsPatch(suggestions: SettingSuggestions): AgentBehaviourPatch {
+  const patch: AgentBehaviourPatch = {};
+  if (suggestions.companyName?.state === "empty") patch.companyName = suggestions.companyName.value;
+  if (suggestions.contactDetails?.state === "empty") patch.contactDetails = suggestions.contactDetails.value;
+  if (suggestions.businessHours?.state === "empty") patch.businessHours = suggestions.businessHours.value;
+  if (suggestions.timezone?.state === "empty") patch.timezone = suggestions.timezone.value;
+  return patch;
+}
+
+/** "mon 09:00–18:00" lines for showing suggested hours in words; days with no time are left out. */
+export function hoursSummary(hours: BusinessHours): Array<{ day: Weekday; slots: string }> {
+  return WEEKDAYS.filter(({ key }) => (hours[key] ?? []).length > 0)
+    .map(({ key }) => ({ day: key, slots: hours[key].map((slot) => `${slot.from}–${slot.to}`).join(", ") }));
 }
