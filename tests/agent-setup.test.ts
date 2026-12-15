@@ -430,3 +430,54 @@ test("the usage request asks for the grouping it shows", async () => {
   await creditsApi.getCreditUsage("wsp_1", { groupBy: "purpose" });
   assert.equal(calls[0]!.url, "/api/v1/workspaces/wsp_1/credits/usage?groupBy=purpose");
 });
+
+/* --- Questions customers asked ---------------------------------------------- */
+
+const question = (id: string, extra: Partial<knowledgeApi.CustomerQuestion> = {}): knowledgeApi.CustomerQuestion => ({
+  id, kind: "customer_question", topic: "products_services", text: `Question ${id}`, status: "pending", parentQuestionId: null, askedCount: 1, createdAt: "2026-12-14T10:00:00Z", ...extra,
+});
+
+test("customer questions: most asked first, then newest, each follow-up under its question", () => {
+  const ordered = knowledgeApi.orderCustomerQuestions([
+    question("old", { createdAt: "2026-12-01T10:00:00Z" }),
+    question("follow", { kind: "follow_up", parentQuestionId: "popular" }),
+    question("popular", { askedCount: 4 }),
+    question("new", { createdAt: "2026-12-15T10:00:00Z" }),
+    question("orphan", { kind: "follow_up", parentQuestionId: "answered-earlier", createdAt: "2026-12-10T10:00:00Z" }),
+  ]);
+  assert.deepEqual(ordered.map((entry) => entry.id), ["popular", "follow", "new", "orphan", "old"]);
+});
+
+test("customer questions are fetched pending, both kinds, and answered with the owner's words", async () => {
+  const calls = captureFetch({ questions: [question("q1")] });
+  const listed = await knowledgeApi.listCustomerQuestions("wsp_1");
+  assert.deepEqual(calls.map((call) => call.url).sort(), [
+    "/api/v1/workspaces/wsp_1/sales-operator/knowledge-interview/questions?status=pending&kind=customer_question&limit=50",
+    "/api/v1/workspaces/wsp_1/sales-operator/knowledge-interview/questions?status=pending&kind=follow_up&limit=50",
+  ]);
+  assert.equal(listed.length, 2);
+  const answer = captureFetch({ question: question("q1"), followUps: [], facts: [] });
+  await knowledgeApi.answerCustomerQuestion("wsp_1", "q1", "Yes, installation is included.", "answer:q1:1");
+  assert.equal(answer[0]!.url, "/api/v1/workspaces/wsp_1/sales-operator/knowledge-interview/questions/q1/answer");
+  assert.deepEqual(JSON.parse(String(answer[0]!.init?.body)), { text: "Yes, installation is included.", idempotencyKey: "answer:q1:1" });
+  const skip = captureFetch({ question: question("q1"), followUps: [], facts: [] });
+  await knowledgeApi.skipCustomerQuestion("wsp_1", "q1");
+  assert.deepEqual(JSON.parse(String(skip[0]!.init?.body)), { skip: true });
+});
+
+test("an answer says what the agent now uses and what still waits for the owner", () => {
+  assert.deepEqual(knowledgeApi.answerOutcome({
+    facts: [
+      { id: "f1", text: "Installation included", status: "approved", category: "service" },
+      { id: "f2", text: "Dryer: 45 000 000 UZS", status: "proposed", category: "pricing" },
+    ],
+    followUps: [],
+  }), { using: 1, waiting: 1, followUp: false });
+  assert.deepEqual(knowledgeApi.answerOutcome({ facts: [], followUps: [question("f", { kind: "follow_up" })] }), { using: 0, waiting: 0, followUp: true });
+});
+
+test("every question word has an English text, with both plural forms", () => {
+  for (const key of ["questions.title", "questions.hint", "questions.empty", "questions.answer", "questions.skip", "questions.result.learned", "questions.result.nothing", "questions.result.followUp", "questions.count.one", "questions.count.other", "questions.asked.one", "questions.asked.other", "questions.result.waiting.one", "questions.result.waiting.other"] as const) {
+    assert.ok(en[key], key);
+  }
+});

@@ -496,3 +496,88 @@ export function approveBlockedKey(source: Pick<KnowledgeSource, "state" | "extra
   if (source.state === "failed" || source.extractionStatus === "failed") return "knowledge.source.failedHint";
   return "knowledge.source.readingHint";
 }
+
+/* --- Questions customers asked ----------------------------------------------- */
+
+/**
+ * A question a customer asked that the agent had no approved answer for. The
+ * server keeps one per question: when another customer asks the same thing,
+ * `askedCount` goes up instead of a second question appearing. Contact details
+ * are removed before it is stored, and the customer's words are deleted once
+ * it is answered.
+ *
+ * A vague answer gets one `follow_up` question, asked once.
+ */
+export type CustomerQuestion = {
+  id: string;
+  kind: "customer_question" | "follow_up";
+  topic: string;
+  text: string;
+  status: "pending" | "answered" | "skipped" | "superseded";
+  parentQuestionId: string | null;
+  askedCount: number;
+  createdAt: string | null;
+};
+
+/** A fact learned from an answer, as the answer call returns it. */
+export type AnswerFact = { id: string; text: string; status: string; category: string };
+
+export type QuestionAnswerResult = {
+  question: CustomerQuestion;
+  followUps: CustomerQuestion[];
+  facts: AnswerFact[];
+  /** When the agent could use the answer at once: what happened to the customers waiting for it. */
+  followUp?: WaitingCustomersFollowUp;
+};
+
+const questionsPath = (workspaceId: string) =>
+  `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/sales-operator/knowledge-interview/questions`;
+
+/** Open questions for the owner: what customers asked, and the follow-ups to vague answers. */
+export async function listCustomerQuestions(workspaceId: string, signal?: AbortSignal): Promise<CustomerQuestion[]> {
+  const page = (kind: CustomerQuestion["kind"]) => apiRequest<{ questions: CustomerQuestion[] }>(
+    `${questionsPath(workspaceId)}?status=pending&kind=${kind}&limit=50`,
+    { signal },
+  ).then((response) => response.questions ?? []);
+  const [asked, followUps] = await Promise.all([page("customer_question"), page("follow_up")]);
+  return orderCustomerQuestions([...asked, ...followUps]);
+}
+
+/**
+ * Most asked first, then newest. A follow-up sits right after the question it
+ * follows up when that one is listed, so the owner reads them together.
+ */
+export function orderCustomerQuestions(questions: readonly CustomerQuestion[]): CustomerQuestion[] {
+  const byNeed = (a: CustomerQuestion, b: CustomerQuestion) => (b.askedCount - a.askedCount) || (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
+  const roots = questions.filter((question) => !question.parentQuestionId || !questions.some((other) => other.id === question.parentQuestionId)).sort(byNeed);
+  return roots.flatMap((root) => [root, ...questions.filter((question) => question.parentQuestionId === root.id)]);
+}
+
+/**
+ * Answer in the owner's own words. The agent learns from the answer like any
+ * text: low-risk facts may be approved by the rule, anything about money waits
+ * to be confirmed. The key makes a retried press harmless.
+ */
+export function answerCustomerQuestion(workspaceId: string, questionId: string, text: string, idempotencyKey: string) {
+  return apiRequest<QuestionAnswerResult>(`${questionsPath(workspaceId)}/${encodeURIComponent(questionId)}/answer`, {
+    method: "POST",
+    body: { text, idempotencyKey },
+  });
+}
+
+/** Not something the agent should answer: the question goes, and is not asked again. */
+export function skipCustomerQuestion(workspaceId: string, questionId: string) {
+  return apiRequest<QuestionAnswerResult>(`${questionsPath(workspaceId)}/${encodeURIComponent(questionId)}/answer`, {
+    method: "POST",
+    body: { skip: true },
+  });
+}
+
+/** What an answer taught: how many facts the agent uses now, and how many wait for the owner. */
+export function answerOutcome(result: Pick<QuestionAnswerResult, "facts" | "followUps">): { using: number; waiting: number; followUp: boolean } {
+  return {
+    using: result.facts.filter((fact) => fact.status === "approved").length,
+    waiting: result.facts.filter((fact) => fact.status === "proposed").length,
+    followUp: result.followUps.length > 0,
+  };
+}

@@ -1530,6 +1530,41 @@
   padding: 9px 0;
 }
 
+/* --- Questions customers asked ------------------------------------------------
+   One block per question, answered in place. */
+.console .cquestions__hint {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+  margin: 0;
+  padding: 12px 18px;
+}
+
+.console .cquestions {
+  border-bottom: 0;
+  border-top: 1px solid var(--yd-line);
+}
+
+.console .cquestions .kfacts__group h3 {
+  font-weight: 600;
+}
+
+.console .cquestions__kind {
+  color: var(--yd-muted);
+  font-weight: 500;
+  margin-right: 6px;
+}
+
+.console .cquestions textarea {
+  width: 100%;
+}
+
+.console .cquestions__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 /* --- What the agent learned -----------------------------------------------------
    Money first, on a tinted ground: it is the one thing on the page that is the
    owner's to do. */
