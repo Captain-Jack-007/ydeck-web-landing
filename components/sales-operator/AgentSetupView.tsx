@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
 import { ConfirmationDialog } from "@/components/account/ui";
 import { BusinessHoursEditor } from "@/components/sales-operator/agent-setup/BusinessHoursEditor";
+import { CustomerQuestions } from "@/components/sales-operator/agent-setup/CustomerQuestions";
 import { KnowledgeFacts } from "@/components/sales-operator/agent-setup/KnowledgeFacts";
 import { LocalizedTextEditor } from "@/components/sales-operator/agent-setup/LocalizedTextEditor";
 import { ReadinessCard } from "@/components/sales-operator/agent-setup/ReadinessCard";
@@ -22,7 +23,7 @@ import type {
 import * as configApi from "@/src/api/sales-operator/configuration";
 import type { SalesConfiguration } from "@/src/api/sales-operator/configuration";
 import * as knowledgeApi from "@/src/api/sales-operator/knowledge";
-import type { KnowledgeFact, KnowledgeSource, KnowledgeTableView, WaitingCustomersFollowUp } from "@/src/api/sales-operator/knowledge";
+import type { CustomerQuestion, KnowledgeFact, KnowledgeSource, KnowledgeTableView, WaitingCustomersFollowUp } from "@/src/api/sales-operator/knowledge";
 import { useConversationUpdates } from "@/src/hooks/useConversationUpdates";
 import type { MessageKey } from "@/src/i18n/keys";
 import { useI18n } from "@/src/providers/i18n-provider";
@@ -105,6 +106,7 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
 
   const [sources, setSources] = useState<KnowledgeSource[]>([]);
   const [facts, setFacts] = useState<KnowledgeFact[]>([]);
+  const [questions, setQuestions] = useState<CustomerQuestion[]>([]);
   const [config, setConfig] = useState<SalesConfiguration | null>(null);
   const [revision, setRevision] = useState<number>(0);
   const [completedSteps, setCompletedSteps] = useState<string[]>([]);
@@ -134,15 +136,17 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
     // The knowledge list and the configuration are the page; if either fails
     // there is nothing to show. The rest is loaded beside them and may fail on
     // its own without taking the page down.
-    const [list, configuration, nextBehaviour, nextReadiness, nextFacts] = await Promise.all([
+    const [list, configuration, nextBehaviour, nextReadiness, nextFacts, nextQuestions] = await Promise.all([
       knowledgeApi.listKnowledgeSources(workspaceId),
       configApi.getSalesConfiguration(workspaceId),
       agentSetupApi.getAgentBehaviour(workspaceId).catch(() => null),
       agentSetupApi.getAgentReadiness(workspaceId).catch(() => null),
       knowledgeApi.listKnowledgeFacts(workspaceId).catch(() => [] as KnowledgeFact[]),
+      knowledgeApi.listCustomerQuestions(workspaceId).catch(() => [] as CustomerQuestion[]),
     ]);
     setSources(list);
     setFacts(nextFacts);
+    setQuestions(nextQuestions);
     setConfig(configuration.configuration);
     setRevision(configuration.revision);
     setCompletedSteps(configuration.completedSteps ?? []);
@@ -268,6 +272,22 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
     (result) => {
       const lines = followUpText(result.followUp);
       return { tone: "ok", text: t(done), ...(lines.length ? { lines } : {}) };
+    },
+  );
+
+  /** The owner's answer to a customer's question: what the agent learned, and what still waits for them. */
+  const answerQuestion = (question: CustomerQuestion, text: string) => run(
+    `question:${question.id}`,
+    () => knowledgeApi.answerCustomerQuestion(workspaceId!, question.id, text, `answer:${question.id}:${Date.now()}`),
+    (result) => {
+      const outcome = knowledgeApi.answerOutcome(result);
+      const lines = [
+        ...(outcome.waiting ? [tn("questions.result.waiting", outcome.waiting)] : []),
+        ...(outcome.followUp ? [t("questions.result.followUp")] : []),
+      ];
+      const learnedNothing = outcome.using + outcome.waiting === 0;
+      const notice: Notice = { tone: learnedNothing ? "warn" : "ok", text: t(learnedNothing ? "questions.result.nothing" : "questions.result.learned") };
+      return lines.length ? { ...notice, lines } : notice;
     },
   );
 
@@ -615,6 +635,16 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
               </div>
             )}
           </div>
+          ) : null}
+
+          {part === "knowledge" && status === "ready" ? (
+            <CustomerQuestions
+              questions={questions}
+              canManage={canManage}
+              busy={busy}
+              onAnswer={answerQuestion}
+              onSkip={(question) => void run(`question:${question.id}`, () => knowledgeApi.skipCustomerQuestion(workspaceId!, question.id), t("questions.skipped"))}
+            />
           ) : null}
 
           {behaviour ? (
