@@ -1,13 +1,23 @@
 import { YDeckApiError } from "@/src/api/client";
 import type { MessageKey } from "@/src/i18n/keys";
 import { microphoneProblem } from "@/src/lib/voice/recorder";
-import type { VoiceLanguage, VoiceRoleId } from "@/src/api/voice-agent";
+import type { VoiceLanguage, VoiceRoleId, VoiceSpeechEngine } from "@/src/api/voice-agent";
 
 export const LANGUAGE_KEYS: Record<VoiceLanguage, MessageKey> = {
   uz: "voice.language.uz",
   ru: "voice.language.ru",
   en: "voice.language.en",
 };
+
+export const ENGINE_KEYS: Record<VoiceSpeechEngine, MessageKey> = {
+  aisha: "voice.engine.aisha",
+  open: "voice.engine.open",
+};
+
+/** The engine name for a value the server reports; unknown values (such as a test engine) show as they are. */
+export function engineKey(engine: string | null | undefined): MessageKey | null {
+  return engine === "aisha" || engine === "open" ? ENGINE_KEYS[engine] : null;
+}
 
 export const ROLE_KEYS: Record<VoiceRoleId, MessageKey> = {
   customer_service: "voice.role.customer_service",

@@ -4,15 +4,19 @@ import { useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/console/IconSprite";
 import { CardSkeleton, Loading } from "@/components/console/Skeleton";
 import { useVoiceAgent } from "@/components/voice-agent/VoiceAgentProvider";
-import { LANGUAGE_KEYS, ROLE_KEYS } from "@/components/voice-agent/words";
+import { ENGINE_KEYS, engineKey, LANGUAGE_KEYS, ROLE_KEYS } from "@/components/voice-agent/words";
 import { getHumanErrorMessage } from "@/src/api/client";
 import {
   getVoiceAgentSettings,
   updateVoiceAgentSettings,
   VOICE_LANGUAGES,
   VOICE_ROLES,
+  VOICE_SPEECH_ENGINES,
   type VoiceAgentSettings,
+  type VoiceAgentStatus,
   type VoiceLanguage,
+  type VoiceSpeechChoice,
+  type VoiceSpeechEngine,
 } from "@/src/api/voice-agent";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
@@ -23,7 +27,12 @@ type Draft = {
   defaultLanguage: VoiceLanguage;
   greetings: Record<VoiceLanguage, string>;
   extraInstructions: string;
+  speech: Record<VoiceLanguage, VoiceSpeechChoice>;
 };
+
+type SpeechService = keyof VoiceSpeechChoice;
+const NO_CHOICE: VoiceSpeechChoice = { listen: null, speak: null };
+const ENGINE_OPTIONS: Array<VoiceSpeechEngine | null> = [null, ...VOICE_SPEECH_ENGINES];
 
 function toDraft(settings: VoiceAgentSettings): Draft {
   return {
@@ -32,7 +41,18 @@ function toDraft(settings: VoiceAgentSettings): Draft {
     defaultLanguage: settings.defaultLanguage,
     greetings: { uz: settings.greetings.uz ?? "", ru: settings.greetings.ru ?? "", en: settings.greetings.en ?? "" },
     extraInstructions: settings.extraInstructions ?? "",
+    speech: {
+      uz: settings.speech?.uz ?? NO_CHOICE,
+      ru: settings.speech?.ru ?? NO_CHOICE,
+      en: settings.speech?.en ?? NO_CHOICE,
+    },
   };
+}
+
+/** Whether an engine runs on this server for a service; true when an older server does not say. */
+function engineRuns(status: VoiceAgentStatus | null, engine: VoiceSpeechEngine, service: SpeechService) {
+  const entry = status?.speechEngines?.find((item) => item.id === engine);
+  return entry ? entry[service] : true;
 }
 
 /** How Voice Agent introduces itself, which role and language a call starts in, and what the team adds. */
@@ -40,7 +60,7 @@ export function VoiceSettings() {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const workspaceId = workspace?.id ?? null;
-  const { reload } = useVoiceAgent();
+  const { status, reload } = useVoiceAgent();
   const [saved, setSaved] = useState<VoiceAgentSettings | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [load, setLoad] = useState<"loading" | "ready" | "error">("loading");
@@ -79,6 +99,8 @@ export function VoiceSettings() {
         defaultLanguage: draft.defaultLanguage,
         greetings: { uz: draft.greetings.uz.trim() || null, ru: draft.greetings.ru.trim() || null, en: draft.greetings.en.trim() || null },
         extraInstructions: draft.extraInstructions.trim() || null,
+        // Older servers refuse fields they do not know, so the engine choice goes only where it came from.
+        ...(saved?.speech ? { speech: draft.speech } : {}),
       });
       setSaved(next);
       setDraft(toDraft(next));
@@ -148,6 +170,60 @@ export function VoiceSettings() {
           </div>
         </div>
       </section>
+
+      {saved?.speech ? (
+        <section className="card" aria-labelledby="vc-engines-title">
+          <div className="card-h"><h2 id="vc-engines-title">{t("voice.settings.engines")}</h2><span className="sub">{t("voice.settings.enginesSub")}</span></div>
+          <div className="card-b">
+            <div className="vc-engines" role="table" aria-labelledby="vc-engines-title">
+              <div className="vc-engines__row vc-engines__head" role="row">
+                <span role="columnheader">{t("voice.settings.engineLanguage")}</span>
+                <span role="columnheader">{t("voice.settings.engineListen")}</span>
+                <span role="columnheader">{t("voice.settings.engineSpeak")}</span>
+              </div>
+              {VOICE_LANGUAGES.map((language) => (
+                <div className="vc-engines__row" role="row" key={language}>
+                  <span role="rowheader" className="vc-engines__lang">{t(LANGUAGE_KEYS[language])}</span>
+                  {(["listen", "speak"] as const).map((service) => {
+                    const choice = draft.speech[language][service];
+                    const savedChoice = saved.speech?.[language]?.[service] ?? null;
+                    const current = status?.browserTest.languages.find((entry) => entry.id === language)?.[service];
+                    const currentKey = engineKey(current);
+                    const labelId = `vc-engine-${language}-${service}`;
+                    let hint: string | null = null;
+                    if (choice !== null && !engineRuns(status, choice, service)) hint = t("voice.settings.engineNotSetUp");
+                    else if (choice === null && savedChoice === null && currentKey) hint = t("voice.settings.engineDefaultNow", { engine: t(currentKey) });
+                    return (
+                      <div role="cell" className="vc-engines__cell" key={service}>
+                        <span id={labelId} className="vc-sr">{t(service === "listen" ? "voice.settings.engineListenFor" : "voice.settings.engineSpeakFor", { language: t(LANGUAGE_KEYS[language]) })}</span>
+                        <span className="seg" role="group" aria-labelledby={labelId}>
+                          {ENGINE_OPTIONS.map((engine) => {
+                            const unavailable = engine !== null && !engineRuns(status, engine, service) && savedChoice !== engine;
+                            return (
+                              <button
+                                key={engine ?? "default"}
+                                type="button"
+                                aria-pressed={choice === engine}
+                                disabled={unavailable}
+                                title={unavailable ? t("voice.settings.engineNotSetUp") : undefined}
+                                onClick={() => set("speech", { ...draft.speech, [language]: { ...draft.speech[language], [service]: engine } })}
+                              >
+                                {engine ? t(ENGINE_KEYS[engine]) : t("voice.settings.engineDefault")}
+                              </button>
+                            );
+                          })}
+                        </span>
+                        {hint ? <small className={choice !== null ? "vc-engines__warn" : "muted"}>{hint}</small> : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+            <p className="muted vc-small vc-engines__note">{t("voice.settings.enginesNote")}</p>
+          </div>
+        </section>
+      ) : null}
 
       <section className="card">
         <div className="card-h"><h2>{t("voice.settings.recording")}</h2><span className="end"><span className="pill idle">{t("voice.settings.recordingOff")}</span></span></div>

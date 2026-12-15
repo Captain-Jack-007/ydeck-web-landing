@@ -264,3 +264,20 @@
   .console .vc-stage--thinking .vc-talk::after,
   .console .vc-typing i { animation: none; }
 }
+
+/* Speech engines: one row per language, a choice for listening and one for the voice. */
+.console .vc-engines { display: grid; gap: 0; }
+.console .vc-engines__row { display: grid; grid-template-columns: 120px 1fr 1fr; gap: 16px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+.console .vc-engines__head { border-top: 0; padding-top: 0; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.console .vc-engines__lang { font-weight: 600; padding-top: 6px; }
+.console .vc-engines__cell { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+.console .vc-engines__cell .seg { flex-wrap: wrap; }
+.console .vc-engines__cell .seg button:disabled { opacity: .45; cursor: not-allowed; }
+.console .vc-engines__cell small { font-size: 12px; }
+.console .vc-engines__warn { color: var(--warn); }
+.console .vc-engines__note { margin-top: 12px; }
+@media (max-width: 720px) {
+  .console .vc-engines__row { grid-template-columns: 1fr; gap: 8px; }
+  .console .vc-engines__head { display: none; }
+  .console .vc-engines__lang { padding-top: 0; }
+}

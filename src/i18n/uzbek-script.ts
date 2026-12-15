@@ -78,7 +78,7 @@ export const KEEP_LATIN = [
   "YDeck", "ydeck", "Sales Agent", "Sales Operator", "Instagram", "Telegram", "Facebook", "Messenger", "WhatsApp", "Meta",
   "Click", "Payme", "Uzum", "PDF", "DOCX", "TXT", "CSV", "XLSX", "MB", "UZS", "USD", "URL", "API", "ID", "AI", "Desktop",
   "Asia/Tashkent", "Excel", "macOS", "Windows", "PPTX", "HTML", "PowerPoint", "Keynote", "Google", "Apple silicon", "1C", "SAP", "Cloud", "Beta",
-  "Report Agent", "Company Intelligence", "Finance Agent", "Operations Agent",
+  "Report Agent", "Company Intelligence", "Finance Agent", "Operations Agent", "Aisha",
 ];
 
 const KEEP = new RegExp(`(\\{[^{}]*\\}|<[^<>]+>|(?<![\\p{L}\\p{N}])(?:${KEEP_LATIN.map((word) => word.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|")})(?![\\p{L}\\p{N}]))`, "u");
