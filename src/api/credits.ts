@@ -5,7 +5,7 @@ import type { MessageKey } from "@/src/i18n/keys";
  * Credits, read-only.
  *
  * Shapes follow docs/server-contract/frontend-types.ts, "credits". There are no
- * write routes yet: no top-ups and no settings.
+ * write routes: top-up packs are listed, and the YDeck team adds a bought one.
  *
  * While the server runs in `audit` mode nothing is charged. The balance is 0,
  * the ledger is empty, and usage is what would have been charged, marked
@@ -73,6 +73,11 @@ export type CreditPrice = {
   /** Charged instead of `credits` for an unusually long reply. */
   heavyCredits: number | null;
   heavyInputTokenThreshold: number | null;
+  /**
+   * Set when the action is charged by the text it reads and writes: one credit
+   * per this many weighted tokens. `credits` is then the typical charge.
+   */
+  tokensPerCredit?: number | null;
   version: number;
   effectiveFrom: string;
 };
@@ -87,6 +92,23 @@ export function getCreditsOverview(workspaceId: string, signal?: AbortSignal) {
 export function getCreditPrices(workspaceId: string, signal?: AbortSignal) {
   return apiRequest<{ prices: CreditPrice[] }>(`${basePath(workspaceId)}/prices`, { signal })
     .then((response) => response.prices ?? []);
+}
+
+export type CreditTopUpPack = { id: string; credits: number; priceMinor: number; currency: string; validDays: number };
+
+/**
+ * Top-up packs the workspace can add. `available` is false when its plan has no
+ * top-ups. There is no checkout yet (`purchaseMode: "contact"`): the YDeck team
+ * adds a bought pack. A server without this route reads as no packs.
+ */
+export function getCreditPacks(workspaceId: string, signal?: AbortSignal) {
+  return apiRequest<{ available: boolean; purchaseMode: "contact" | string; packs: CreditTopUpPack[] }>(`${basePath(workspaceId)}/packs`, { signal });
+}
+
+/** Packs to show: none when the plan has no top-ups, smallest first. */
+export function visiblePacks(response: { available: boolean; packs: CreditTopUpPack[] } | null): CreditTopUpPack[] {
+  if (!response?.available) return [];
+  return [...(response.packs ?? [])].filter((pack) => pack.credits > 0).sort((a, b) => a.credits - b.credits);
 }
 
 /** Defaults to the last 30 days. Needs `credits.usage.read`: a viewer gets 403. */
@@ -138,7 +160,10 @@ export function creditsPanelVisible(overview: Pick<CreditsOverview, "mode" | "vi
 
 /* --- Presentation ----------------------------------------------------------- */
 
-const PURPOSES = ["agent_reply", "agent_draft", "lead_analysis", "test_chat", "operator_talk", "daily_report"];
+const PURPOSES = ["agent_reply", "agent_draft", "lead_analysis", "test_chat", "operator_talk", "daily_report", "knowledge_extraction", "knowledge_interview"];
+
+/** Purposes priced for each part read rather than once per action. */
+export const PER_PART_PURPOSES = ["knowledge_extraction"];
 const LEDGER_TYPES = ["grant_plan", "purchase", "consume", "refund", "expire", "adjust"];
 const WARNINGS = ["exhausted", "low_5", "low_20", "forecast_3_days"];
 

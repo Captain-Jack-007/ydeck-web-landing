@@ -6,14 +6,15 @@ import { Alert, Button, EmptyState, Panel, SettingsHeader, SkeletonBlock, Status
 import { BillingTabs } from "@/components/console/SectionTabs";
 import { getHumanErrorMessage } from "@/src/api/client";
 import { formatCurrencyMinor } from "@/src/lib/format";
-import { planLines } from "@/src/lib/plan-credits";
+import { planLines, planListPrice } from "@/src/lib/plan-credits";
+import { TopUpPacksPanel } from "@/components/console/TopUpPacksPanel";
 import { useBilling } from "@/src/providers/billing-provider";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
 export default function PlansPage() {
   const { workspace } = useWorkspace();
-  const { t, tn } = useI18n();
+  const { t, tn, locale } = useI18n();
   const number = (value: number) => value.toLocaleString("en-US").replaceAll(",", "\u00a0");
   const { plans, plansStatus, plansError, checkout, summary, summaryStatus, refreshBilling, refreshPlans } = useBilling();
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
@@ -65,6 +66,7 @@ export default function PlansPage() {
                 (item) => item.billingInterval === "monthly" || item.billingInterval === "annual",
               );
               const current = summary?.subscription?.planKey === plan.key;
+              const listPrice = offers.length ? null : planListPrice(plan);
               const entitlementDetails = planLines(plan).map((line) => (
                 "plural" in line ? tn(line.plural, line.count, { count: number(line.count) }) : t(line.key)
               ));
@@ -83,10 +85,17 @@ export default function PlansPage() {
                     <div className="plan-offers">
                       {offers.map((offer) => (
                         <div key={`${plan.key}-${offer.billingInterval}`}>
-                          <strong>{formatCurrencyMinor(offer.amountMinor, offer.currency)}</strong>
+                          <strong>{formatCurrencyMinor(offer.amountMinor, offer.currency, locale)}</strong>
                           <small>{offer.label ?? (offer.billingInterval === "annual" ? t("plans.offer.perYear") : t("plans.offer.perMonth"))}</small>
                         </div>
                       ))}
+                    </div>
+                  ) : listPrice ? (
+                    <div className="plan-offers">
+                      <div>
+                        <strong>{formatCurrencyMinor(listPrice.amountMinor, listPrice.currency, locale)}</strong>
+                        <small>{t("plans.offer.perMonth")}</small>
+                      </div>
                     </div>
                   ) : (
                     <div className="plan-price">{plan.purchaseMode === "free" ? t("plans.price.free") : t("plans.price.custom")}</div>
@@ -156,6 +165,7 @@ export default function PlansPage() {
         )}
       </Panel>
       )}
+      {workspace ? <TopUpPacksPanel /> : null}
     </>
   );
 }

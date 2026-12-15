@@ -83,11 +83,18 @@ export function CreditsPanel() {
         <div className="usage-item" key={price.purpose}>
           <div className="usage-item__body">
             <strong>{t(creditsApi.creditPurposeKey(price.purpose))}</strong>
-            {price.heavyCredits != null && price.heavyCredits > price.credits ? (
+            {price.tokensPerCredit && !creditsApi.PER_PART_PURPOSES.includes(price.purpose) ? (
+              <small>{t("credits.prices.byUsage")}</small>
+            ) : !price.tokensPerCredit && price.heavyCredits != null && price.heavyCredits > price.credits ? (
               <small>{t("credits.prices.heavy", { credits: credits(price.heavyCredits) })}</small>
             ) : null}
+            {creditsApi.PER_PART_PURPOSES.includes(price.purpose) ? (
+              <small>{t("credits.prices.perPart")}</small>
+            ) : null}
           </div>
-          <StatusBadge tone="neutral">{credits(price.credits)}</StatusBadge>
+          <StatusBadge tone="neutral">
+            {price.tokensPerCredit ? t("credits.prices.about", { credits: credits(price.credits) }) : credits(price.credits)}
+          </StatusBadge>
         </div>
       ))}
       <p className="usage-scope-note">{t("credits.prices.free")}</p>
