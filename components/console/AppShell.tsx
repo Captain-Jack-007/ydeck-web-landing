@@ -148,13 +148,15 @@ export function AppShell({ children, agentNav }: {
         // One agent, one entry: it opens in its own tab, with its own sidebar.
         const tool = group.tool!;
         const hasInbox = group.items.some((item) => item.href === "/sales-operator/conversations");
+        // The status dot is Sales Agent's own; other agents show their state inside their workspace.
+        const isSales = tool.href === "/sales-operator";
         return (
           <Link key={tool.href} href={tool.href} aria-current={tool.match(navPath) ? "page" : undefined}>
             <Icon name={tool.icon} />
             <span>{word(group.label)}</span>
             {hasInbox && waiting > 0
               ? <span className="count" aria-label={t("nav.waiting", { count: waiting })}>{waiting}</span>
-              : <span className={`dot ${agent.tone}`} role="img" aria-label={t(agent.label)} title={t(agent.label)} />}
+              : isSales ? <span className={`dot ${agent.tone}`} role="img" aria-label={t(agent.label)} title={t(agent.label)} /> : null}
           </Link>
         );
       })}

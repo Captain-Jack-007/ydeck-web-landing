@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Bot, CircleDashed, Laptop, LineChart, Building2, Wallet, Settings2 } from "lucide-react";
+import { ArrowRight, AudioLines, Bot, CircleDashed, Laptop, LineChart, Building2, Wallet, Settings2 } from "lucide-react";
 import type { AgentDefinition, AgentStatus } from "@/src/lib/agents";
 import { useI18n } from "@/src/providers/i18n-provider";
 
 const ICONS: Record<string, typeof Bot> = {
   "sales-operator": Bot,
+  "voice-agent": AudioLines,
   desktop: Laptop,
   report: LineChart,
   "company-intelligence": Building2,

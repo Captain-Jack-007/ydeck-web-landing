@@ -99,6 +99,27 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: "Voice Agent",
+    // Its own agent, in customer service or sales, taking calls. Shown to people whose workspace role can read
+    // calls, which the server grants once it has Voice Agent; until then the tab stays hidden.
+    tool: { href: "/voice-agent", icon: "i-wave", match: (p) => p === "/voice-agent" || p.startsWith("/voice-agent/") },
+    items: [
+      { href: "/voice-agent", label: "Overview", icon: "i-flow", permission: "voice.call.read", match: (p) => p === "/voice-agent" },
+      { href: "/voice-agent/test", label: "Test call", icon: "i-mic", permission: "voice.settings.manage" },
+      {
+        href: "/voice-agent/calls",
+        label: "Calls",
+        icon: "i-phone",
+        permission: "voice.call.read",
+        match: (p) => p.startsWith("/voice-agent/calls"),
+      },
+      { href: "/voice-agent/roles", label: "Roles", icon: "i-person", heading: "Setup", permission: "voice.call.read" },
+      { href: "/voice-agent/channels", label: "Channels", icon: "i-chan", permission: "voice.call.read" },
+      { href: "/voice-agent/knowledge", label: "Company knowledge", icon: "i-book", permission: "voice.call.read" },
+      { href: "/voice-agent/settings", label: "Agent settings", icon: "i-sliders", permission: "voice.settings.manage" },
+    ],
+  },
+  {
     // Settings opens here. Like the first rows of a settings window, it has
     // no heading of its own.
     place: "settings",
@@ -203,6 +224,13 @@ const ROUTES: Record<string, [title: string, crumb: string]> = {
   "/sales-operator/channels": ["Channels", "Sales Agent"],
   "/sales-operator/knowledge": ["Company knowledge", "Sales Agent"],
   "/sales-operator/agent": ["Agent settings", "Sales Agent"],
+  "/voice-agent": ["Overview", "Voice Agent"],
+  "/voice-agent/test": ["Test call", "Voice Agent"],
+  "/voice-agent/calls": ["Calls", "Voice Agent"],
+  "/voice-agent/roles": ["Roles", "Voice Agent"],
+  "/voice-agent/channels": ["Channels", "Voice Agent"],
+  "/voice-agent/knowledge": ["Company knowledge", "Voice Agent"],
+  "/voice-agent/settings": ["Agent settings", "Voice Agent"],
   "/desktop-portal": ["Desktop", "Desktop"],
   "/settings/devices": ["Devices", "Desktop"],
   "/agents": ["Agents", "Workspace"],
@@ -267,6 +295,10 @@ const LABEL_KEYS: Record<string, MessageKey> = {
   "Members": "nav.members",
   "Billing": "nav.billing",
   "Sales Agent": "nav.group.salesAgent",
+  "Voice Agent": "nav.group.voiceAgent",
+  "Test call": "nav.testCall",
+  "Calls": "nav.calls",
+  "Roles": "nav.roles",
   "Desktop": "nav.group.desktop",
   "Workspace": "nav.group.workspace",
   "Your account": "nav.group.account",

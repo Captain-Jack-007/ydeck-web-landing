@@ -1,0 +1,143 @@
+import { apiRequest } from "@/src/api/client";
+
+/**
+ * Voice Agent: the cloud API for the console's Voice Agent workspace.
+ *
+ * Voice Agent is its own agent (customer service or sales, on calls). It reads the workspace's shared company
+ * knowledge, the same that Sales Agent learns from. Phone numbers come once a telephony provider is chosen; until
+ * then the console offers test calls in the browser.
+ */
+
+export type VoiceLanguage = "uz" | "ru" | "en";
+export type VoiceRoleId = "customer_service" | "sales";
+export const VOICE_LANGUAGES: VoiceLanguage[] = ["uz", "ru", "en"];
+export const VOICE_ROLES: VoiceRoleId[] = ["customer_service", "sales"];
+
+export type VoiceAgentStatus = {
+  agentId: string;
+  availability: "coming_soon" | "available";
+  canTakeCalls: boolean;
+  defaultRole: VoiceRoleId;
+  roles: Array<{ id: VoiceRoleId; label: string; outcomes: string[] }>;
+  companyKnowledge: { available: boolean };
+  browserTest: { available: boolean; languages: Array<{ id: VoiceLanguage; speechReady: boolean }> };
+};
+
+export type VoiceAgentSettings = {
+  agentName: string | null;
+  defaultRole: VoiceRoleId;
+  defaultLanguage: VoiceLanguage;
+  greetings: Record<VoiceLanguage, string | null>;
+  extraInstructions: string | null;
+  recordingEnabled: boolean;
+  updatedAt: string | null;
+};
+
+export type VoiceAgentSettingsUpdate = Partial<Pick<VoiceAgentSettings, "agentName" | "defaultRole" | "defaultLanguage" | "extraInstructions">> & {
+  greetings?: Partial<Record<VoiceLanguage, string | null>>;
+};
+
+export type VoiceCall = {
+  id: string;
+  channel: "browser" | "phone";
+  direction: "inbound" | "outbound";
+  roleId: VoiceRoleId;
+  status: "ringing" | "active" | "completed" | "failed" | "handed_off";
+  endReason: string | null;
+  language: VoiceLanguage | null;
+  callerNumber: string | null;
+  isTest: boolean;
+  durationSeconds: number;
+  creditsCharged: number;
+  summary: string | null;
+  startedAt: string | null;
+  endedAt: string | null;
+};
+
+export type VoiceCallListItem = VoiceCall & { firstWords: string | null; turnCount: number };
+
+export type VoiceCallTurn = {
+  index: number;
+  speaker: "caller" | "agent";
+  text: string;
+  language: VoiceLanguage | null;
+  startMs: number;
+  endMs: number;
+  responseLatencyMs: number | null;
+};
+
+export type VoiceNumber = { id: string; e164: string; label: string | null; roleId: VoiceRoleId; enabled: boolean; provider: string };
+
+export type VoiceAudio = { mimeType: "audio/wav"; base64: string; durationSeconds: number };
+
+export type VoiceTestCallStarted = {
+  callId: string;
+  roleId: VoiceRoleId;
+  language: VoiceLanguage;
+  greeting: string;
+  audio: VoiceAudio | null;
+  companyKnowledge: boolean;
+};
+
+export type VoiceTestTurn = {
+  callId: string;
+  heard: boolean;
+  transcript: string;
+  reply: string | null;
+  language: VoiceLanguage;
+  audio: VoiceAudio | null;
+  timings: { listenMs: number; thinkMs: number; speakMs: number };
+};
+
+function base(workspaceId: string) {
+  return `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/voice-agent`;
+}
+
+export function getVoiceAgentStatus(workspaceId: string, signal?: AbortSignal) {
+  return apiRequest<VoiceAgentStatus>(`${base(workspaceId)}/status`, { signal });
+}
+
+export async function getVoiceAgentSettings(workspaceId: string, signal?: AbortSignal) {
+  return (await apiRequest<{ settings: VoiceAgentSettings }>(`${base(workspaceId)}/settings`, { signal })).settings;
+}
+
+export async function updateVoiceAgentSettings(workspaceId: string, update: VoiceAgentSettingsUpdate) {
+  return (await apiRequest<{ settings: VoiceAgentSettings }>(`${base(workspaceId)}/settings`, { method: "PATCH", body: update })).settings;
+}
+
+export function listVoiceCalls(workspaceId: string, options: { limit?: number; before?: string | null; channel?: "browser" | "phone" } = {}, signal?: AbortSignal) {
+  const query = new URLSearchParams();
+  if (options.limit) query.set("limit", String(options.limit));
+  if (options.before) query.set("before", options.before);
+  if (options.channel) query.set("channel", options.channel);
+  const suffix = query.size ? `?${query.toString()}` : "";
+  return apiRequest<{ calls: VoiceCallListItem[]; nextBefore: string | null }>(`${base(workspaceId)}/calls${suffix}`, { signal });
+}
+
+export function getVoiceCall(workspaceId: string, callId: string, signal?: AbortSignal) {
+  return apiRequest<{ call: VoiceCall; turns: VoiceCallTurn[] }>(`${base(workspaceId)}/calls/${encodeURIComponent(callId)}`, { signal });
+}
+
+export async function listVoiceNumbers(workspaceId: string, signal?: AbortSignal) {
+  return (await apiRequest<{ numbers: VoiceNumber[] }>(`${base(workspaceId)}/numbers`, { signal })).numbers;
+}
+
+export function startVoiceTestCall(workspaceId: string, options: { language?: VoiceLanguage; roleId?: VoiceRoleId }) {
+  return apiRequest<VoiceTestCallStarted>(`${base(workspaceId)}/test-calls`, { method: "POST", body: options });
+}
+
+export function sendVoiceTestTurn(workspaceId: string, callId: string, recording: Blob, options: { language?: VoiceLanguage; signal?: AbortSignal } = {}) {
+  const form = new FormData();
+  form.append("audio", recording, "speech.wav");
+  if (options.language) form.append("language", options.language);
+  return apiRequest<VoiceTestTurn>(`${base(workspaceId)}/test-calls/${encodeURIComponent(callId)}/turns`, { method: "POST", body: form, signal: options.signal });
+}
+
+export function endVoiceTestCall(workspaceId: string, callId: string) {
+  return apiRequest<{ ended: boolean }>(`${base(workspaceId)}/test-calls/${encodeURIComponent(callId)}/end`, { method: "POST" });
+}
+
+/** True when the server has no Voice Agent yet, or this person may not see it. */
+export function isVoiceAgentUnavailable(code: string | null | undefined, status?: number) {
+  return status === 404 || code === "NOT_FOUND" || code === "FORBIDDEN" || status === 403;
+}
