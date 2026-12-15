@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import * as creditsApi from "@/src/api/credits";
 import { translator } from "@/src/i18n/translate";
-import { planLines, planListPrice, planMonthlyCredits } from "@/src/lib/plan-credits";
+import { approxConversations, planLines, planListPrice, planMonthlyCredits } from "@/src/lib/plan-credits";
 
 const { t, tn } = translator("en");
 const said = (plan: Parameters<typeof planLines>[0]) =>
@@ -16,6 +16,7 @@ test("a plan card names its credits, channels and members, never slides or repor
   });
   assert.deepEqual(lines, [
     "3000 credits a month",
+    "About 500 customer conversations a month",
     "3 connected channels",
     "1 team member",
     "Top up credits when you need more",
@@ -70,12 +71,14 @@ test("a credit plan card names its credits and says channels and members are all
     values: { list_price_currency: "USD" },
   } as Parameters<typeof planLines>[0]), [
     "12000 credits a month",
+    "About 2000 customer conversations a month",
     "Every channel and team member included",
     "Top up credits when you need more",
     "All agents included",
   ]);
   assert.deepEqual(said({ features: { sales_operator: true }, limits: { sales_trial_credits: 300, trial_days: 14 } }), [
     "300 credits to try it",
+    "About 50 customer conversations",
     "Lasts 14 days from your first connected channel",
     "Every channel and team member included",
     "All agents included",
@@ -146,4 +149,22 @@ test("som prices show in whole som in the console's language", async () => {
   assert.equal(formatCurrencyMinor(150_000_00, "UZS", "ru").replace(/\s/gu, " "), "150 000 UZS");
   assert.ok(!formatCurrencyMinor(2_240_000_00, "UZS", "en").includes("."), "no tiyin");
   assert.equal(formatCurrencyMinor(3000, "USD", "en"), "US$30.00");
+});
+
+test("plan cards estimate customer conversations from a typical 6-reply conversation, rounded down", () => {
+  assert.equal(approxConversations(300), 50);
+  assert.equal(approxConversations(3000), 500);
+  assert.equal(approxConversations(12000), 2000);
+  assert.equal(approxConversations(45000), 7500);
+  assert.equal(approxConversations(10000), 1600);
+  assert.equal(approxConversations(5), 0);
+  // No estimate line when the credits cover no conversation at all.
+  assert.deepEqual(said({ limits: { sales_monthly_credits: 5 } }).filter((line) => line.includes("conversation")), []);
+});
+
+test("a price charged by length says so instead of a fixed number", async () => {
+  const panel = await readFile(new URL("../components/console/CreditsPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /credits\.prices\.byUsage/);
+  assert.match(panel, /credits\.prices\.about/);
+  assert.equal(t("credits.prices.about", { credits: "1 credit" }), "About 1 credit");
 });

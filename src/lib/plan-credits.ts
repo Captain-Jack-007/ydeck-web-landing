@@ -12,6 +12,30 @@ import type { MessageKey, PluralKey } from "@/src/i18n/keys";
  */
 export type PlanLine = { key: MessageKey } | { plural: PluralKey; count: number };
 
+/**
+ * Credits are counted by the text each reply reads and writes, so a short reply
+ * uses less than a long one. A typical reply uses about 1 credit, and a typical
+ * customer conversation has about 6 replies. Plan cards turn credits into an
+ * approximate number of customer conversations with that.
+ */
+export const CREDITS_PER_TYPICAL_CONVERSATION = 6;
+
+/**
+ * About how many typical customer conversations `credits` cover, rounded down
+ * to two significant figures so the card never promises more than it holds.
+ */
+export function approxConversations(credits: number): number {
+  const raw = Math.floor(credits / CREDITS_PER_TYPICAL_CONVERSATION);
+  if (raw < 100) return raw;
+  const step = 10 ** (Math.floor(Math.log10(raw)) - 1);
+  return Math.floor(raw / step) * step;
+}
+
+const CONVERSATION_LINES: Record<string, PluralKey> = {
+  sales_monthly_credits: "plans.line.customersMonthly",
+  sales_trial_credits: "plans.line.customersTrial",
+};
+
 const LIMIT_LINES: { limit: string; key: PluralKey; unlimited: MessageKey }[] = [
   { limit: "sales_monthly_credits", key: "plans.line.monthlyCredits", unlimited: "plans.line.monthlyCreditsCustom" },
   { limit: "sales_trial_credits", key: "plans.line.trialCredits", unlimited: "plans.line.trialCreditsCustom" },
@@ -26,6 +50,11 @@ export function planLines(plan: { features?: Record<string, boolean> | null; lim
     if (!(entry.limit in limits)) continue;
     const value = limits[entry.limit];
     lines.push(value == null ? { key: entry.unlimited } : { plural: entry.key, count: value });
+    // What the credits come to, in customers: an estimate from a typical conversation.
+    const conversationLine = CONVERSATION_LINES[entry.limit];
+    if (conversationLine && typeof value === "number" && approxConversations(value) > 0) {
+      lines.push({ plural: conversationLine, count: approxConversations(value) });
+    }
     // A trial pack lasts a set number of days from the first connected channel.
     if (entry.limit === "sales_trial_credits" && typeof limits.trial_days === "number") {
       lines.push({ plural: "plans.line.trialDays", count: limits.trial_days });

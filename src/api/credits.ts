@@ -73,6 +73,11 @@ export type CreditPrice = {
   /** Charged instead of `credits` for an unusually long reply. */
   heavyCredits: number | null;
   heavyInputTokenThreshold: number | null;
+  /**
+   * Set when the action is charged by the text it reads and writes: one credit
+   * per this many weighted tokens. `credits` is then the typical charge.
+   */
+  tokensPerCredit?: number | null;
   version: number;
   effectiveFrom: string;
 };
