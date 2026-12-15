@@ -88,7 +88,7 @@ export type AgentBehaviourPatch = {
 export type ReadinessKey = "channel_connected" | "learning_done" | "money_facts_confirmed" | "tested";
 /** Settings the agent works without. */
 export type ReadinessOptionalKey = "tone" | "business_basics" | "holding_message";
-export type LearningState = "not_started" | "learning" | "done" | "learning_more";
+export type LearningState = "not_started" | "learning" | "done" | "learning_more" | "failed";
 
 export type ReadinessItem = {
   key: ReadinessKey | string;
@@ -303,15 +303,17 @@ export function readinessStepView(item: ReadinessItem, context: { channelConnect
       const text: ReadinessStepView["text"] = state === "done" ? { plural: "readiness.learning.done", count: read }
         : state === "learning_more" ? { key: "readiness.learning.more", params: { count: read } }
           : state === "learning" ? { key: "readiness.learning.learning" }
+            : state === "failed" ? { key: "readiness.learning.failed" }
             : context.channelConnected ? { key: "readiness.learning.notStarted" } : { key: "readiness.learning.waitingForChannel" };
       return {
         title: "readiness.learning.title",
-        action: "readiness.learning.action",
-        target: { section: "knowledge", field: "knowledge-actions" },
+        action: state === "failed" ? "readiness.learning.failedAction" : "readiness.learning.action",
+        target: state === "failed" ? { section: "knowledge", field: "knowledge-list" } : { section: "knowledge", field: "knowledge-actions" },
         text,
         progress: Math.max(0, Math.min(100, number(detail.progress))),
         // Offered only when nothing has started and there is a channel to learn from.
-        actionable: state === "not_started" && context.channelConnected,
+        // Or when a source was added and nothing could be learned from it: the owner reads it again.
+        actionable: (state === "not_started" && context.channelConnected) || state === "failed",
       };
     }
     case "money_facts_confirmed": {
