@@ -133,12 +133,17 @@ test("a source nothing was learned from is shown, and reading it again is offere
   const nothingFound = source({ status: "ready", factCount: 0, errorCode: null });
   const noCredits = source({ status: "failed", factCount: 0, errorCode: "CREDITS_EXHAUSTED" });
   assert.deepEqual(knowledgeApi.sourceStatus(learned), { label: "knowledge.status.inUse", tone: "ok" });
-  assert.deepEqual(knowledgeApi.sourceStatus(modelFailed), { label: "knowledge.status.notLearned", tone: "warn" });
+  assert.deepEqual(knowledgeApi.sourceStatus(modelFailed), { label: "knowledge.status.learnFailed", tone: "crit" }, "a reading error is an error, not nothing found");
   assert.deepEqual(knowledgeApi.sourceStatus(nothingFound), { label: "knowledge.status.notLearned", tone: "warn" });
   assert.deepEqual(knowledgeApi.sourceStatus(noCredits), { label: "knowledge.status.noCredits", tone: "warn" });
   assert.deepEqual(knowledgeApi.sourceStatus(source({ status: "processing", factCount: 0, errorCode: null })), { label: "knowledge.status.processing", tone: "idle" });
   assert.deepEqual([learned, modelFailed, nothingFound, noCredits].map(knowledgeApi.needsReadAgain), [false, true, true, false]);
   assert.equal(knowledgeApi.needsReadAgain(source({ status: "failed", factCount: 0, errorCode: "X" }, { activeState: "disabled" })), false, "a disabled source is not offered");
+  assert.deepEqual([learned, modelFailed, nothingFound, noCredits].map(knowledgeApi.learningFailed), [false, true, false, false]);
+  assert.equal(knowledgeApi.learningFailureKey("LLM_EMPTY_RESPONSE"), "knowledge.failure.modelAnswer");
+  assert.equal(knowledgeApi.learningFailureKey("COMPANY_KNOWLEDGE_MODEL_OUTPUT_INVALID"), "knowledge.failure.modelAnswer");
+  assert.equal(knowledgeApi.learningFailureKey("COMPANY_KNOWLEDGE_EXTRACTION_FAILED"), "knowledge.failure.modelUnavailable");
+  assert.equal(knowledgeApi.learningFailureKey(null), "knowledge.failure.modelUnavailable");
 });
 
 test("money facts are counted down, and nothing to confirm yet is not an action", () => {

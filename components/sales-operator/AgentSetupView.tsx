@@ -589,7 +589,9 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
                                     onClick={() => void run(
                                       source.id,
                                       () => knowledgeApi.reprocessKnowledgeSource(workspaceId!, source.id),
-                                      (result) => knowledgeApi.needsReadAgain(result)
+                                      (result) => knowledgeApi.learningFailed(result)
+                                        ? { tone: "warn", text: t("knowledge.source.readAgainFailed", { title: source.title, reason: t(knowledgeApi.learningFailureKey(result.companyExtraction?.errorCode)) }) }
+                                        : knowledgeApi.needsReadAgain(result)
                                         ? { tone: "warn", text: t("knowledge.source.readAgainNothing", { title: source.title }) }
                                         : t("knowledge.source.readAgainDone", { title: source.title }),
                                     )}

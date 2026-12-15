@@ -396,6 +396,18 @@ export function needsReadAgain(source: Pick<KnowledgeSource, "extractionStatus" 
   return status === "ready" && factCount === 0;
 }
 
+/** Learning from the source failed for a reason other than credits: an error, not "nothing in it". */
+export function learningFailed(source: Pick<KnowledgeSource, "companyExtraction">): boolean {
+  return source.companyExtraction?.status === "failed" && source.companyExtraction.errorCode !== "CREDITS_EXHAUSTED";
+}
+
+/** Why learning failed, in words for the owner, from the server's error code. */
+export function learningFailureKey(errorCode: string | null | undefined): MessageKey {
+  return errorCode === "LLM_EMPTY_RESPONSE" || errorCode === "COMPANY_KNOWLEDGE_MODEL_OUTPUT_INVALID"
+    ? "knowledge.failure.modelAnswer"
+    : "knowledge.failure.modelUnavailable";
+}
+
 /** A short status and tone for a source, from the guide's state table. */
 export function sourceStatus(source: KnowledgeSource): { label: MessageKey; tone: "ok" | "warn" | "crit" | "idle" } {
   if (source.state === "failed" || source.extractionStatus === "failed") {
@@ -411,6 +423,7 @@ export function sourceStatus(source: KnowledgeSource): { label: MessageKey; tone
   }
   // The text was read, but no fact about the business came out of it: the model failed, or found nothing.
   // The agent can only quote it word for word, so the owner is told, and offered to read it again.
+  if (learningFailed(source) && source.activeState === "active") return { label: "knowledge.status.learnFailed", tone: "crit" };
   if (needsReadAgain(source)) return { label: "knowledge.status.notLearned", tone: "warn" };
   if (source.approvalStatus === "approved") return { label: "knowledge.status.inUse", tone: "ok" };
   if (source.approvalStatus === "pending_review") return { label: "knowledge.status.needsReview", tone: "warn" };
