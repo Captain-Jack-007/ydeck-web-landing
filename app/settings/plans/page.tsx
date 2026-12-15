@@ -6,7 +6,8 @@ import { Alert, Button, EmptyState, Panel, SettingsHeader, SkeletonBlock, Status
 import { BillingTabs } from "@/components/console/SectionTabs";
 import { getHumanErrorMessage } from "@/src/api/client";
 import { formatCurrencyMinor } from "@/src/lib/format";
-import { planLines } from "@/src/lib/plan-credits";
+import { planLines, planListPrice } from "@/src/lib/plan-credits";
+import { TopUpPacksPanel } from "@/components/console/TopUpPacksPanel";
 import { useBilling } from "@/src/providers/billing-provider";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
@@ -65,6 +66,7 @@ export default function PlansPage() {
                 (item) => item.billingInterval === "monthly" || item.billingInterval === "annual",
               );
               const current = summary?.subscription?.planKey === plan.key;
+              const listPrice = offers.length ? null : planListPrice(plan);
               const entitlementDetails = planLines(plan).map((line) => (
                 "plural" in line ? tn(line.plural, line.count, { count: number(line.count) }) : t(line.key)
               ));
@@ -87,6 +89,13 @@ export default function PlansPage() {
                           <small>{offer.label ?? (offer.billingInterval === "annual" ? t("plans.offer.perYear") : t("plans.offer.perMonth"))}</small>
                         </div>
                       ))}
+                    </div>
+                  ) : listPrice ? (
+                    <div className="plan-offers">
+                      <div>
+                        <strong>{formatCurrencyMinor(listPrice.amountMinor, listPrice.currency)}</strong>
+                        <small>{t("plans.offer.perMonth")}</small>
+                      </div>
                     </div>
                   ) : (
                     <div className="plan-price">{plan.purchaseMode === "free" ? t("plans.price.free") : t("plans.price.custom")}</div>
@@ -156,6 +165,7 @@ export default function PlansPage() {
         )}
       </Panel>
       )}
+      {workspace ? <TopUpPacksPanel /> : null}
     </>
   );
 }

@@ -42,6 +42,7 @@ const SECTIONS: [prefix: string, title: string][] = [
   ["leadEdit", "Leads: edit dialog"],
   ["channels", "Channels"],
   ["credits", "Credits"],
+  ["topups", "Credits: top-up packs"],
   ["activity", "Activity log"],
   ["agents", "Agents"],
   ["integrations", "Integrations"],

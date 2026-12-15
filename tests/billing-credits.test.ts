@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import * as creditsApi from "@/src/api/credits";
 import { translator } from "@/src/i18n/translate";
-import { planLines, planMonthlyCredits } from "@/src/lib/plan-credits";
+import { planLines, planListPrice, planMonthlyCredits } from "@/src/lib/plan-credits";
 
 const { t, tn } = translator("en");
 const said = (plan: Parameters<typeof planLines>[0]) =>
@@ -28,7 +28,7 @@ test("a plan the server sends without credits shows none, not an invented number
   const plan = { features: { sales_operator: true }, limits: { monthly_slides: 50, team_members: 1 } };
   assert.equal(planMonthlyCredits(plan), null);
   assert.deepEqual(said(plan), ["1 team member", "All agents included"]);
-  assert.deepEqual(said({ limits: { sales_monthly_credits: null } }), ["Monthly credits agreed with you", "All agents included"]);
+  assert.deepEqual(said({ limits: { sales_monthly_credits: null } }), ["Monthly credits agreed with you", "Every channel and team member included", "All agents included"]);
 });
 
 test("the price list shows what spends credits, largest first", () => {
@@ -61,4 +61,58 @@ test("Billing's credits section is always there, and says plainly when charging 
   // Would-be figures stay behind the same rule as before.
   assert.match(panel, /creditsPanelVisible\(next\)/);
   assert.equal(t("credits.notStarted.badge"), "Not charged yet");
+});
+
+test("a credit plan card names its credits and says channels and members are all included", () => {
+  assert.deepEqual(said({
+    features: { sales_operator: true, credit_topups: true },
+    limits: { sales_monthly_credits: 12000, list_price_monthly_minor: 9900 },
+    values: { list_price_currency: "USD" },
+  } as Parameters<typeof planLines>[0]), [
+    "12000 credits a month",
+    "Every channel and team member included",
+    "Top up credits when you need more",
+    "All agents included",
+  ]);
+  assert.deepEqual(said({ features: { sales_operator: true }, limits: { sales_trial_credits: 300, trial_days: 14 } }), [
+    "300 credits to try it",
+    "Lasts 14 days from your first connected channel",
+    "Every channel and team member included",
+    "All agents included",
+  ]);
+});
+
+test("a plan without checkout shows its list price, and none when the server sends none", () => {
+  assert.deepEqual(planListPrice({ limits: { list_price_monthly_minor: 3000 }, values: { list_price_currency: "usd" } }), { amountMinor: 3000, currency: "USD" });
+  assert.deepEqual(planListPrice({ limits: { list_price_monthly_minor: 29900 } }), { amountMinor: 29900, currency: "USD" });
+  assert.deepEqual(planListPrice({ limits: { list_price_monthly_minor: 9900 }, values: { list_price_currency: "<b>" } }), { amountMinor: 9900, currency: "USD" });
+  assert.equal(planListPrice({ limits: { sales_monthly_credits: 3000 } }), null);
+  assert.equal(planListPrice({ limits: { list_price_monthly_minor: null } }), null);
+  assert.equal(planListPrice({}), null);
+});
+
+test("top-up packs show only when the plan has them, smallest first", () => {
+  const pack = (id: string, credits: number) => ({ id, credits, priceMinor: credits, currency: "USD", validDays: 365 });
+  assert.deepEqual(creditsApi.visiblePacks({ available: true, packs: [pack("b", 5000), pack("a", 1500), pack("z", 0)] }).map((item) => item.id), ["a", "b"]);
+  assert.deepEqual(creditsApi.visiblePacks({ available: false, packs: [pack("a", 1500)] }), []);
+  assert.deepEqual(creditsApi.visiblePacks(null), []);
+});
+
+test("running out says that open conversations finish and new ones wait, in every language", () => {
+  assert.match(t("credits.warning.exhausted"), /finishing the conversations it's already in/);
+  for (const locale of ["ru", "uz-Latn", "uz-Cyrl"] as const) {
+    const other = translator(locale).t;
+    assert.notEqual(other("credits.warning.exhausted"), t("credits.warning.exhausted"), locale);
+    assert.notEqual(other("topups.howToBuy"), t("topups.howToBuy"), locale);
+  }
+  assert.equal(translator("ru").tn("topups.validDays", 365, { count: "365" }), "Действует 365 дней");
+});
+
+test("the plans page lists top-up packs and shows list prices before checkout exists", async () => {
+  const page = await readFile(new URL("../app/settings/plans/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /planListPrice\(plan\)/);
+  assert.match(page, /<TopUpPacksPanel \/>/);
+  const panel = await readFile(new URL("../components/console/TopUpPacksPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /topups\.howToBuy/);
+  assert.match(panel, /visiblePacks/);
 });

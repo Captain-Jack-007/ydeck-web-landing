@@ -26,7 +26,13 @@ export function planLines(plan: { features?: Record<string, boolean> | null; lim
     if (!(entry.limit in limits)) continue;
     const value = limits[entry.limit];
     lines.push(value == null ? { key: entry.unlimited } : { plural: entry.key, count: value });
+    // A trial pack lasts a set number of days from the first connected channel.
+    if (entry.limit === "sales_trial_credits" && typeof limits.trial_days === "number") {
+      lines.push({ plural: "plans.line.trialDays", count: limits.trial_days });
+    }
   }
+  // The credit plans limit neither channels nor members: say so rather than say nothing.
+  if (!("sales_channels" in limits) && !("team_members" in limits)) lines.push({ key: "plans.line.allChannelsMembers" });
   if (plan.features?.credit_topups) lines.push({ key: "plans.line.topups" });
   if (plan.features?.credit_auto_topup) lines.push({ key: "plans.line.autoTopup" });
   // Every plan includes every agent; said once, last.
@@ -38,4 +44,16 @@ export function planLines(plan: { features?: Record<string, boolean> | null; lim
 export function planMonthlyCredits(plan: { limits?: Record<string, number | null> | null }): number | null {
   const value = plan.limits?.sales_monthly_credits;
   return typeof value === "number" ? value : null;
+}
+
+/**
+ * The monthly price a plan is listed at before online checkout exists for it
+ * (`list_price_monthly_minor`, with `list_price_currency`, USD when absent).
+ * null when the server sends none: the card then says nothing about a price.
+ */
+export function planListPrice(plan: { limits?: Record<string, number | null> | null; values?: Record<string, string | null> | null }): { amountMinor: number; currency: string } | null {
+  const amountMinor = plan.limits?.list_price_monthly_minor;
+  if (typeof amountMinor !== "number" || amountMinor < 0) return null;
+  const currency = plan.values?.list_price_currency;
+  return { amountMinor, currency: typeof currency === "string" && /^[A-Za-z]{3}$/.test(currency) ? currency.toUpperCase() : "USD" };
 }
