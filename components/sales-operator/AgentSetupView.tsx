@@ -162,9 +162,15 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
   // itself, so the learning bar moves and "Processing" turns into facts without
   // a reload. Nothing polls once it has settled.
   const learningState = readiness?.items.find((item) => item.key === "learning_done")?.detail?.state;
-  const reading = sources.some((source) => source.state === "processing" || source.extractionStatus === "processing")
+  // A source learned in the background (a long file, one part at a time) shows
+  // "Reading part 2 of 5" and its facts as they are found, so it refreshes more
+  // often. The server has no live events for the web yet, so this polls; it
+  // stops by itself once every source has settled.
+  const learningInBackground = sources.some((source) => knowledgeApi.learningInBackground(source));
+  const reading = learningInBackground
+    || sources.some((source) => source.state === "processing" || source.extractionStatus === "processing" || source.companyExtraction?.status === "processing")
     || learningState === "learning" || learningState === "learning_more";
-  useConversationUpdates(load, { intervalMs: 5_000, enabled: reading && busy === null });
+  useConversationUpdates(load, { intervalMs: learningInBackground ? 3_000 : 5_000, enabled: reading && busy === null });
 
   const followUpText = useCallback((followUp: WaitingCustomersFollowUp | null | undefined) => (
     knowledgeApi.followUpLines(followUp).map((line) => ("plural" in line ? tn(line.plural, line.count) : t(line.key, { count: line.count })))
@@ -569,6 +575,39 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
                             {kind ? t(kind) : source.sourceType}
                             {" · "}
                             <span className={`pill ${state.tone}`}>{t(state.label)}</span>
+                            {(() => {
+                              const progress = knowledgeApi.learningProgress(source);
+                              return progress ? (
+                                <div className="knowledge-progress" role="status" aria-live="polite">
+                                  {t("knowledge.progress.reading", { part: progress.part, total: progress.total })}
+                                  {" · "}
+                                  {t("knowledge.progress.facts", { count: progress.facts })}
+                                  <progress max={progress.total} value={progress.part - 1} aria-hidden="true" />
+                                </div>
+                              ) : null;
+                            })()}
+                            {knowledgeApi.failedLearningParts(source).map((failed) => (
+                              <div key={failed.index} className="knowledge-part-failed">
+                                {t("knowledge.part.failed", { part: failed.part, reason: t(failed.reason) })}
+                                {canManage ? (
+                                  <>
+                                    {" "}
+                                    <button
+                                      className="btn sm"
+                                      type="button"
+                                      disabled={busy !== null}
+                                      onClick={() => void run(
+                                        `${source.id}:part:${failed.index}`,
+                                        () => knowledgeApi.retryKnowledgePart(workspaceId!, source.id, failed.index),
+                                        t("knowledge.part.retrying", { part: failed.part, title: source.title }),
+                                      )}
+                                    >
+                                      {t("knowledge.part.retry", { part: failed.part })}
+                                    </button>
+                                  </>
+                                ) : null}
+                              </div>
+                            ))}
                           </td>
                           <td className="muted" style={{ whiteSpace: "nowrap" }}>
                             {formatDay(source.updatedAt, locale)}
@@ -589,7 +628,9 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
                                     onClick={() => void run(
                                       source.id,
                                       () => knowledgeApi.reprocessKnowledgeSource(workspaceId!, source.id),
-                                      (result) => knowledgeApi.learningFailed(result)
+                                      (result) => knowledgeApi.learningInBackground(result)
+                                        ? { tone: "ok", text: t("knowledge.source.readingBackground", { title: source.title }) }
+                                        : knowledgeApi.learningFailed(result)
                                         ? { tone: "warn", text: t("knowledge.source.readAgainFailed", { title: source.title, reason: t(knowledgeApi.learningFailureKey(result.companyExtraction?.errorCode)) }) }
                                         : knowledgeApi.needsReadAgain(result)
                                         ? { tone: "warn", text: t("knowledge.source.readAgainNothing", { title: source.title }) }
