@@ -13,6 +13,12 @@ export type VoiceRoleId = "customer_service" | "sales";
 export const VOICE_LANGUAGES: VoiceLanguage[] = ["uz", "ru", "en"];
 export const VOICE_ROLES: VoiceRoleId[] = ["customer_service", "sales"];
 
+/** Speech engines a workspace can choose per language: Aisha's hosted service, or YDeck's own open-source models. */
+export type VoiceSpeechEngine = "aisha" | "open";
+export const VOICE_SPEECH_ENGINES: VoiceSpeechEngine[] = ["aisha", "open"];
+/** One language's choice for listening (speech to text) and for the voice; null uses the server's default. */
+export type VoiceSpeechChoice = { listen: VoiceSpeechEngine | null; speak: VoiceSpeechEngine | null };
+
 export type VoiceAgentStatus = {
   agentId: string;
   availability: "coming_soon" | "available";
@@ -20,7 +26,13 @@ export type VoiceAgentStatus = {
   defaultRole: VoiceRoleId;
   roles: Array<{ id: VoiceRoleId; label: string; outcomes: string[] }>;
   companyKnowledge: { available: boolean };
-  browserTest: { available: boolean; languages: Array<{ id: VoiceLanguage; speechReady: boolean }> };
+  browserTest: {
+    available: boolean;
+    /** listen and speak name the engine each language uses now (its choice, else the server default). */
+    languages: Array<{ id: VoiceLanguage; speechReady: boolean; listen?: string; speak?: string }>;
+  };
+  /** Engines a workspace can choose, and whether each runs on this server. Missing on older servers. */
+  speechEngines?: Array<{ id: VoiceSpeechEngine; listen: boolean; speak: boolean }>;
 };
 
 export type VoiceAgentSettings = {
@@ -30,11 +42,14 @@ export type VoiceAgentSettings = {
   greetings: Record<VoiceLanguage, string | null>;
   extraInstructions: string | null;
   recordingEnabled: boolean;
+  /** Missing on servers from before engines could be chosen. */
+  speech?: Record<VoiceLanguage, VoiceSpeechChoice>;
   updatedAt: string | null;
 };
 
 export type VoiceAgentSettingsUpdate = Partial<Pick<VoiceAgentSettings, "agentName" | "defaultRole" | "defaultLanguage" | "extraInstructions">> & {
   greetings?: Partial<Record<VoiceLanguage, string | null>>;
+  speech?: Record<VoiceLanguage, VoiceSpeechChoice>;
 };
 
 export type VoiceCall = {

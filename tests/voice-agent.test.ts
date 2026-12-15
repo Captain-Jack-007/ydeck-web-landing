@@ -3,8 +3,10 @@ import { readFile } from "node:fs/promises";
 import { afterEach, test } from "node:test";
 import { NAV, visibleNav } from "@/components/console/nav";
 import {
+  ENGINE_KEYS,
   LANGUAGE_KEYS,
   ROLE_KEYS,
+  engineKey,
   ROLE_TEXT_KEYS,
   VOICE_TEST_ERROR_KEYS,
   formatDuration,
@@ -105,6 +107,23 @@ test("each Voice Agent call goes to its workspace's voice-agent address", async 
   ]);
   assert.deepEqual(JSON.parse(String(calls[2]!.init.body)), { agentName: "Dilnoza", greetings: { uz: "Salom" } });
   assert.deepEqual(JSON.parse(String(calls[6]!.init.body)), { language: "ru", roleId: "sales" });
+});
+
+test("the speech engine chosen per language is saved with the settings, and each engine has a name", async () => {
+  const speech = {
+    uz: { listen: "open" as const, speak: "open" as const },
+    ru: { listen: null, speak: "aisha" as const },
+    en: { listen: null, speak: null },
+  };
+  const calls = captureFetch({ settings: {} });
+  await voiceApi.updateVoiceAgentSettings("wsp", { speech });
+  assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), { speech });
+
+  assert.deepEqual(voiceApi.VOICE_SPEECH_ENGINES, ["aisha", "open"]);
+  for (const engine of voiceApi.VOICE_SPEECH_ENGINES) known(ENGINE_KEYS[engine]);
+  assert.equal(engineKey("open"), "voice.engine.open");
+  assert.equal(engineKey("mock"), null);
+  for (const key of ["voice.settings.engines", "voice.settings.engineDefault", "voice.settings.engineDefaultNow", "voice.settings.engineNotSetUp", "voice.settings.enginesNote"]) known(key);
 });
 
 test("a spoken turn is uploaded as a file with its language", async () => {
