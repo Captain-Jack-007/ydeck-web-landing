@@ -6,20 +6,20 @@ import { Alert, Button, EmptyState, Panel, SettingsHeader, SkeletonBlock, Status
 import { BillingTabs } from "@/components/console/SectionTabs";
 import { getHumanErrorMessage } from "@/src/api/client";
 import { formatCurrencyMinor } from "@/src/lib/format";
+import { planLines } from "@/src/lib/plan-credits";
 import { useBilling } from "@/src/providers/billing-provider";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
 export default function PlansPage() {
   const { workspace } = useWorkspace();
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
+  const number = (value: number) => value.toLocaleString("en-US").replaceAll(",", "\u00a0");
   const { plans, plansStatus, plansError, checkout, summary, summaryStatus, refreshBilling, refreshPlans } = useBilling();
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  function formatEntitlementName(value: string) {
-    // Product names the raw key doesn't spell. Every plan includes Sales Agent.
-    if (value === "sales_operator") return "Sales Agent";
+  function formatWords(value: string) {
     return value.replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
   }
 
@@ -27,7 +27,7 @@ export default function PlansPage() {
     if (value === "contact_sales") return t("plans.purchaseMode.contactSales");
     if (value === "self_service") return t("plans.purchaseMode.selfService");
     if (value === "free") return t("plans.purchaseMode.free");
-    return formatEntitlementName(value);
+    return formatWords(value);
   }
 
   return (
@@ -65,13 +65,9 @@ export default function PlansPage() {
                 (item) => item.billingInterval === "monthly" || item.billingInterval === "annual",
               );
               const current = summary?.subscription?.planKey === plan.key;
-              const capabilities = Object.entries(plan.features ?? {})
-                .filter(([, enabled]) => enabled)
-                .map(([name]) => formatEntitlementName(name));
-              const limits = Object.entries(plan.limits ?? {}).map(
-                ([name, limit]) => t("plans.limit", { name: formatEntitlementName(name), limit: limit == null ? t("billing.usage.unlimited") : limit }),
-              );
-              const entitlementDetails = [...capabilities, ...limits].slice(0, 5);
+              const entitlementDetails = planLines(plan).map((line) => (
+                "plural" in line ? tn(line.plural, line.count, { count: number(line.count) }) : t(line.key)
+              ));
               return (
                 <article className={`plan-card${current ? " plan-card--current" : ""}`} key={plan.key} aria-current={current ? "true" : undefined}>
                   <div className="plan-card__header">

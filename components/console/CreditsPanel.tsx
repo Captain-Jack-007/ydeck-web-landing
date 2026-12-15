@@ -1,32 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Alert, Panel, StatusBadge } from "@/components/account/ui";
+import { useCallback, useEffect, useState } from "react";
+import { Alert, Button, EmptyState, Panel, SkeletonBlock, StatusBadge } from "@/components/account/ui";
 import * as creditsApi from "@/src/api/credits";
-import type { CreditLedgerItem, CreditsOverview, CreditUsage } from "@/src/api/credits";
+import type { CreditLedgerItem, CreditPrice, CreditsOverview, CreditUsage } from "@/src/api/credits";
 import { formatDateTime } from "@/src/lib/format";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
 /**
- * Credits on the Billing page. Read-only: the server has no top-up or settings
- * routes yet, so there is nothing here to press.
+ * Credits: the usage part of Billing. YDeck charges for what agents do, from a
+ * monthly allowance of credits, so this is where a workspace sees what it has
+ * and what used it. Read-only: the server has no top-up or settings routes yet.
  *
- * Who sees it is decided by `creditsPanelVisible`: customers only once they are
- * actually charged (`enforce`), and in `audit` mode YDeck staff alone. A
- * workspace owner never sees would-be figures, which read as a bill.
+ * Every workspace sees the panel and the price list. The figures (balance,
+ * usage, recent activity) follow `creditsPanelVisible`: customers see them once
+ * they are actually charged (`enforce`); in `audit` mode YDeck staff alone see
+ * them, marked as would-be. A workspace owner never sees would-be figures,
+ * which read as a bill. Until then the panel says that charging has not
+ * started, with no number.
  *
- * What is shown:
- *
- *  - In `audit` mode usage is what the work would have cost, and every figure
- *    says so; the balance and the ledger are left out because both are empty by
- *    design and would read as "you have no credits".
  *  - Viewers hold `credits.read` only. They get the balance and no breakdown,
  *    and the usage routes are not even called for them.
- *  - The panel never gets in the way of Billing. If credits cannot be loaded it
- *    renders nothing, and it renders nothing while it is still finding out
- *    whether this person may see it: a loading box that then vanishes would
- *    tell an owner there is something here they are not being shown.
+ *  - Each part loads on its own: a failed usage or price call leaves the rest.
  */
 export function CreditsPanel() {
   const { t, tn, locale } = useI18n();
@@ -37,7 +33,10 @@ export function CreditsPanel() {
   const [overview, setOverview] = useState<CreditsOverview | null>(null);
   const [usage, setUsage] = useState<CreditUsage | null>(null);
   const [ledger, setLedger] = useState<CreditLedgerItem[]>([]);
-  const [status, setStatus] = useState<"loading" | "ready" | "hidden">("loading");
+  const [prices, setPrices] = useState<CreditPrice[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((value) => value + 1), []);
 
   useEffect(() => {
     if (!workspaceId) return;
@@ -45,43 +44,99 @@ export function CreditsPanel() {
     setStatus("loading");
     void (async () => {
       try {
-        const next = await creditsApi.getCreditsOverview(workspaceId, controller.signal);
-        if (!creditsApi.creditsPanelVisible(next)) {
-          // Nothing else is fetched for someone who will not be shown it.
-          if (!controller.signal.aborted) setStatus("hidden");
-          return;
-        }
-        // Each of the rest may fail on its own; the balance is still worth showing.
+        const [next, nextPrices] = await Promise.all([
+          creditsApi.getCreditsOverview(workspaceId, controller.signal),
+          creditsApi.getCreditPrices(workspaceId, controller.signal).catch(() => [] as CreditPrice[]),
+        ]);
+        const figures = creditsApi.creditsPanelVisible(next);
+        // Nothing else is fetched for someone who will not be shown it.
         const [nextUsage, nextLedger] = await Promise.all([
-          canSeeUsage
+          figures && canSeeUsage
             ? creditsApi.getCreditUsage(workspaceId, { groupBy: "purpose" }, controller.signal).catch(() => null)
             : null,
-          canSeeUsage && next.mode === "enforce"
+          figures && canSeeUsage && next.mode === "enforce"
             ? creditsApi.getCreditLedger(workspaceId, { limit: 10 }, controller.signal).then((page) => page.items).catch(() => [])
             : [],
         ]);
         if (controller.signal.aborted) return;
         setOverview(next);
+        setPrices(creditsApi.chargedPrices(nextPrices));
         setUsage(nextUsage);
         setLedger(nextLedger);
         setStatus("ready");
       } catch {
-        if (!controller.signal.aborted) setStatus("hidden");
+        if (!controller.signal.aborted) setStatus("error");
       }
     })();
     return () => controller.abort();
-  }, [canSeeUsage, workspaceId]);
+  }, [attempt, canSeeUsage, workspaceId]);
 
-  if (!workspaceId || status !== "ready" || !overview) return null;
+  if (!workspaceId) return null;
+
+  const number = (value: number) => value.toLocaleString("en-US").replaceAll(",", " ");
+  const credits = (value: number) => tn("credits.amount", value, { count: number(value) });
+
+  const priceList = prices.length > 0 ? (
+    <div className="credits-prices">
+      <p className="usage-scope-note"><strong>{t("credits.prices.title")}</strong></p>
+      {prices.map((price) => (
+        <div className="usage-item" key={price.purpose}>
+          <div className="usage-item__body">
+            <strong>{t(creditsApi.creditPurposeKey(price.purpose))}</strong>
+            {price.heavyCredits != null && price.heavyCredits > price.credits ? (
+              <small>{t("credits.prices.heavy", { credits: credits(price.heavyCredits) })}</small>
+            ) : null}
+          </div>
+          <StatusBadge tone="neutral">{credits(price.credits)}</StatusBadge>
+        </div>
+      ))}
+      <p className="usage-scope-note">{t("credits.prices.free")}</p>
+    </div>
+  ) : null;
+
+  if (status === "loading") {
+    return (
+      <Panel title={t("credits.title")} description={t("credits.description")}>
+        <SkeletonBlock rows={3} />
+      </Panel>
+    );
+  }
+
+  if (status === "error" || !overview) {
+    return (
+      <Panel title={t("credits.title")} description={t("credits.description")}>
+        <EmptyState
+          title={t("credits.error.title")}
+          action={<Button type="button" variant="secondary" onClick={retry}>{t("common.tryAgain")}</Button>}
+        >
+          {t("credits.error.text")}
+        </EmptyState>
+      </Panel>
+    );
+  }
+
+  if (!creditsApi.creditsPanelVisible(overview)) {
+    return (
+      <Panel title={t("credits.title")} description={t("credits.description")}>
+        <div className="usage-list">
+          <div className="usage-item">
+            <div className="usage-item__body">
+              <strong>{t("credits.notStarted.title")}</strong>
+              <small>{t("credits.notStarted.text")}</small>
+            </div>
+            <StatusBadge tone="neutral">{t("credits.notStarted.badge")}</StatusBadge>
+          </div>
+          {priceList}
+        </div>
+      </Panel>
+    );
+  }
 
   const audit = overview.mode === "audit";
   const rows = creditsApi.usageByPurpose(usage);
   const wouldBe = usage?.basis === "would_be";
   const warning = creditsApi.creditWarningKey(overview.warning);
-  const usedShare = overview.allowance > 0
-    ? Math.min(100, Math.max(0, ((overview.allowance - overview.balance) / overview.allowance) * 100))
-    : 0;
-  const number = (value: number) => value.toLocaleString("en-US").replaceAll(",", "\u00a0");
+  const meter = creditsApi.creditsMeter(overview);
 
   return (
     <Panel title={t("credits.title")} description={t("credits.description")}>
@@ -110,33 +165,36 @@ export function CreditsPanel() {
             <StatusBadge tone={overview.balance <= 0 ? "danger" : "neutral"}>
               {overview.balance <= 0 ? t("credits.usedUp") : t("credits.left", { balance: number(overview.balance) })}
             </StatusBadge>
-            {overview.allowance > 0 ? (
+            {meter ? (
               <span className="usage-meter" aria-label={t("credits.usedMeter")}>
-                <span style={{ width: `${usedShare}%` }} />
+                <span style={{ width: `${Math.min(100, (meter.used / meter.limit) * 100)}%` }} />
               </span>
             ) : null}
           </div>
         ) : null}
 
         {canSeeUsage ? (
-          rows.length > 0 ? rows.map((row) => (
-            <div className="usage-item" key={row.purpose}>
-              <div className="usage-item__body">
-                <strong>{t(creditsApi.creditPurposeKey(row.purpose))}</strong>
-                <small>{t("credits.last30", { count: number(row.count) })}</small>
+          <>
+            <p className="usage-scope-note"><strong>{t("credits.used.title")}</strong></p>
+            {rows.length > 0 ? rows.map((row) => (
+              <div className="usage-item" key={row.purpose}>
+                <div className="usage-item__body">
+                  <strong>{t(creditsApi.creditPurposeKey(row.purpose))}</strong>
+                  <small>{t("credits.last30", { count: number(row.count) })}</small>
+                </div>
+                <StatusBadge tone="neutral">{wouldBe ? tn("credits.wouldBe", row.credits, { count: number(row.credits) }) : credits(row.credits)}</StatusBadge>
               </div>
-              <StatusBadge tone="neutral">{tn(wouldBe ? "credits.wouldBe" : "credits.amount", row.credits)}</StatusBadge>
-            </div>
-          )) : usage ? (
-            <p className="usage-scope-note">{t("credits.nothingUsed")}</p>
-          ) : null
+            )) : usage ? (
+              <p className="usage-scope-note">{t("credits.nothingUsed")}</p>
+            ) : null}
+          </>
         ) : (
           <p className="usage-scope-note">{t("credits.askForBreakdown")}</p>
         )}
 
         {usage && rows.length > 0 ? (
           <p className="usage-scope-note">
-            {t(wouldBe ? "credits.total.wouldBe" : "credits.total.charged", { credits: tn("credits.amount", usage.totals.credits) })}
+            {t(wouldBe ? "credits.total.wouldBe" : "credits.total.charged", { credits: credits(usage.totals.credits) })}
           </p>
         ) : null}
 
@@ -156,6 +214,8 @@ export function CreditsPanel() {
             ))}
           </>
         ) : null}
+
+        {priceList}
       </div>
     </Panel>
   );

@@ -236,7 +236,7 @@ test("an Instagram channel that is not open yet is setup, not a fault, and never
 
 /* --- B11: plan and usage --------------------------------------------------- */
 
-test("meters are read from billing usage", () => {
+test("meters are read from billing usage, with credits first and no slides", () => {
   const meters = resolveHomeMeters({
     usage: [
       { metric: "slides_per_month", used: 120, limit: 500, remaining: 380 },
@@ -245,20 +245,22 @@ test("meters are read from billing usage", () => {
     ],
     memberCount: 3,
     connectedChannelCount: 1,
+    credits: { used: 1200, limit: 3000 },
   });
   assert.deepEqual(
     meters.map((meter) => [meter.id, meter.used, meter.limit]),
-    [["slides", 120, 500], ["members", 3, 5], ["channels", 1, 2]],
+    [["credits", 1200, 3000], ["members", 3, 5], ["channels", 1, 2]],
   );
 });
 
-test("meters fall back to locally known counts with no invented limit", () => {
+test("meters fall back to locally known counts with no invented limit, and no credits meter without real credits", () => {
   const meters = resolveHomeMeters({ usage: [], memberCount: 2, connectedChannelCount: 1 });
   const byId = Object.fromEntries(meters.map((meter) => [meter.id, meter]));
   assert.equal(byId.members.used, 2);
   assert.equal(byId.members.limit, null);
   assert.equal(byId.channels.used, 1);
-  assert.equal(byId.slides.used, 0);
+  assert.equal(byId.credits, undefined);
+  assert.equal(byId.slides, undefined);
   assert.equal(t(byId.channels.zeroLabel!), "Not in plan");
 });
 

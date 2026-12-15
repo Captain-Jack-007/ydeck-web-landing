@@ -1,0 +1,41 @@
+import type { MessageKey, PluralKey } from "@/src/i18n/keys";
+
+/**
+ * What a plan card says about a plan. YDeck charges for what agents do, from a
+ * monthly allowance of credits, so a card names the credits, channels and
+ * members a plan includes. The older slide and report limits the server still
+ * sends (monthly_slides, pptx_export, report_intelligence, …) are left out: they
+ * are not what a plan is sold on.
+ *
+ * Numbers come from the plan's limits only. A plan the server sends without a
+ * credit allowance shows none, rather than an invented one.
+ */
+export type PlanLine = { key: MessageKey } | { plural: PluralKey; count: number };
+
+const LIMIT_LINES: { limit: string; key: PluralKey; unlimited: MessageKey }[] = [
+  { limit: "sales_monthly_credits", key: "plans.line.monthlyCredits", unlimited: "plans.line.monthlyCreditsCustom" },
+  { limit: "sales_trial_credits", key: "plans.line.trialCredits", unlimited: "plans.line.trialCreditsCustom" },
+  { limit: "sales_channels", key: "plans.line.channels", unlimited: "plans.line.channelsUnlimited" },
+  { limit: "team_members", key: "plans.line.members", unlimited: "plans.line.membersUnlimited" },
+];
+
+export function planLines(plan: { features?: Record<string, boolean> | null; limits?: Record<string, number | null> | null }): PlanLine[] {
+  const limits = plan.limits ?? {};
+  const lines: PlanLine[] = [];
+  for (const entry of LIMIT_LINES) {
+    if (!(entry.limit in limits)) continue;
+    const value = limits[entry.limit];
+    lines.push(value == null ? { key: entry.unlimited } : { plural: entry.key, count: value });
+  }
+  if (plan.features?.credit_topups) lines.push({ key: "plans.line.topups" });
+  if (plan.features?.credit_auto_topup) lines.push({ key: "plans.line.autoTopup" });
+  // Every plan includes every agent; said once, last.
+  lines.push({ key: "plans.line.allAgents" });
+  return lines;
+}
+
+/** The plan's monthly credit allowance, or null when the server sends none. */
+export function planMonthlyCredits(plan: { limits?: Record<string, number | null> | null }): number | null {
+  const value = plan.limits?.sales_monthly_credits;
+  return typeof value === "number" ? value : null;
+}
