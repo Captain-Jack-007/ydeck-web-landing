@@ -39,6 +39,7 @@ export const INITIAL_TABS: WorkspaceTabsState = { tabs: [HOME_TAB], activeId: HO
  */
 const AGENT_ROOTS: { id: string; root: string }[] = [
   { id: "agent:sales-operator", root: "/sales-operator" },
+  { id: "agent:voice-agent", root: "/voice-agent" },
 ];
 
 /**

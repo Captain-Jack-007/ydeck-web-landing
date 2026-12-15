@@ -123,7 +123,7 @@ export function WorkspaceTabsBar() {
     if (tab.kind === "home") return { title: t("nav.home"), meta: t("tabs.meta.home"), icon: "i-home" };
     if (tab.kind === "agent") {
       const group = NAV.find((candidate) => candidate.tool?.match(path));
-      return { title: word(group?.label ?? groupFor(path)), meta: word(titleFor(path)), icon: "i-agent" };
+      return { title: word(group?.label ?? groupFor(path)), meta: word(titleFor(path)), icon: group?.tool?.icon ?? "i-agent" };
     }
     const item = NAV.flatMap((group) => group.items).find((candidate) => (candidate.match ? candidate.match(path) : candidate.href === path));
     return { title: word(titleFor(path)), meta: word(groupFor(path)) || t("tabs.meta.page"), icon: item?.icon ?? "i-info" };

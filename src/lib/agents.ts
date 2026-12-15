@@ -51,6 +51,13 @@ export const AGENTS: AgentDefinition[] = [
     href: "/sales-operator",
   },
   {
+    id: "voice-agent",
+    name: { text: "Voice Agent" },
+    description: "agents.voice-agent.text",
+    availability: "available",
+    href: "/voice-agent",
+  },
+  {
     id: "desktop",
     name: { text: "YDeck Desktop" },
     description: "agents.desktop.text",

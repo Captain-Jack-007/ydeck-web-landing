@@ -1,0 +1,195 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { afterEach, test } from "node:test";
+import { NAV, visibleNav } from "@/components/console/nav";
+import {
+  LANGUAGE_KEYS,
+  ROLE_KEYS,
+  ROLE_TEXT_KEYS,
+  VOICE_TEST_ERROR_KEYS,
+  formatDuration,
+  outcomeKey,
+  voiceTestErrorKey,
+} from "@/components/voice-agent/words";
+import { YDeckApiError, clearApiAccessToken } from "@/src/api/client";
+import * as voiceApi from "@/src/api/voice-agent";
+import { en } from "@/src/i18n/dictionaries/en";
+import { microphoneProblem } from "@/src/lib/voice/recorder";
+import { SPEECH_SAMPLE_RATE, base64ToBytes, downsample, encodeWav, level } from "@/src/lib/voice/wav";
+import { tabFor } from "@/src/lib/workspace-tabs";
+
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+  clearApiAccessToken();
+});
+
+/** Capture the requests a call makes and answer each with `body`. */
+function captureFetch(body: unknown = {}) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(url), init: init ?? {} });
+    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  return calls;
+}
+
+const known = (key: string) => assert.ok(key in en, `${key} is not in the dictionary`);
+
+/* --- Recording ---------------------------------------------------------------- */
+
+test("a recording is sent as the 16 kHz mono 16-bit WAV the speech service reads", () => {
+  const samples = new Float32Array([0, 0.5, -0.5, 1, -1, 2]);
+  const view = new DataView(encodeWav(samples));
+  const text = (at: number, length: number) => String.fromCharCode(...new Uint8Array(view.buffer, at, length));
+
+  assert.equal(text(0, 4), "RIFF");
+  assert.equal(text(8, 4), "WAVE");
+  assert.equal(text(36, 4), "data");
+  assert.equal(view.getUint16(20, true), 1, "PCM");
+  assert.equal(view.getUint16(22, true), 1, "mono");
+  assert.equal(view.getUint32(24, true), SPEECH_SAMPLE_RATE);
+  assert.equal(view.getUint16(34, true), 16, "16-bit");
+  assert.equal(view.getUint32(40, true), samples.length * 2);
+  assert.equal(view.byteLength, 44 + samples.length * 2);
+  assert.equal(view.getInt16(44 + 3 * 2, true), 0x7fff, "full scale stays full scale");
+  assert.equal(view.getInt16(44 + 4 * 2, true), -0x8000);
+  assert.equal(view.getInt16(44 + 5 * 2, true), 0x7fff, "a sample past full scale is clipped, not wrapped round");
+});
+
+test("microphone audio is joined and brought down to the speech rate", () => {
+  const second = new Float32Array(48_000).fill(0.25);
+  const out = downsample([second.subarray(0, 20_000), second.subarray(20_000)], 48_000);
+  assert.equal(out.length, 16_000, "one second stays one second");
+  assert.ok(Math.abs(out[100]! - 0.25) < 1e-6);
+  assert.equal(downsample([new Float32Array([0.1, 0.2])], 16_000).length, 2, "already at the speech rate");
+  assert.throws(() => downsample([new Float32Array(8)], 8_000), "a rate below 16 kHz is refused rather than stretched");
+});
+
+test("the level meter is silent at silence and never passes full", () => {
+  assert.equal(level(new Float32Array(0)), 0);
+  assert.equal(level(new Float32Array(128)), 0);
+  assert.equal(level(new Float32Array(128).fill(1)), 1);
+  const quiet = level(new Float32Array(128).fill(0.05));
+  assert.ok(quiet > 0 && quiet < 1);
+});
+
+test("the agent's spoken answer decodes back to its bytes", () => {
+  assert.deepEqual([...base64ToBytes(Buffer.from([82, 73, 70, 70, 0, 255]).toString("base64"))], [82, 73, 70, 70, 0, 255]);
+});
+
+/* --- Server calls ------------------------------------------------------------- */
+
+test("each Voice Agent call goes to its workspace's voice-agent address", async () => {
+  const calls = captureFetch({ settings: {}, numbers: [], calls: [], nextBefore: null });
+  await voiceApi.getVoiceAgentStatus("wsp 1");
+  await voiceApi.getVoiceAgentSettings("wsp 1");
+  await voiceApi.updateVoiceAgentSettings("wsp 1", { agentName: "Dilnoza", greetings: { uz: "Salom" } });
+  await voiceApi.listVoiceCalls("wsp 1", { limit: 20, before: "2026-12-15T10:00:00.000Z" });
+  await voiceApi.getVoiceCall("wsp 1", "call/1");
+  await voiceApi.listVoiceNumbers("wsp 1");
+  await voiceApi.startVoiceTestCall("wsp 1", { language: "ru", roleId: "sales" });
+  await voiceApi.endVoiceTestCall("wsp 1", "call/1");
+
+  const base = "/api/v1/workspaces/wsp%201/voice-agent";
+  assert.deepEqual(calls.map((call) => `${call.init.method ?? "GET"} ${call.url}`), [
+    `GET ${base}/status`,
+    `GET ${base}/settings`,
+    `PATCH ${base}/settings`,
+    `GET ${base}/calls?limit=20&before=2026-12-15T10%3A00%3A00.000Z`,
+    `GET ${base}/calls/call%2F1`,
+    `GET ${base}/numbers`,
+    `POST ${base}/test-calls`,
+    `POST ${base}/test-calls/call%2F1/end`,
+  ]);
+  assert.deepEqual(JSON.parse(String(calls[2]!.init.body)), { agentName: "Dilnoza", greetings: { uz: "Salom" } });
+  assert.deepEqual(JSON.parse(String(calls[6]!.init.body)), { language: "ru", roleId: "sales" });
+});
+
+test("a spoken turn is uploaded as a file with its language", async () => {
+  const calls = captureFetch({ heard: true });
+  const wav = new Blob([encodeWav(new Float32Array(1600))], { type: "audio/wav" });
+  await voiceApi.sendVoiceTestTurn("wsp", "call1", wav, { language: "uz" });
+
+  assert.equal(calls[0]!.url, "/api/v1/workspaces/wsp/voice-agent/test-calls/call1/turns");
+  assert.equal(calls[0]!.init.method, "POST");
+  const form = calls[0]!.init.body as FormData;
+  assert.ok(form instanceof FormData, "sent as multipart, not JSON");
+  assert.equal((form.get("audio") as File).name, "speech.wav");
+  assert.equal((form.get("audio") as File).size, 44 + 1600 * 2);
+  assert.equal(form.get("language"), "uz");
+});
+
+test("a server without Voice Agent reads as unavailable, not as a failure to retry", () => {
+  assert.equal(voiceApi.isVoiceAgentUnavailable("NOT_FOUND", 404), true);
+  assert.equal(voiceApi.isVoiceAgentUnavailable("FORBIDDEN", 403), true);
+  assert.equal(voiceApi.isVoiceAgentUnavailable("INTERNAL_ERROR", 500), false);
+});
+
+/* --- Words --------------------------------------------------------------------- */
+
+test("every error the server or the microphone can give has its own message", () => {
+  const serverCodes = [
+    "VOICE_SPEECH_NOT_CONFIGURED", "VOICE_SPEECH_BALANCE", "VOICE_SPEECH_UNAVAILABLE",
+    "VOICE_AUDIO_TOO_SHORT", "VOICE_AUDIO_TOO_LONG", "VOICE_AUDIO_INVALID",
+    "VOICE_TEST_CALL_NOT_FOUND", "VOICE_TEST_CALL_FULL", "VOICE_REPLY_UNAVAILABLE",
+    "TEST_CHAT_LIMIT_REACHED", "RATE_LIMITED",
+  ];
+  for (const code of serverCodes) {
+    const key = voiceTestErrorKey(new YDeckApiError({ code, message: "x", status: 400 }));
+    assert.notEqual(key, "voice.test.error.generic", `${code} falls back to the generic message`);
+    known(key);
+  }
+  for (const key of Object.values(VOICE_TEST_ERROR_KEYS)) known(key);
+  assert.equal(voiceTestErrorKey(new YDeckApiError({ code: "SOMETHING_NEW", message: "x", status: 500 })), "voice.test.error.generic");
+  assert.equal(voiceTestErrorKey(new Error("boom")), "voice.test.error.generic");
+
+  for (const kind of ["unsupported", "denied", "missing", "failed"] as const) {
+    const error = Object.assign(new Error(kind), { microphone: kind });
+    assert.equal(microphoneProblem(error), kind);
+    assert.equal(voiceTestErrorKey(error), `voice.test.mic.${kind}`);
+  }
+});
+
+test("languages, roles and outcomes all have words, and a call's length reads like a clock", () => {
+  for (const key of [...Object.values(LANGUAGE_KEYS), ...Object.values(ROLE_KEYS), ...Object.values(ROLE_TEXT_KEYS)]) known(key);
+  for (const outcome of ["answer", "case", "lead", "callback_request", "handoff"]) {
+    const key = outcomeKey(outcome);
+    assert.ok(key, `${outcome} has no words`);
+    known(key);
+  }
+  assert.equal(formatDuration(0), "0:00");
+  assert.equal(formatDuration(65), "1:05");
+  assert.equal(formatDuration(3_725), "1:02:05");
+});
+
+/* --- Workspace ---------------------------------------------------------------- */
+
+test("Voice Agent opens as a workspace tab of its own, separate from Sales Agent", async () => {
+  const voice = tabFor("/voice-agent");
+  assert.equal(voice?.kind, "agent");
+  assert.equal(tabFor("/voice-agent/calls")?.id, voice?.id, "its sections open inside its own tab");
+  assert.notEqual(voice?.id, tabFor("/sales-operator")?.id);
+
+  const layout = await readFile("app/voice-agent/layout.tsx", "utf8");
+  assert.match(layout, /VoiceAgentShell/);
+  assert.match(layout, /RequireAuth/, "the workspace is only for people who are signed in");
+});
+
+test("the sidebar shows each section only to people who may use it", () => {
+  const group = NAV.find((entry) => entry.tool?.href === "/voice-agent");
+  assert.ok(group, "Voice Agent is in the console's navigation");
+  const hrefs = group.items.map((item) => item.href);
+  for (const href of ["/voice-agent", "/voice-agent/test", "/voice-agent/calls", "/voice-agent/roles", "/voice-agent/channels", "/voice-agent/knowledge", "/voice-agent/settings"]) {
+    assert.ok(hrefs.includes(href), `${href} is missing from the sidebar`);
+  }
+
+  const itemsFor = (permissions: string[]) => visibleNav(permissions).find((entry) => entry.tool?.href === "/voice-agent")?.items.map((item) => item.href) ?? [];
+  const member = itemsFor(["voice.call.read"]);
+  assert.ok(member.includes("/voice-agent/calls"));
+  assert.ok(!member.includes("/voice-agent/test"), "a test call spends the workspace's allowance, so it needs settings permission");
+  assert.ok(!member.includes("/voice-agent/settings"));
+  assert.ok(itemsFor(["voice.call.read", "voice.settings.manage"]).includes("/voice-agent/test"));
+  assert.deepEqual(itemsFor([]), [], "someone without voice permissions sees none of it");
+});
