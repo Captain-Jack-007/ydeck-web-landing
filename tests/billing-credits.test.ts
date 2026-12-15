@@ -116,3 +116,26 @@ test("the plans page lists top-up packs and shows list prices before checkout ex
   assert.match(panel, /topups\.howToBuy/);
   assert.match(panel, /visiblePacks/);
 });
+
+test("learning company knowledge is named and priced per part in Billing", () => {
+  const { t } = translator("en");
+  assert.equal(t(creditsApi.creditPurposeKey("knowledge_extraction")), "Learning company knowledge");
+  assert.equal(t(creditsApi.creditPurposeKey("knowledge_interview")), "Questions about your company");
+  assert.ok(creditsApi.PER_PART_PURPOSES.includes("knowledge_extraction"));
+  assert.ok(!creditsApi.PER_PART_PURPOSES.includes("agent_reply"));
+  const listed = creditsApi.chargedPrices([
+    { purpose: "agent_reply", product: "sales_agent", credits: 1, heavyCredits: 2, heavyInputTokenThreshold: 30000, version: 1 },
+    { purpose: "knowledge_extraction", product: "sales_agent", credits: 5, heavyCredits: null, heavyInputTokenThreshold: null, version: 1 },
+    { purpose: "knowledge_interview", product: "sales_agent", credits: 0, heavyCredits: null, heavyInputTokenThreshold: null, version: 1 },
+  ] as creditsApi.CreditPrice[]).map((price) => price.purpose);
+  assert.deepEqual(listed, ["knowledge_extraction", "agent_reply"], "the free interview questions stay off the list");
+});
+
+test("a source left unread for lack of credits says so", async () => {
+  const { sourceStatus } = await import("@/src/api/sales-operator/knowledge");
+  const base = { state: "ready", extractionStatus: "ready", activeState: "active", approvalStatus: "pending_review" };
+  const unread = sourceStatus({ ...base, companyExtraction: { status: "failed", factCount: 0, errorCode: "CREDITS_EXHAUSTED", completedAt: null } } as never);
+  assert.deepEqual(unread, { label: "knowledge.status.noCredits", tone: "warn" });
+  const read = sourceStatus({ ...base, companyExtraction: { status: "ready", factCount: 3, errorCode: null, completedAt: null } } as never);
+  assert.equal(read.label, "knowledge.status.needsReview");
+});

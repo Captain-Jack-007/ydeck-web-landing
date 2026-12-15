@@ -86,6 +86,9 @@ export function CreditsPanel() {
             {price.heavyCredits != null && price.heavyCredits > price.credits ? (
               <small>{t("credits.prices.heavy", { credits: credits(price.heavyCredits) })}</small>
             ) : null}
+            {creditsApi.PER_PART_PURPOSES.includes(price.purpose) ? (
+              <small>{t("credits.prices.perPart")}</small>
+            ) : null}
           </div>
           <StatusBadge tone="neutral">{credits(price.credits)}</StatusBadge>
         </div>

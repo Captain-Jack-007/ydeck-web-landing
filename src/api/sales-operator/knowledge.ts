@@ -382,6 +382,10 @@ export function sourceStatus(source: KnowledgeSource): { label: MessageKey; tone
   if (source.state === "failed" || source.extractionStatus === "failed") {
     return { label: "knowledge.status.failed", tone: "crit" };
   }
+  // Not read because the workspace ran out of credits: it is read once credits are back.
+  if (source.companyExtraction?.status === "failed" && source.companyExtraction.errorCode === "CREDITS_EXHAUSTED") {
+    return { label: "knowledge.status.noCredits", tone: "warn" };
+  }
   if (source.activeState !== "active") return { label: "knowledge.status.disabled", tone: "idle" };
   if (source.extractionStatus === "processing" || source.state === "processing") {
     return { label: "knowledge.status.processing", tone: "idle" };

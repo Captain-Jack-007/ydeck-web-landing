@@ -155,7 +155,10 @@ export function creditsPanelVisible(overview: Pick<CreditsOverview, "mode" | "vi
 
 /* --- Presentation ----------------------------------------------------------- */
 
-const PURPOSES = ["agent_reply", "agent_draft", "lead_analysis", "test_chat", "operator_talk", "daily_report"];
+const PURPOSES = ["agent_reply", "agent_draft", "lead_analysis", "test_chat", "operator_talk", "daily_report", "knowledge_extraction", "knowledge_interview"];
+
+/** Purposes priced for each part read rather than once per action. */
+export const PER_PART_PURPOSES = ["knowledge_extraction"];
 const LEDGER_TYPES = ["grant_plan", "purchase", "consume", "refund", "expire", "adjust"];
 const WARNINGS = ["exhausted", "low_5", "low_20", "forecast_3_days"];
 
