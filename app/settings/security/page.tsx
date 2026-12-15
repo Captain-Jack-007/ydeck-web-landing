@@ -23,10 +23,12 @@ import { formatDateTime } from "@/src/lib/format";
 import { groupSessions, staleSessionCount } from "@/src/lib/sessions";
 import { useAccount } from "@/src/providers/account-provider";
 import { useAuth } from "@/src/providers/auth-provider";
+import { useI18n } from "@/src/providers/i18n-provider";
 
 function PasswordVisibilityButton({ visible, onToggle }: { visible: boolean; onToggle: () => void }) {
+  const { t } = useI18n();
   const Icon = visible ? EyeOff : Eye;
-  const label = visible ? "Hide passwords" : "Show passwords";
+  const label = visible ? t("security.password.hide") : t("security.password.show");
 
   return (
     <button className="account-field__toggle" type="button" aria-label={label} title={label} onClick={onToggle}>
@@ -65,6 +67,7 @@ function SecuritySignal({
 
 export default function SecurityPage() {
   const router = useRouter();
+  const { t, tn, locale } = useI18n();
   const {
     security,
     sessions,
@@ -90,8 +93,8 @@ export default function SecurityPage() {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const busy = busyAction !== null || pendingSessionId !== null;
   const recentSecurityActivity = [
-    security?.lastPasswordChangedAt ? { label: "Password changed", at: security.lastPasswordChangedAt } : null,
-    security?.lastEmailChangedAt ? { label: "Email changed", at: security.lastEmailChangedAt } : null,
+    security?.lastPasswordChangedAt ? { label: t("security.activity.passwordChanged"), at: security.lastPasswordChangedAt } : null,
+    security?.lastEmailChangedAt ? { label: t("security.activity.emailChanged"), at: security.lastEmailChangedAt } : null,
   ]
     .filter((item): item is { label: string; at: string } => item !== null)
     .sort((first, second) => new Date(second.at).getTime() - new Date(first.at).getTime())[0];
@@ -110,11 +113,11 @@ export default function SecurityPage() {
     event.preventDefault();
     setPasswordError(null);
     if (newPassword.length < 10) {
-      setPasswordError("Use at least 10 characters.");
+      setPasswordError(t("security.password.tooShort"));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPasswordError("The confirmation password does not match.");
+      setPasswordError(t("security.password.mismatch"));
       return;
     }
     setBusyAction("password");
@@ -129,7 +132,7 @@ export default function SecurityPage() {
       setNewPassword("");
       setConfirmPassword("");
       await refreshAccount();
-      setFeedback({ tone: "success", message: "Your password was updated. Other sessions may need to sign in again." });
+      setFeedback({ tone: "success", message: t("security.password.updated") });
     } catch (submitError) {
       setFeedback({ tone: "danger", message: getHumanErrorMessage(submitError) });
     } finally {
@@ -157,7 +160,7 @@ export default function SecurityPage() {
     setFeedback(null);
     try {
       await revokeSession(sessionId);
-      setFeedback({ tone: "success", message: "The session was revoked." });
+      setFeedback({ tone: "success", message: t("security.feedback.sessionRevoked") });
     } catch (revokeError) {
       setFeedback({ tone: "danger", message: getHumanErrorMessage(revokeError) });
     } finally {
@@ -180,14 +183,14 @@ export default function SecurityPage() {
         setFeedback({
           tone: "success",
           message: sessionIds.length > 1
-            ? `All ${sessionIds.length} sign-ins for that browser were signed out.`
-            : "That browser was signed out.",
+            ? tn("security.feedback.browserSignedOutAll", sessionIds.length)
+            : t("security.feedback.browserSignedOut"),
         });
       } else {
         // Partial success is still progress; saying nothing worked would be wrong.
         setFeedback({
           tone: "warning",
-          message: `${sessionIds.length - failed.length} of ${sessionIds.length} sign-ins were signed out. Try again for the rest.`,
+          message: tn("security.feedback.partial", sessionIds.length, { done: sessionIds.length - failed.length }),
         });
       }
     } catch (revokeError) {
@@ -203,7 +206,7 @@ export default function SecurityPage() {
     try {
       await revokeOtherSessions();
       setRevokeOthersDialogOpen(false);
-      setFeedback({ tone: "success", message: "All other browser sessions were revoked. This session remains active." });
+      setFeedback({ tone: "success", message: t("security.feedback.othersRevoked") });
     } catch (revokeError) {
       setFeedback({ tone: "danger", message: getHumanErrorMessage(revokeError) });
     } finally {
@@ -218,14 +221,14 @@ export default function SecurityPage() {
   return (
     <div className="security-page">
       <SettingsHeader
-        title="Your account"
-        description="These settings apply to you in every workspace."
+        title={t("shell.yourAccount")}
+        description={t("security.header.description")}
         action={securityStatus === "ready" ? (
           <span className={`security-health ${needsAttention ? "security-health--attention" : "security-health--secure"}`}>
             <span aria-hidden />
             {needsAttention
-              ? `${recommendedStepCount} ${recommendedStepCount === 1 ? "step" : "steps"} recommended`
-              : "Protection active"}
+              ? tn("security.health.steps", recommendedStepCount)
+              : t("security.health.secure")}
           </span>
         ) : undefined}
       />
@@ -233,14 +236,14 @@ export default function SecurityPage() {
       {feedback ? <Alert tone={feedback.tone}>{feedback.message}</Alert> : null}
 
       {securityStatus === "loading" || securityStatus === "idle" ? (
-        <section className="security-posture" aria-label="Loading security overview">
+        <section className="security-posture" aria-label={t("security.posture.loading")}>
           <SkeletonBlock rows={3} />
         </section>
       ) : securityStatus === "error" ? (
         <section className="security-posture security-posture--error">
-          <Alert tone="danger">{securityError ?? "Security details could not be loaded."}</Alert>
+          <Alert tone="danger">{securityError ?? t("security.posture.loadError")}</Alert>
           <Button type="button" variant="secondary" onClick={() => void refreshAccount()}>
-            Retry security check
+            {t("security.posture.retry")}
           </Button>
         </section>
       ) : (
@@ -251,59 +254,59 @@ export default function SecurityPage() {
           <div className="security-posture__lead">
             <span className="security-posture__mark" aria-hidden><ShieldCheck size={22} /></span>
             <div>
-              <h2 id="security-posture-title">{needsAttention ? "Complete your account protection" : "Your account protection is up to date"}</h2>
+              <h2 id="security-posture-title">{needsAttention ? t("security.posture.title.attention") : t("security.posture.title.secure")}</h2>
               <p>
                 {needsAttention
-                  ? "Finish the recommended steps to strengthen account recovery and protect future Desktop connections."
-                  : "Your recovery email and password are configured. Review active sessions periodically."}
+                  ? t("security.posture.text.attention")
+                  : t("security.posture.text.secure")}
               </p>
             </div>
           </div>
 
           <div className="security-posture__signals">
             <SecuritySignal
-              label="Email"
-              value={emailVerified ? "Verified" : "Verification needed"}
+              label={t("security.signal.email.label")}
+              value={emailVerified ? t("security.signal.email.verified") : t("security.signal.email.unverified")}
               tone={emailVerified ? "success" : "warning"}
               icon={<AtSign size={18} />}
-              detail={emailVerified ? "Available for secure account recovery." : "Verify this address before relying on recovery."}
+              detail={emailVerified ? t("security.signal.email.detailVerified") : t("security.signal.email.detailUnverified")}
               action={
                 !emailVerified && user?.primaryEmail ? (
                   <Link href={`/auth/resend-verification?email=${encodeURIComponent(user.primaryEmail)}`}>
-                    Verify email
+                    {t("security.signal.email.action")}
                   </Link>
                 ) : undefined
               }
             />
             <SecuritySignal
-              label="Password"
-              value={passwordConfigured ? "Configured" : "Not set"}
+              label={t("security.signal.password.label")}
+              value={passwordConfigured ? t("security.signal.password.configured") : t("common.notSet")}
               tone={passwordConfigured ? "success" : "warning"}
               icon={<KeyRound size={18} />}
-              detail={security?.lastPasswordChangedAt ? `Last changed ${formatDateTime(security.lastPasswordChangedAt)}` : "Use a unique password for YDeck."}
-              action={<Link href="#password-security">{passwordConfigured ? "Change" : "Set password"}</Link>}
+              detail={security?.lastPasswordChangedAt ? t("security.signal.password.lastChanged", { date: formatDateTime(security.lastPasswordChangedAt, locale) }) : t("security.signal.password.unique")}
+              action={<Link href="#password-security">{passwordConfigured ? t("security.signal.password.change") : t("home.step.password.action")}</Link>}
             />
             <SecuritySignal
-              label="Browser sessions"
-              value={`${activeSessionCount} active`}
+              label={t("security.signal.sessions.label")}
+              value={t("security.signal.sessions.value", { count: activeSessionCount })}
               icon={<MonitorSmartphone size={18} />}
-              detail="Browsers currently authorized for this account."
-              action={<Link href="#active-sessions">Review</Link>}
+              detail={t("security.signal.sessions.detail")}
+              action={<Link href="#active-sessions">{t("security.signal.sessions.action")}</Link>}
             />
             <SecuritySignal
-              label="Desktop devices"
-              value={`${security?.activeDesktopDeviceCount ?? 0} connected`}
+              label={t("security.signal.devices.label")}
+              value={t("security.signal.devices.value", { count: security?.activeDesktopDeviceCount ?? 0 })}
               icon={<Laptop size={18} />}
-              detail="Authorized YDeck Desktop installations."
-              action={<Link href="/settings/devices">Manage</Link>}
+              detail={t("security.signal.devices.detail")}
+              action={<Link href="/settings/devices">{t("security.signal.devices.action")}</Link>}
             />
           </div>
 
           <div className="security-posture__activity">
             <Activity aria-hidden size={15} />
-            <span>Recent activity</span>
-            <strong>{recentSecurityActivity?.label ?? "No recent security changes"}</strong>
-            {recentSecurityActivity ? <time dateTime={recentSecurityActivity.at}>{formatDateTime(recentSecurityActivity.at)}</time> : null}
+            <span>{t("home.activity.recent")}</span>
+            <strong>{recentSecurityActivity?.label ?? t("security.activity.none")}</strong>
+            {recentSecurityActivity ? <time dateTime={recentSecurityActivity.at}>{formatDateTime(recentSecurityActivity.at, locale)}</time> : null}
           </div>
         </section>
       )}
@@ -312,8 +315,8 @@ export default function SecurityPage() {
         <div className="security-anchor" id="password-security">
           <Panel
             className="security-password-panel"
-            title={passwordConfigured ? "Change password" : "Set a password"}
-            description="Use a strong password that is unique to YDeck."
+            title={passwordConfigured ? t("security.password.title.change") : t("home.step.password.title")}
+            description={t("security.password.description")}
           >
             <form
               className={`account-form security-password-form ${passwordConfigured ? "" : "security-password-form--new"}`}
@@ -321,7 +324,7 @@ export default function SecurityPage() {
             >
               {passwordConfigured ? (
                 <TextInput
-                  label="Current password"
+                  label={t("security.password.current")}
                   type={showPasswords ? "text" : "password"}
                   autoComplete="current-password"
                   value={currentPassword}
@@ -330,7 +333,7 @@ export default function SecurityPage() {
                 />
               ) : null}
               <TextInput
-                label="New password"
+                label={t("security.password.new")}
                 type={showPasswords ? "text" : "password"}
                 autoComplete="new-password"
                 value={newPassword}
@@ -339,7 +342,7 @@ export default function SecurityPage() {
                 onChange={(event) => setNewPassword(event.target.value)}
               />
               <TextInput
-                label="Confirm new password"
+                label={t("security.password.confirm")}
                 type={showPasswords ? "text" : "password"}
                 autoComplete="new-password"
                 value={confirmPassword}
@@ -347,14 +350,14 @@ export default function SecurityPage() {
                 onChange={(event) => setConfirmPassword(event.target.value)}
               />
               <div className="security-password-form__footer">
-                <p>Use at least 10 characters. A longer, unique password is safer.</p>
+                <p>{t("security.password.hint")}</p>
                 <Button
                   loading={busyAction === "password"}
-                  loadingLabel="Updating password…"
+                  loadingLabel={t("security.password.updating")}
                   type="submit"
                   disabled={busy || !newPassword || !confirmPassword || (passwordConfigured && !currentPassword)}
                 >
-                  {passwordConfigured ? "Change password" : "Set password"}
+                  {passwordConfigured ? t("security.password.submit.change") : t("home.step.password.action")}
                 </Button>
               </div>
             </form>
@@ -365,11 +368,11 @@ export default function SecurityPage() {
       <div className="security-anchor" id="active-sessions">
         <Panel
           className="security-sessions-panel"
-          title="Active browser sessions"
-          description="Review active browsers and revoke access you do not recognize."
+          title={t("security.sessions.title")}
+          description={t("security.sessions.description")}
           action={otherSessionCount > 0 && sessionsStatus === "ready" ? (
             <Button variant="secondary" type="button" disabled={busy} onClick={() => setRevokeOthersDialogOpen(true)}>
-              Revoke other sessions
+              {t("security.sessions.revokeOthers")}
             </Button>
           ) : undefined}
         >
@@ -377,21 +380,20 @@ export default function SecurityPage() {
             <SkeletonBlock rows={4} />
           ) : sessionsStatus === "error" ? (
             <EmptyState
-              title="Browser sessions unavailable"
-              action={<Button type="button" variant="secondary" onClick={() => void refreshAccount()}>Retry sessions</Button>}
+              title={t("security.sessions.errorTitle")}
+              action={<Button type="button" variant="secondary" onClick={() => void refreshAccount()}>{t("security.sessions.retry")}</Button>}
             >
-              {sessionsError ?? "YDeck could not load active browser sessions."}
+              {sessionsError ?? t("security.sessions.loadError")}
             </EmptyState>
           ) : sessions.length === 0 ? (
-            <EmptyState title="No active sessions" icon={<MonitorSmartphone aria-hidden size={20} />}>
-              No browser sessions are currently reported for this account.
+            <EmptyState title={t("security.sessions.emptyTitle")} icon={<MonitorSmartphone aria-hidden size={20} />}>
+              {t("security.sessions.emptyText")}
             </EmptyState>
           ) : (
             <div className="security-session-list">
               {staleCount > 0 ? (
                 <p className="security-session-list__note">
-                  {staleCount} older sign-in{staleCount > 1 ? "s were" : " was"} never ended. Signing out other
-                  browsers clears {staleCount > 1 ? "them" : "it"} without affecting this one.
+                  {tn("security.sessions.staleNote", staleCount)}
                 </p>
               ) : null}
               {visibleGroups.map((group) => (
@@ -400,22 +402,22 @@ export default function SecurityPage() {
                   <div className="security-session__body">
                     <strong>
                       {group.label}
-                      {group.count > 1 ? <span className="security-session__count"> · {group.count} sign-ins</span> : null}
+                      {group.count > 1 ? <span className="security-session__count"> · {tn("security.sessions.groupCount", group.count)}</span> : null}
                     </strong>
                     <span>{group.detail}</span>
-                    <small>Last active {formatDateTime(group.lastUsedAt)}</small>
+                    <small>{t("security.sessions.lastActive", { date: formatDateTime(group.lastUsedAt, locale) })}</small>
                   </div>
                   <div className="security-session__action">
-                    {group.current ? <StatusBadge tone="current">This browser</StatusBadge> : (
+                    {group.current ? <StatusBadge tone="current">{t("security.sessions.thisBrowser")}</StatusBadge> : (
                       <Button
                         variant="secondary"
                         type="button"
                         loading={group.sessions.some((session) => session.id === pendingSessionId)}
-                        loadingLabel="Signing out…"
+                        loadingLabel={t("security.sessions.signingOut")}
                         disabled={busy}
                         onClick={() => void handleRevokeSessionGroup(group.sessions.map((session) => session.id))}
                       >
-                        {group.count > 1 ? "Sign out all" : "Sign out"}
+                        {group.count > 1 ? t("security.sessions.signOutAll") : t("shell.signOut")}
                       </Button>
                     )}
                   </div>
@@ -423,7 +425,7 @@ export default function SecurityPage() {
               ))}
               {sessionGroups.length > 5 ? (
                 <button className="security-session-list__toggle" type="button" onClick={() => setShowAllSessions((expanded) => !expanded)}>
-                  {showAllSessions ? "Show fewer browsers" : `Show ${sessionGroups.length - 5} more browsers`}
+                  {showAllSessions ? t("security.sessions.showFewer") : tn("security.sessions.showMore", sessionGroups.length - 5)}
                 </button>
               ) : null}
             </div>
@@ -431,20 +433,20 @@ export default function SecurityPage() {
         </Panel>
       </div>
 
-      <DangerZone title="Advanced security" description="Use these controls only if you no longer trust active sessions.">
-        <p className="account-meta">Sign out everywhere revokes active sessions and returns this browser to sign in.</p>
+      <DangerZone title={t("security.danger.title")} description={t("security.danger.description")}>
+        <p className="account-meta">{t("security.danger.text")}</p>
         <div className="account-actions">
           <Button variant="secondary" type="button" onClick={() => setLogoutDialogOpen(true)}>
-            Sign out everywhere
+            {t("security.danger.action")}
           </Button>
         </div>
       </DangerZone>
 
       <ConfirmationDialog
         open={revokeOthersDialogOpen}
-        title="Revoke all other sessions?"
-        description="Every other browser session will be signed out. This current session remains active."
-        confirmLabel="Revoke other sessions"
+        title={t("security.revokeOthersDialog.title")}
+        description={t("security.revokeOthersDialog.description")}
+        confirmLabel={t("security.sessions.revokeOthers")}
         confirmVariant="danger"
         loading={busyAction === "revoke-others"}
         onCancel={() => setRevokeOthersDialogOpen(false)}
@@ -453,9 +455,9 @@ export default function SecurityPage() {
 
       <ConfirmationDialog
         open={logoutDialogOpen}
-        title="Sign out all sessions?"
-        description="Existing browser and device sessions will be revoked. You will need to sign in again."
-        confirmLabel="Sign out all"
+        title={t("security.logoutDialog.title")}
+        description={t("security.logoutDialog.description")}
+        confirmLabel={t("security.sessions.signOutAll")}
         confirmVariant="danger"
         loading={busyAction === "logout-all"}
         onCancel={() => setLogoutDialogOpen(false)}

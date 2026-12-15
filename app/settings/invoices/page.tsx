@@ -4,10 +4,26 @@ import { useEffect, useState } from "react";
 import { Button, EmptyState, Panel, SettingsHeader, SkeletonBlock, StatusBadge, WorkspaceRequiredState } from "@/components/account/ui";
 import { BillingTabs } from "@/components/console/SectionTabs";
 import type { PublicInvoice } from "@/src/api/types";
+import type { MessageKey, Translate } from "@/src/i18n/translate";
 import { isAllowedBillingUrl } from "@/src/lib/billing-url";
 import { formatCurrencyMinor, formatDateTime } from "@/src/lib/format";
 import { useBilling } from "@/src/providers/billing-provider";
+import { useI18n } from "@/src/providers/i18n-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
+
+const INVOICE_STATUS_LABELS: Record<string, MessageKey> = {
+  draft: "invoices.status.draft",
+  open: "invoices.status.open",
+  paid: "invoices.status.paid",
+  uncollectible: "invoices.status.uncollectible",
+  void: "invoices.status.void",
+};
+
+/** Statuses with no key yet keep the old formatting: words split and capitalised. */
+function invoiceStatusLabel(status: string, t: Translate) {
+  const key = INVOICE_STATUS_LABELS[status];
+  return key ? t(key) : status.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
 
 /** What was paid once anything was paid; otherwise what is owed. */
 function invoiceAmount(invoice: PublicInvoice) {
@@ -17,12 +33,12 @@ function invoiceAmount(invoice: PublicInvoice) {
 
 export default function InvoicesPage() {
   const { workspace, hasPermission } = useWorkspace();
+  const { t, locale } = useI18n();
   // The invoices route requires billing.manage; asking without it only returns a 403.
   const canViewInvoices = hasPermission("billing.manage");
   const { invoices, refreshInvoices, invoiceStatus, invoiceError, summary } = useBilling();
   const [page, setPage] = useState(1);
   const [pagingAction, setPagingAction] = useState<"previous" | "next" | null>(null);
-  const formatStatus = (value: string) => value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 
   useEffect(() => {
     let active = true;
@@ -43,67 +59,67 @@ export default function InvoicesPage() {
   return (
     <>
       <SettingsHeader
-        title="Billing"
-        description="The subscription, usage and payment history for this workspace."
+        title={t("nav.billing")}
+        description={t("billing.description")}
       />
       <BillingTabs />
       {!workspace ? (
         <WorkspaceRequiredState
-          title="Select a workspace to view invoices"
-          description="Invoices are issued to workspaces, not individual browser sessions."
+          title={t("invoices.noWorkspace.title")}
+          description={t("invoices.noWorkspace.text")}
         />
       ) : !canViewInvoices ? (
-        <EmptyState title="Invoices are visible to owners and admins">
-          Ask a workspace owner or admin if you need a copy of an invoice for {workspace.name}.
+        <EmptyState title={t("invoices.noAccess.title")}>
+          {t("invoices.noAccess.text", { workspace: workspace.name })}
         </EmptyState>
       ) : (
-      <Panel title="Invoice history" description={`Invoices for ${workspace.name}`}>
+      <Panel title={t("invoices.title")} description={t("invoices.description", { workspace: workspace.name })}>
         {invoiceStatus === "loading" || invoiceStatus === "idle" ? (
           <SkeletonBlock rows={4} />
         ) : invoiceStatus === "error" ? (
           <EmptyState
-            title="Invoice history unavailable"
-            action={<Button type="button" variant="secondary" onClick={() => void refreshInvoices(page)}>Try again</Button>}
+            title={t("invoices.error.title")}
+            action={<Button type="button" variant="secondary" onClick={() => void refreshInvoices(page)}>{t("common.tryAgain")}</Button>}
           >
-            {invoiceError ?? "YDeck could not load invoices for this workspace."}
+            {invoiceError ?? t("invoices.error.text")}
           </EmptyState>
         ) : invoices?.items?.length ? (
-          <div className="account-table invoice-table" role="table" aria-label="Workspace invoices">
+          <div className="account-table invoice-table" role="table" aria-label={t("invoices.table.label")}>
             <div className="invoice-table__header" role="row">
-              <span role="columnheader">Invoice</span>
-              <span role="columnheader">Date</span>
-              <span role="columnheader">Amount</span>
-              <span role="columnheader">Status</span>
-              <span role="columnheader">Receipt</span>
+              <span role="columnheader">{t("invoices.col.invoice")}</span>
+              <span role="columnheader">{t("invoices.col.date")}</span>
+              <span role="columnheader">{t("invoices.col.amount")}</span>
+              <span role="columnheader">{t("invoices.col.status")}</span>
+              <span role="columnheader">{t("invoices.col.receipt")}</span>
             </div>
             {invoices.items.map((invoice) => (
               <div className="account-table-row invoice-table__row" role="row" key={invoice.id}>
-                <strong role="cell" data-label="Invoice">{invoice.number ?? "Invoice"}</strong>
-                <span role="cell" data-label="Date">
-                  {formatDateTime(invoice.createdAt ?? null)}
-                  {invoice.periodStart || invoice.periodEnd ? <small>{formatDateTime(invoice.periodStart ?? null)} – {formatDateTime(invoice.periodEnd ?? null)}</small> : null}
+                <strong role="cell" data-label={t("invoices.col.invoice")}>{invoice.number ?? t("invoices.unnumbered")}</strong>
+                <span role="cell" data-label={t("invoices.col.date")}>
+                  {formatDateTime(invoice.createdAt ?? null, locale)}
+                  {invoice.periodStart || invoice.periodEnd ? <small>{formatDateTime(invoice.periodStart ?? null, locale)} – {formatDateTime(invoice.periodEnd ?? null, locale)}</small> : null}
                 </span>
-                <span role="cell" data-label="Amount">
+                <span role="cell" data-label={t("invoices.col.amount")}>
                   {invoiceAmount(invoice) != null && invoice.currency
                     ? formatCurrencyMinor(invoiceAmount(invoice) ?? 0, invoice.currency)
                     : "—"}
                 </span>
-                <span role="cell" data-label="Status"><StatusBadge tone={invoice.status ?? "neutral"}>{invoice.status ? formatStatus(invoice.status) : "Unavailable"}</StatusBadge></span>
-                <span role="cell" data-label="Receipt">
+                <span role="cell" data-label={t("invoices.col.status")}><StatusBadge tone={invoice.status ?? "neutral"}>{invoice.status ? invoiceStatusLabel(invoice.status, t) : t("common.unavailable")}</StatusBadge></span>
+                <span role="cell" data-label={t("invoices.col.receipt")}>
                   {invoice.hostedInvoiceUrl && isAllowedBillingUrl(invoice.hostedInvoiceUrl) ? (
                     <a className="account-link account-link--compact" href={invoice.hostedInvoiceUrl} rel="noreferrer noopener" target="_blank">
-                      Open
+                      {t("invoices.receipt.open")}
                     </a>
-                  ) : <span className="account-meta">Unavailable</span>}
+                  ) : <span className="account-meta">{t("common.unavailable")}</span>}
                 </span>
               </div>
             ))}
           </div>
         ) : (
-          <EmptyState title="No invoices yet">
+          <EmptyState title={t("invoices.empty.title")}>
             {summary?.subscription.planKey === "free"
-              ? "Free workspaces do not receive invoices. Billing history will appear after the workspace completes its first paid transaction."
-              : "Invoices will appear here after the workspace completes its first billed transaction."}
+              ? t("invoices.empty.free")
+              : t("invoices.empty.paid")}
           </EmptyState>
         )}
         {invoices?.items?.length && (page > 1 || invoices.hasNextPage) ? (
@@ -118,7 +134,7 @@ export default function InvoicesPage() {
               setPage((current) => Math.max(1, current - 1));
             }}
           >
-            Previous
+            {t("invoices.page.previous")}
           </Button>
           <Button
             variant="secondary"
@@ -130,7 +146,7 @@ export default function InvoicesPage() {
               setPage((current) => current + 1);
             }}
           >
-            Next
+            {t("invoices.page.next")}
           </Button>
         </div>
         ) : null}

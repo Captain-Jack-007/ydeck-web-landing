@@ -642,6 +642,23 @@
   .console .setw, .console .setw-backdrop { animation: none; }
 }
 
+/* Settings sections come in two kinds: the shared ui-* parts (Profile,
+   Security, Billing, Members, Devices, Account) and the console's own
+   (Activity, Desktop). Inside the console they read as one: pills, table
+   headings and section titles in the interface font, not the code font;
+   the console's tabs rather than blue links; and the console's page heading. */
+.console :is(.ui-pill, .ui-next, .ui-section-head h2, .ui-table th) { font-family: var(--ui); }
+.console .ui-pill { font-size: 12px; font-weight: 600; }
+.console .ui-table th { font-size: 11.5px; font-weight: 600; letter-spacing: .05em; color: var(--faint); }
+.console .ui-tabs { gap: 2px; margin-bottom: 20px; border-bottom-color: var(--line); }
+.console .ui-tab { padding: 10px 14px; margin-bottom: -1px; font-size: inherit; font-weight: 600; color: var(--muted); }
+.console .ui-tab:hover { color: var(--fg); }
+.console .ui-tab[aria-current="page"] { color: var(--fg); border-bottom-color: var(--blue); }
+.console .ui-page-head { margin-bottom: 18px; }
+.console .ui-page-head h1 { font-size: 24px; font-weight: 750; letter-spacing: -0.02em; line-height: 1.2; }
+.console .ui-page-head p { margin-top: 4px; font-size: inherit; }
+.console .ui-card__head h3 { font-size: 15px; font-weight: 700; }
+
 /* Page sections, as on Agents and Integrations: a heading, a line under it,
    then cards or rows. */
 .console .sec { margin-top: 26px; }

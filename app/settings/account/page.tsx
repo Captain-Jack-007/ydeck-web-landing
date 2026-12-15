@@ -22,10 +22,12 @@ import { getHumanErrorMessage } from "@/src/api/client";
 import { formatDateTime } from "@/src/lib/format";
 import { useAccount } from "@/src/providers/account-provider";
 import { useAuth } from "@/src/providers/auth-provider";
+import { useI18n } from "@/src/providers/i18n-provider";
 
 export default function AccountPage() {
   const { profile, security, profileStatus, securityStatus, profileError, refreshAccount } = useAccount();
   const { reloadUser } = useAuth();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [currentPassword, setCurrentPassword] = useState("");
@@ -36,12 +38,12 @@ export default function AccountPage() {
   const handledDeleteAction = useRef(false);
   const accountBusy = accountAction !== null;
   const accountStatusLabel = profile?.accountStatus === "active"
-    ? "Active"
+    ? t("settings.account.status.active")
     : profile?.accountStatus === "deletion_pending"
-      ? "Deletion requested"
+      ? t("settings.account.status.deletionPending")
       : profile?.accountStatus === "deleted"
-        ? "Deleted"
-        : profile?.accountStatus ?? "Unavailable";
+        ? t("settings.account.status.deleted")
+        : profile?.accountStatus ?? t("common.unavailable");
 
   useEffect(() => {
     if (
@@ -66,7 +68,7 @@ export default function AccountPage() {
     if (securityStatus !== "ready" || !security) {
       setFeedback({
         tone: "danger",
-        message: "Security details must be loaded before account deletion can be requested.",
+        message: t("settings.account.error.securityNotLoaded"),
       });
       return;
     }
@@ -82,7 +84,7 @@ export default function AccountPage() {
       setDeleteConfirm("");
       setDeleteDialogOpen(false);
       await Promise.all([refreshAccount(), reloadUser()]);
-      setFeedback({ tone: "success", message: "Account deletion is scheduled. You can cancel it before processing begins." });
+      setFeedback({ tone: "success", message: t("settings.account.deletion.scheduled") });
     } catch (error) {
       setFeedback({ tone: "danger", message: getHumanErrorMessage(error) });
     } finally {
@@ -96,7 +98,7 @@ export default function AccountPage() {
     try {
       await cancelAccountDeletion();
       await Promise.all([refreshAccount(), reloadUser()]);
-      setFeedback({ tone: "success", message: "Account deletion was canceled." });
+      setFeedback({ tone: "success", message: t("settings.account.deletion.canceled") });
     } catch (error) {
       setFeedback({ tone: "danger", message: getHumanErrorMessage(error) });
     } finally {
@@ -107,61 +109,61 @@ export default function AccountPage() {
   return (
     <>
       <SettingsHeader
-        title="Your account"
-        description="These settings apply to you in every workspace."
+        title={t("shell.yourAccount")}
+        description={t("settings.account.header.text")}
       />
       {feedback ? <Alert tone={feedback.tone}>{feedback.message}</Alert> : null}
 
-      <Panel title="Personal account" description="This status belongs to you and is separate from workspace access or billing.">
+      <Panel title={t("settings.account.personal.title")} description={t("settings.account.personal.text")}>
         {profileStatus === "loading" || profileStatus === "idle" ? (
           <SkeletonBlock rows={3} />
         ) : profileStatus === "error" || !profile ? (
           <EmptyState
-            title="Account status unavailable"
-            action={<Button type="button" variant="secondary" onClick={() => void refreshAccount()}>Retry account</Button>}
+            title={t("settings.account.error.title")}
+            action={<Button type="button" variant="secondary" onClick={() => void refreshAccount()}>{t("settings.account.error.retry")}</Button>}
           >
-            {profileError ?? "YDeck could not load your personal account status."}
+            {profileError ?? t("settings.account.error.text")}
           </EmptyState>
         ) : (
           <div className="settings-row-list">
             <SettingsRow
               icon={<UserRound size={18} />}
-              label="Account status"
+              label={t("settings.account.status.label")}
               value={accountStatusLabel}
-              detail="Controls whether this personal YDeck identity can sign in and connect Desktop."
+              detail={t("settings.account.status.text")}
               status={<StatusBadge tone={profile.accountStatus === "active" ? "active" : "warning"}>{accountStatusLabel}</StatusBadge>}
             />
             <SettingsRow
               icon={<MailCheck size={18} />}
-              label="Primary email"
+              label={t("settings.account.email.label")}
               value={<span title={profile.email}>{profile.email}</span>}
-              detail={profile.emailVerified ? "Verified for sign-in and account recovery." : "Verification is required before relying on account recovery."}
-              status={<StatusBadge tone={profile.emailVerified ? "success" : "warning"}>{profile.emailVerified ? "Verified" : "Verification required"}</StatusBadge>}
-              action={!profile.emailVerified ? <Link className="account-link" href={`/auth/resend-verification?email=${encodeURIComponent(profile.email)}`}>Verify email</Link> : undefined}
+              detail={profile.emailVerified ? t("settings.account.email.verifiedText") : t("settings.account.email.unverifiedText")}
+              status={<StatusBadge tone={profile.emailVerified ? "success" : "warning"}>{profile.emailVerified ? t("settings.account.email.verified") : t("settings.account.email.verificationRequired")}</StatusBadge>}
+              action={!profile.emailVerified ? <Link className="account-link" href={`/auth/resend-verification?email=${encodeURIComponent(profile.email)}`}>{t("settings.account.email.verify")}</Link> : undefined}
             />
             <SettingsRow
               icon={<CalendarClock size={18} />}
-              label="Account created"
-              value={formatDateTime(profile.createdAt)}
-              detail="Workspace creation dates and billing periods are tracked separately."
+              label={t("settings.account.created.label")}
+              value={formatDateTime(profile.createdAt, locale)}
+              detail={t("settings.account.created.text")}
             />
           </div>
         )}
       </Panel>
 
-      <DangerZone title="Delete YDeck account" description="Permanently remove this personal account after the server recovery period.">
+      <DangerZone title={t("settings.account.delete.title")} description={t("settings.account.delete.text")}>
         {profile?.accountStatus === "deletion_pending" ? (
           <Alert tone="warning">
-            Deletion is scheduled for {formatDateTime(security?.deletionScheduledFor ?? profile.deletionScheduledFor)}.
+            {t("settings.account.delete.scheduledFor", { date: formatDateTime(security?.deletionScheduledFor ?? profile.deletionScheduledFor, locale) })}
           </Alert>
         ) : null}
         {securityStatus === "error" ? (
-          <Alert tone="warning">Security details are unavailable. YDeck may require additional verification before accepting deletion.</Alert>
+          <Alert tone="warning">{t("settings.account.delete.securityUnavailable")}</Alert>
         ) : null}
         <ul className="lifecycle-consequences">
-          <li>Browser sessions and connected Desktop access are revoked.</li>
-          <li>Workspace ownership or active subscriptions may block processing.</li>
-          <li>Shared workspace content owned by other members is retained.</li>
+          <li>{t("settings.account.delete.consequence.sessions")}</li>
+          <li>{t("settings.account.delete.consequence.ownership")}</li>
+          <li>{t("settings.account.delete.consequence.shared")}</li>
         </ul>
         <div className="account-actions">
           {profile?.accountStatus !== "deletion_pending" ? (
@@ -171,7 +173,7 @@ export default function AccountPage() {
               disabled={accountBusy || profileStatus !== "ready" || securityStatus !== "ready" || !security}
               onClick={() => setDeleteDialogOpen(true)}
             >
-              Request deletion
+              {t("settings.account.delete.request")}
             </Button>
           ) : (
             <Button
@@ -181,7 +183,7 @@ export default function AccountPage() {
               disabled={accountBusy}
               onClick={() => void handleDeletionCancel()}
             >
-              Cancel deletion
+              {t("settings.account.delete.cancel")}
             </Button>
           )}
         </div>
@@ -189,9 +191,9 @@ export default function AccountPage() {
 
       <ConfirmationDialog
         open={deleteDialogOpen}
-        title="Request account deletion?"
-        description="This starts the personal account deletion lifecycle. Workspace deletion is a separate action."
-        confirmLabel="Request deletion"
+        title={t("settings.account.dialog.title")}
+        description={t("settings.account.dialog.text")}
+        confirmLabel={t("settings.account.delete.request")}
         loading={accountAction === "request-deletion"}
         disabled={
           securityStatus !== "ready" ||
@@ -209,7 +211,7 @@ export default function AccountPage() {
         <div className="account-form">
           {security?.passwordConfigured ? (
             <TextInput
-              label="Current password"
+              label={t("settings.account.dialog.password")}
               type="password"
               autoComplete="current-password"
               value={currentPassword}
@@ -217,10 +219,10 @@ export default function AccountPage() {
             />
           ) : null}
           <TextInput
-            label="Type DELETE to continue"
+            label={t("settings.account.dialog.confirmLabel", { word: "DELETE" })}
             value={deleteConfirm}
             onChange={(event) => setDeleteConfirm(event.target.value.toUpperCase())}
-            hint="This action cannot be undone after the recovery period ends."
+            hint={t("settings.account.dialog.hint")}
           />
         </div>
       </ConfirmationDialog>
