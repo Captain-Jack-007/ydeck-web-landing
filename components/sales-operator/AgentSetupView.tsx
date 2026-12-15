@@ -552,6 +552,22 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
                             ) : null}
                             {canManage ? (
                               <>
+                                {knowledgeApi.needsReadAgain(source) ? (
+                                  <button
+                                    className="btn sm"
+                                    type="button"
+                                    disabled={busy !== null}
+                                    onClick={() => void run(
+                                      source.id,
+                                      () => knowledgeApi.reprocessKnowledgeSource(workspaceId!, source.id),
+                                      (result) => knowledgeApi.needsReadAgain(result)
+                                        ? { tone: "warn", text: t("knowledge.source.readAgainNothing", { title: source.title }) }
+                                        : t("knowledge.source.readAgainDone", { title: source.title }),
+                                    )}
+                                  >
+                                    {t("knowledge.source.readAgain")}
+                                  </button>
+                                ) : null}
                                 {source.approvalStatus === "approved" ? (
                                   <button
                                     className="btn sm"

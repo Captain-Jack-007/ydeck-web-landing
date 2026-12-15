@@ -120,6 +120,27 @@ test("learning is the agent's own work: a bar, and no action while it runs", () 
   assert.equal(say(step("learning_done", false, { state: "learning", progress: 400 })).progress, 100);
 });
 
+test("a source nothing was learned from is shown, and reading it again is offered", () => {
+  const failed = say(step("learning_done", false, { sourcesRead: 0, sourcesReading: 0, sourcesFailed: 1, state: "failed", progress: 0 }));
+  assert.deepEqual({ actionable: failed.actionable, said: failed.said }, { actionable: true, said: "It could not learn anything from what you added. Read it again, or add another file." });
+
+  const source = (companyExtraction: { status: string; factCount: number; errorCode: string | null } | null, extra: Record<string, unknown> = {}) => ({
+    state: "ready", extractionStatus: "ready", approvalStatus: "approved", activeState: "active",
+    companyExtraction: companyExtraction ? { ...companyExtraction, completedAt: null } : null, ...extra,
+  }) as unknown as Parameters<typeof knowledgeApi.sourceStatus>[0];
+  const learned = source({ status: "ready", factCount: 7, errorCode: null });
+  const modelFailed = source({ status: "failed", factCount: 0, errorCode: "PROVIDER_UNAVAILABLE" });
+  const nothingFound = source({ status: "ready", factCount: 0, errorCode: null });
+  const noCredits = source({ status: "failed", factCount: 0, errorCode: "CREDITS_EXHAUSTED" });
+  assert.deepEqual(knowledgeApi.sourceStatus(learned), { label: "knowledge.status.inUse", tone: "ok" });
+  assert.deepEqual(knowledgeApi.sourceStatus(modelFailed), { label: "knowledge.status.notLearned", tone: "warn" });
+  assert.deepEqual(knowledgeApi.sourceStatus(nothingFound), { label: "knowledge.status.notLearned", tone: "warn" });
+  assert.deepEqual(knowledgeApi.sourceStatus(noCredits), { label: "knowledge.status.noCredits", tone: "warn" });
+  assert.deepEqual(knowledgeApi.sourceStatus(source({ status: "processing", factCount: 0, errorCode: null })), { label: "knowledge.status.processing", tone: "idle" });
+  assert.deepEqual([learned, modelFailed, nothingFound, noCredits].map(knowledgeApi.needsReadAgain), [false, true, true, false]);
+  assert.equal(knowledgeApi.needsReadAgain(source({ status: "failed", factCount: 0, errorCode: "X" }, { activeState: "disabled" })), false, "a disabled source is not offered");
+});
+
 test("money facts are counted down, and nothing to confirm yet is not an action", () => {
   const eight = say(step("money_facts_confirmed", false, { toConfirm: 8 }));
   assert.deepEqual({ said: eight.said, actionable: eight.actionable, target: eight.target }, { said: "8 to confirm", actionable: true, target: { section: "knowledge", field: "knowledge-confirm" } });

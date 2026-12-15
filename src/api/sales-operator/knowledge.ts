@@ -239,6 +239,14 @@ export function disableKnowledgeSource(workspaceId: string, sourceId: string) {
   );
 }
 
+/** Reads the source again, and learns its facts again if nothing was learned from it. */
+export function reprocessKnowledgeSource(workspaceId: string, sourceId: string) {
+  return apiRequest<KnowledgeSource>(
+    `${basePath(workspaceId)}/${encodeURIComponent(sourceId)}/reprocess`,
+    { method: "POST", body: {} },
+  );
+}
+
 export function deleteKnowledgeSource(workspaceId: string, sourceId: string) {
   return apiRequest<null>(
     `${basePath(workspaceId)}/${encodeURIComponent(sourceId)}`,
@@ -377,6 +385,17 @@ export function isUsableByAgent(source: KnowledgeSource): boolean {
     && source.state === "ready";
 }
 
+/**
+ * A source the agent learned nothing from: learning failed for a reason other than credits, or finished
+ * with no facts. "Read again" is offered for it.
+ */
+export function needsReadAgain(source: Pick<KnowledgeSource, "extractionStatus" | "activeState" | "companyExtraction">): boolean {
+  if (source.activeState !== "active" || source.extractionStatus !== "ready" || !source.companyExtraction) return false;
+  const { status, errorCode, factCount } = source.companyExtraction;
+  if (status === "failed") return errorCode !== "CREDITS_EXHAUSTED";
+  return status === "ready" && factCount === 0;
+}
+
 /** A short status and tone for a source, from the guide's state table. */
 export function sourceStatus(source: KnowledgeSource): { label: MessageKey; tone: "ok" | "warn" | "crit" | "idle" } {
   if (source.state === "failed" || source.extractionStatus === "failed") {
@@ -387,9 +406,12 @@ export function sourceStatus(source: KnowledgeSource): { label: MessageKey; tone
     return { label: "knowledge.status.noCredits", tone: "warn" };
   }
   if (source.activeState !== "active") return { label: "knowledge.status.disabled", tone: "idle" };
-  if (source.extractionStatus === "processing" || source.state === "processing") {
+  if (source.extractionStatus === "processing" || source.state === "processing" || source.companyExtraction?.status === "processing") {
     return { label: "knowledge.status.processing", tone: "idle" };
   }
+  // The text was read, but no fact about the business came out of it: the model failed, or found nothing.
+  // The agent can only quote it word for word, so the owner is told, and offered to read it again.
+  if (needsReadAgain(source)) return { label: "knowledge.status.notLearned", tone: "warn" };
   if (source.approvalStatus === "approved") return { label: "knowledge.status.inUse", tone: "ok" };
   if (source.approvalStatus === "pending_review") return { label: "knowledge.status.needsReview", tone: "warn" };
   return { label: "knowledge.status.draft", tone: "idle" };
