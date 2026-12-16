@@ -47,14 +47,29 @@ export type VoiceAgentSettings = {
   recordingEnabled: boolean;
   /** Missing on servers from before engines could be chosen. */
   speech?: Record<VoiceLanguage, VoiceSpeechChoice>;
+  /** The voice per language, with the engine it belongs to; null keeps the engine's default. Missing on older servers. */
+  voices?: Record<VoiceLanguage, VoiceChoice | null>;
   /** How fast the agent speaks, as a multiple of the voice's normal pace. Missing on servers from before it could be set. */
   speakingSpeed?: number;
   updatedAt: string | null;
 };
 
+/** A voice picked for a language, with the engine it belongs to. */
+export type VoiceChoice = { provider: VoiceSpeechEngine; id: string };
+
+/** The voices one language can use, from the engine that speaks it for the workspace. */
+export type VoiceAgentVoiceList = {
+  language: VoiceLanguage;
+  provider: string;
+  voices: Array<{ id: string; name: string; description: string | null }>;
+  /** The workspace's voice for the language while it belongs to this engine; null means the engine's default. */
+  selected: string | null;
+};
+
 export type VoiceAgentSettingsUpdate = Partial<Pick<VoiceAgentSettings, "agentName" | "defaultRole" | "defaultLanguage" | "extraInstructions">> & {
   greetings?: Partial<Record<VoiceLanguage, string | null>>;
   speech?: Record<VoiceLanguage, VoiceSpeechChoice>;
+  voices?: Partial<Record<VoiceLanguage, VoiceChoice | null>>;
   speakingSpeed?: number;
 };
 
@@ -135,6 +150,10 @@ export function isVoiceAgentAdded(status: Pick<VoiceAgentStatus, "added"> | null
 
 export async function getVoiceAgentSettings(workspaceId: string, signal?: AbortSignal) {
   return (await apiRequest<{ settings: VoiceAgentSettings }>(`${base(workspaceId)}/settings`, { signal })).settings;
+}
+
+export function listVoiceAgentVoices(workspaceId: string, language: VoiceLanguage, signal?: AbortSignal) {
+  return apiRequest<VoiceAgentVoiceList>(`${base(workspaceId)}/voices?language=${encodeURIComponent(language)}`, { signal });
 }
 
 export async function updateVoiceAgentSettings(workspaceId: string, update: VoiceAgentSettingsUpdate) {

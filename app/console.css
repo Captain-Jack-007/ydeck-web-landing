@@ -605,7 +605,15 @@
    viewport directly. Without this the sidebar stops short of the bottom. */
 .console {
   height: 100dvh;
+  /* Only the content panel scrolls. Without this, anything that spills out of the shell lets the whole page
+     scroll past the sidebar and leaves a blank strip under it. */
+  overflow: hidden;
 }
+
+/* Screen-reader-only labels are position: absolute. Without a positioned scroll panel they are placed against the
+   page instead, so a label far down a long page (Voice Agent settings, Sales Agent questions) made the page itself
+   taller than the screen. */
+.console .view { position: relative; }
 
 
 /* A compact "next step" row: one mark, one line of copy, one primary action.

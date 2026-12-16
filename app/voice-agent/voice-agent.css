@@ -286,3 +286,8 @@
 .console .vc-settings + .card { max-width: 880px; margin-top: -60px; margin-bottom: 24px; }
 .console .vc-remove { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .console .vc-remove p { margin: 0; flex: 1 1 320px; }
+
+/* The voice picker: the label with its language switch on one line, the list under it. */
+.console .vc-voice-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.console .vc-voice-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.console .vc-settings select.input { max-width: 420px; }

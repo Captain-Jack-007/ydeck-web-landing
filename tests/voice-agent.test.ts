@@ -312,3 +312,21 @@ test("Voice Agent settings let the team pick how fast the agent speaks, where th
   assert.match(settings, /draft\.speakingSpeed !== null \? \{ speakingSpeed: draft\.speakingSpeed \}/, "older servers never get a field they refuse");
   for (const key of ["voice.settings.speed", "voice.settings.speedHelp"] as const) assert.ok(key in en);
 });
+
+test("Voice Agent settings offer a voice per language from the engine that speaks it, where the server lists them", async () => {
+  const settings = await readFile("components/voice-agent/VoiceSettings.tsx", "utf8");
+  assert.match(settings, /draft\.voices !== null \? \{ voices: draft\.voices \}/, "older servers never get a field they refuse");
+  assert.match(settings, /value\.provider === list\.provider/, "a voice from another engine is not shown as picked");
+  assert.equal(typeof voiceApi.listVoiceAgentVoices, "function");
+  for (const key of ["voice.settings.voice", "voice.settings.voiceDefault", "voice.settings.voiceOnlyOne", "voice.settings.voiceLoadError", "voice.settings.voiceOwnerOnly"] as const) {
+    assert.ok(key in en);
+    assert.ok(key in ru);
+    assert.ok(key in uzLatn);
+  }
+});
+
+test("only the console's content panel scrolls, so a long page never scrolls past the sidebar", async () => {
+  const css = await readFile("app/console.css", "utf8");
+  assert.match(css, /\.console \{\s*height: 100dvh;[\s\S]*?overflow: hidden;/);
+  assert.match(css, /\.console \.view \{ position: relative; \}/, "screen-reader labels stay inside the scroll panel");
+});
