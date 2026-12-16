@@ -958,7 +958,7 @@ export const uzLatn: Dictionary = {
   "channels.disconnect.title": "{account} uzilsinmi?",
   "channels.disconnect.text": "Sales Agent bu akkaunt orqali xabar olish va yuborishni toʻxtatadi, unga saqlangan ruxsat esa oʻchiriladi. Akkaunt kanallar roʻyxatidan olib tashlanadi. Mijozlar, lidlar, suhbatlar, xabarlar va harakatlar jurnali oʻchirilmaydi. Akkauntni istalgan vaqtda qayta ulashingiz mumkin. Javoblarni faqat vaqtincha toʻxtatish uchun «Toʻxtatish» tugmasidan foydalaning.",
   "channels.disconnected.title": "{account} uzildi",
-  "channels.disconnected.text": "Sales Agent endi bu akkauntdan xabar olmaydi. Oldingi suhbatlar va lidlar saqlanadi.
+  "channels.disconnected.text": "Sales Agent endi bu akkauntdan xabar olmaydi. Oldingi suhbatlar va lidlar saqlanadi.",
   "channels.reason.gated": "Instagram bu ish maydoni uchun yoqilmagan",
   "channels.reason.member": "Kanallarni faqat egalar va administratorlar ulay oladi",
   "channels.soon.title": "Tez orada",
