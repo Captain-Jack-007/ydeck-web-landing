@@ -63,6 +63,12 @@ export class PushToTalkRecorder {
     this.recording = true;
   }
 
+  /** What has been recorded so far, at 16 kHz, without stopping: for streaming it while the caller speaks. */
+  samples(): Float32Array {
+    if (!this.recording) return new Float32Array(0);
+    return downsample(this.chunks, this.context?.sampleRate ?? SPEECH_SAMPLE_RATE);
+  }
+
   /** The recording as 16 kHz WAV, and how long it is. */
   stop(): { wav: Blob; seconds: number } {
     this.recording = false;

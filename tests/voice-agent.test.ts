@@ -18,7 +18,8 @@ import { YDeckApiError, clearApiAccessToken } from "@/src/api/client";
 import * as voiceApi from "@/src/api/voice-agent";
 import { en } from "@/src/i18n/dictionaries/en";
 import { microphoneProblem } from "@/src/lib/voice/recorder";
-import { SPEECH_SAMPLE_RATE, base64ToBytes, downsample, encodeWav, level } from "@/src/lib/voice/wav";
+import { SPEECH_SAMPLE_RATE, base64ToBytes, downsample, encodeWav, level, toPcm16 } from "@/src/lib/voice/wav";
+import { LiveUpload } from "@/src/lib/voice/liveUpload";
 import { tabFor } from "@/src/lib/workspace-tabs";
 import { AGENTS, groupAgents, resolveAgentStatus } from "@/src/lib/agents";
 import { ru } from "@/src/i18n/dictionaries/ru";
@@ -383,4 +384,67 @@ test("only the console's content panel scrolls, so a long page never scrolls pas
   const css = await readFile("app/console.css", "utf8");
   assert.match(css, /\.console \{\s*height: 100dvh;[\s\S]*?overflow: hidden;/);
   assert.match(css, /\.console \.view \{ position: relative; \}/, "screen-reader labels stay inside the scroll panel");
+});
+
+/* --- Listening while the caller speaks ----------------------------------------- */
+
+test("streamed pieces are the same bytes the WAV carries after its header", () => {
+  const samples = new Float32Array([0, 0.5, -0.5, 1, -1, 2]);
+  const wav = new Uint8Array(encodeWav(samples));
+  assert.deepEqual(Array.from(toPcm16(samples)), Array.from(wav.subarray(44)));
+});
+
+test("the recording streams in order, one piece at a time, and the session is named with the turn", async () => {
+  let recorded = new Float32Array(1600);
+  const sent: Array<{ offset: number; length: number }> = [];
+  const upload = new LiveUpload({
+    open: async () => "listen-1",
+    send: async (_id, offset, bytes) => { sent.push({ offset, length: bytes.length }); return true; },
+    samples: () => recorded,
+    everyMs: 5,
+  });
+  upload.start();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  recorded = new Float32Array(4000);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(upload.stop(), "listen-1");
+  assert.deepEqual(sent, [{ offset: 0, length: 3200 }, { offset: 3200, length: 4800 }]);
+  assert.equal(upload.sentBytes, 8000);
+});
+
+test("a server without listening, a gone session or a failed piece means the turn sends the whole recording", async () => {
+  const none = new LiveUpload({ open: async () => null, send: async () => true, samples: () => new Float32Array(10), everyMs: 5 });
+  none.start();
+  await new Promise((resolve) => setTimeout(resolve, 15));
+  assert.equal(none.stop(), null);
+
+  const gone = new LiveUpload({ open: async () => "listen-2", send: async () => false, samples: () => new Float32Array(10), everyMs: 5 });
+  gone.start();
+  await new Promise((resolve) => setTimeout(resolve, 15));
+  assert.equal(gone.stop(), null);
+
+  const failing = new LiveUpload({ open: async () => "listen-3", send: async () => { throw new Error("offline"); }, samples: () => new Float32Array(10), everyMs: 5 });
+  failing.start();
+  await new Promise((resolve) => setTimeout(resolve, 15));
+  assert.equal(failing.stop(), null);
+});
+
+test("listening opens at the call's listen address, pieces go as raw audio with their offset, and the turn names the session", async () => {
+  const calls = captureFetch({ listenId: "3f1c2b8e-0000-4000-8000-000000000000", sampleRate: 16000 });
+  assert.equal(await voiceApi.openVoiceTestListening("wsp", "call1", "uz"), "3f1c2b8e-0000-4000-8000-000000000000");
+  assert.equal(calls[0]!.url, "/api/v1/workspaces/wsp/voice-agent/test-calls/call1/listen");
+  assert.equal(calls[0]!.init.method, "POST");
+
+  assert.equal(await voiceApi.sendVoiceTestListeningAudio("wsp", "call1", "abc", 3200, new Uint8Array(10)), true);
+  assert.equal(calls[1]!.url, "/api/v1/workspaces/wsp/voice-agent/test-calls/call1/listen/abc/audio?offset=3200");
+  const body = calls[1]!.init.body as Blob;
+  assert.equal(body.type, "application/octet-stream");
+  assert.equal(body.size, 10);
+
+  const wav = new Blob([encodeWav(new Float32Array(1600))], { type: "audio/wav" });
+  await voiceApi.streamVoiceTestTurn("wsp", "call1", wav, { language: "uz", listenId: "abc", onEvent: () => undefined });
+  assert.equal((calls[2]!.init.body as FormData).get("listenId"), "abc");
+
+  globalThis.fetch = (async () => new Response(JSON.stringify({ error: { code: "VOICE_LISTEN_NOT_FOUND", message: "gone" } }), { status: 404, headers: { "content-type": "application/json" } })) as typeof fetch;
+  assert.equal(await voiceApi.sendVoiceTestListeningAudio("wsp", "call1", "abc", 0, new Uint8Array(2)), false);
 });

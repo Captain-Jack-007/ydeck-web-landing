@@ -48,11 +48,21 @@ export function encodeWav(samples: Float32Array, sampleRate = SPEECH_SAMPLE_RATE
   view.setUint16(34, 16, true);
   write(36, "data");
   view.setUint32(40, samples.length * 2, true);
-  for (let index = 0; index < samples.length; index += 1) {
-    const sample = Math.max(-1, Math.min(1, samples[index]));
-    view.setInt16(44 + index * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
-  }
+  for (let index = 0; index < samples.length; index += 1) view.setInt16(44 + index * 2, toInt16(samples[index]), true);
   return buffer;
+}
+
+function toInt16(value: number): number {
+  const sample = Math.max(-1, Math.min(1, value));
+  return sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+}
+
+/** Float samples as 16-bit little-endian PCM, the same bytes encodeWav puts after its header. */
+export function toPcm16(samples: Float32Array): Uint8Array {
+  const bytes = new Uint8Array(samples.length * 2);
+  const view = new DataView(bytes.buffer);
+  for (let index = 0; index < samples.length; index += 1) view.setInt16(index * 2, toInt16(samples[index]), true);
+  return bytes;
 }
 
 /** Loudness of a chunk, 0..1, for the level meter while recording. */

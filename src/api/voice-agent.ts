@@ -1,4 +1,5 @@
 import { apiRequest, apiStream, YDeckApiError } from "@/src/api/client";
+import { SPEECH_SAMPLE_RATE } from "@/src/lib/voice/wav";
 
 /**
  * Voice Agent: the cloud API for the console's Voice Agent workspace.
@@ -208,11 +209,12 @@ export async function streamVoiceTestTurn(
   workspaceId: string,
   callId: string,
   recording: Blob,
-  options: { language?: VoiceLanguage; signal?: AbortSignal; onEvent: (event: VoiceTestTurnEvent) => void },
+  options: { language?: VoiceLanguage; signal?: AbortSignal; listenId?: string | null; onEvent: (event: VoiceTestTurnEvent) => void },
 ): Promise<VoiceTestTurn> {
   const form = new FormData();
   form.append("audio", recording, "speech.wav");
   if (options.language) form.append("language", options.language);
+  if (options.listenId) form.append("listenId", options.listenId);
   const response = await apiStream(`${base(workspaceId)}/test-calls/${encodeURIComponent(callId)}/turns`, {
     body: form,
     accept: "application/x-ndjson",
@@ -222,6 +224,32 @@ export async function streamVoiceTestTurn(
     return (await response.json()) as VoiceTestTurn;
   }
   return readTurnLines(response.body, options.onEvent);
+}
+
+/**
+ * Opens the server's listening session when the caller presses the button, so the recording can stream to it while
+ * they speak. Null when the server has none (an older server, or live listening off): the turn then works as before.
+ */
+export async function openVoiceTestListening(workspaceId: string, callId: string, language?: VoiceLanguage): Promise<string | null> {
+  const opened = await apiRequest<{ listenId: string | null; sampleRate: number }>(
+    `${base(workspaceId)}/test-calls/${encodeURIComponent(callId)}/listen`,
+    { method: "POST", body: language ? { language } : {} },
+  );
+  return opened.sampleRate === SPEECH_SAMPLE_RATE ? opened.listenId : null;
+}
+
+/** A piece of the recording, as 16 kHz 16-bit PCM from `offset` bytes in. False when the session has ended. */
+export async function sendVoiceTestListeningAudio(workspaceId: string, callId: string, listenId: string, offset: number, bytes: Uint8Array): Promise<boolean> {
+  try {
+    await apiStream(`${base(workspaceId)}/test-calls/${encodeURIComponent(callId)}/listen/${encodeURIComponent(listenId)}/audio?offset=${offset}`, {
+      body: new Blob([bytes as BlobPart], { type: "application/octet-stream" }),
+      accept: "application/json",
+    });
+    return true;
+  } catch (caught) {
+    if (caught instanceof YDeckApiError && caught.status === 404) return false;
+    throw caught;
+  }
 }
 
 type TurnLine = VoiceTestTurnEvent | { type: "done"; turn: VoiceTestTurn } | { type: "error"; error: { code?: string; message?: string; requestId?: string } };
