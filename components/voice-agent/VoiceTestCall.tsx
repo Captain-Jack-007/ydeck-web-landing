@@ -9,6 +9,8 @@ import { formatDuration, formatLatency, LANGUAGE_KEYS, ROLE_KEYS, voiceTestError
 import { YDeckApiError } from "@/src/api/client";
 import {
   endVoiceTestCall,
+  openVoiceTestListening,
+  sendVoiceTestListeningAudio,
   getVoiceAgentSettings,
   startVoiceTestCall,
   streamVoiceTestTurn,
@@ -20,6 +22,7 @@ import {
   type VoiceRoleId,
 } from "@/src/api/voice-agent";
 import type { MessageKey } from "@/src/i18n/keys";
+import { LiveUpload } from "@/src/lib/voice/liveUpload";
 import { ReplyPlayer } from "@/src/lib/voice/player";
 import { PushToTalkRecorder } from "@/src/lib/voice/recorder";
 import { base64ToBytes } from "@/src/lib/voice/wav";
@@ -59,6 +62,7 @@ export function VoiceTestCall() {
   const playingUrl = useRef<string | null>(null);
   const replyPlayer = useRef<ReplyPlayer | null>(null);
   const turnRequest = useRef<AbortController | null>(null);
+  const upload = useRef<LiveUpload | null>(null);
   const startedAt = useRef<number>(0);
   const lineId = useRef(0);
   const phaseRef = useRef<Phase>("setup");
@@ -114,6 +118,7 @@ export function VoiceTestCall() {
 
   // Hang up when leaving the page, so the microphone light goes off and the call is closed.
   useEffect(() => () => {
+    upload.current?.stop();
     turnRequest.current?.abort();
     stopPlayback();
     void replyPlayer.current?.close();
@@ -157,11 +162,26 @@ export function VoiceTestCall() {
     } catch (caught) {
       setProblem(voiceTestErrorKey(caught));
       setPhase("ready");
+      return;
+    }
+    // The recording streams to the server while the caller speaks, so the text is ready soon after they let go.
+    upload.current?.stop();
+    if (workspaceId) {
+      const mic = recorder.current;
+      const streaming = new LiveUpload({
+        open: () => openVoiceTestListening(workspaceId, callId, language).catch(() => null),
+        send: (listenId, offset, bytes) => sendVoiceTestListeningAudio(workspaceId, callId, listenId, offset, bytes),
+        samples: () => mic.samples(),
+      });
+      upload.current = streaming;
+      streaming.start();
     }
   };
 
   async function release() {
     if (phaseRef.current !== "recording" || !recorder.current || !workspaceId || !callId) return;
+    const listenId = upload.current?.stop() ?? null;
+    upload.current = null;
     const { wav, seconds } = recorder.current.stop();
     if (seconds < 0.35) {
       setProblem("voice.test.error.tooShort");
@@ -182,6 +202,7 @@ export function VoiceTestCall() {
     try {
       const turn = await streamVoiceTestTurn(workspaceId, callId, wav, {
         language,
+        listenId,
         signal: request.signal,
         onEvent: (event) => {
           if (request.signal.aborted) return;
@@ -223,6 +244,8 @@ export function VoiceTestCall() {
   }
 
   async function hangUp(tellServer = true) {
+    upload.current?.stop();
+    upload.current = null;
     turnRequest.current?.abort();
     turnRequest.current = null;
     stopPlayback();

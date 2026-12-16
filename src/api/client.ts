@@ -305,7 +305,7 @@ export async function apiRequest<T>(
  */
 export async function apiStream(
   path: string,
-  options: { method?: string; body?: FormData; accept: string; signal?: AbortSignal },
+  options: { method?: string; body?: FormData | Blob; accept: string; signal?: AbortSignal },
 ): Promise<Response> {
   const method = options.method ?? "POST";
   const send = (token: string | null) => {
