@@ -144,6 +144,60 @@ test("a spoken turn is uploaded as a file with its language", async () => {
   assert.equal(form.get("language"), "uz");
 });
 
+test("a streamed turn passes on the transcript and each spoken sentence as they arrive", async () => {
+  const calls: Array<{ url: string; init: RequestInit }> = [];
+  const lines = [
+    { type: "heard", transcript: "Narxi qancha?" },
+    { type: "audio", index: 0, text: "Tonnasi uch million.", audio: { mimeType: "audio/wav", base64: "UklGRg==", durationSeconds: 1 } },
+    { type: "audio", index: 1, text: "Yana savol bormi?", audio: { mimeType: "audio/wav", base64: "UklGRg==", durationSeconds: 1 } },
+    { type: "done", turn: { callId: "call1", heard: true, transcript: "Narxi qancha?", reply: "Tonnasi uch million. Yana savol bormi?", language: "uz", audio: null, timings: { listenMs: 600, thinkMs: 900, speakMs: 300, firstAudioMs: 1900, totalMs: 2300 } } },
+  ].map((line) => `${JSON.stringify(line)}\n`).join("");
+  globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(url), init: init ?? {} });
+    const bytes = new TextEncoder().encode(lines);
+    // Split mid-line, as the network can.
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes.slice(0, 37));
+        controller.enqueue(bytes.slice(37));
+        controller.close();
+      },
+    });
+    return new Response(body, { status: 200, headers: { "Content-Type": "application/x-ndjson; charset=utf-8" } });
+  }) as typeof fetch;
+  const events: string[] = [];
+  const wav = new Blob([encodeWav(new Float32Array(1600))], { type: "audio/wav" });
+  const turn = await voiceApi.streamVoiceTestTurn("wsp", "call1", wav, {
+    language: "uz",
+    onEvent: (event) => events.push(event.type === "heard" ? `heard ${event.transcript}` : `audio ${event.index}`),
+  });
+  assert.deepEqual(events, ["heard Narxi qancha?", "audio 0", "audio 1"]);
+  assert.equal(turn.reply, "Tonnasi uch million. Yana savol bormi?");
+  assert.equal(voiceApi.turnLatencyMs(turn), 1900, "latency is how long until the agent started speaking");
+  assert.equal(new Headers(calls[0]!.init.headers).get("Accept"), "application/x-ndjson");
+  assert.ok(calls[0]!.init.body instanceof FormData);
+});
+
+test("a streamed turn that fails partway is an error, and an older server's whole answer still works", async () => {
+  const failing = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(`${JSON.stringify({ type: "heard", transcript: "Salom" })}\n${JSON.stringify({ type: "error", error: { code: "VOICE_SPEECH_UNAVAILABLE", message: "No answer" } })}\n`));
+      controller.close();
+    },
+  });
+  await assert.rejects(voiceApi.readTurnLines(failing, () => undefined), (error: unknown) => error instanceof YDeckApiError && error.code === "VOICE_SPEECH_UNAVAILABLE");
+
+  const cut = new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(new TextEncoder().encode(`${JSON.stringify({ type: "heard", transcript: "Salom" })}\n`)); controller.close(); } });
+  await assert.rejects(voiceApi.readTurnLines(cut, () => undefined), (error: unknown) => error instanceof YDeckApiError);
+
+  globalThis.fetch = (async () => new Response(JSON.stringify({ callId: "c", heard: true, transcript: "Salom", reply: "Salom!", language: "uz", audio: { mimeType: "audio/wav", base64: "UklGRg==", durationSeconds: 1 }, timings: { listenMs: 1000, thinkMs: 2000, speakMs: 1500 } }), { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+  const events: unknown[] = [];
+  const turn = await voiceApi.streamVoiceTestTurn("wsp", "c", new Blob([]), { onEvent: (event) => events.push(event) });
+  assert.equal(turn.audio?.base64, "UklGRg==");
+  assert.deepEqual(events, []);
+  assert.equal(voiceApi.turnLatencyMs(turn), 4500);
+});
+
 test("a server without Voice Agent reads as unavailable, not as a failure to retry", () => {
   assert.equal(voiceApi.isVoiceAgentUnavailable("NOT_FOUND", 404), true);
   assert.equal(voiceApi.isVoiceAgentUnavailable("FORBIDDEN", 403), true);

@@ -1,4 +1,4 @@
-import { apiRequest } from "@/src/api/client";
+import { apiRequest, apiStream, YDeckApiError } from "@/src/api/client";
 
 /**
  * Voice Agent: the cloud API for the console's Voice Agent workspace.
@@ -122,8 +122,20 @@ export type VoiceTestTurn = {
   reply: string | null;
   language: VoiceLanguage;
   audio: VoiceAudio | null;
-  timings: { listenMs: number; thinkMs: number; speakMs: number };
+  /** firstAudioMs and totalMs come from servers that speak the reply sentence by sentence. */
+  timings: { listenMs: number; thinkMs: number; speakMs: number; firstAudioMs?: number; totalMs?: number };
 };
+
+/** What a streamed turn sends while it runs: the transcript, then each spoken sentence as soon as it is ready. */
+export type VoiceTestTurnEvent =
+  | { type: "heard"; transcript: string }
+  | { type: "audio"; index: number; text: string; audio: VoiceAudio };
+
+/** How long the caller waited for the agent to start speaking. */
+export function turnLatencyMs(turn: Pick<VoiceTestTurn, "timings">): number {
+  const { firstAudioMs, listenMs, thinkMs, speakMs } = turn.timings;
+  return typeof firstAudioMs === "number" ? firstAudioMs : listenMs + thinkMs + speakMs;
+}
 
 function base(workspaceId: string) {
   return `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/voice-agent`;
@@ -186,6 +198,64 @@ export function sendVoiceTestTurn(workspaceId: string, callId: string, recording
   form.append("audio", recording, "speech.wav");
   if (options.language) form.append("language", options.language);
   return apiRequest<VoiceTestTurn>(`${base(workspaceId)}/test-calls/${encodeURIComponent(callId)}/turns`, { method: "POST", body: form, signal: options.signal });
+}
+
+/**
+ * One turn, with the reply played as it is made: `onEvent` gets the transcript and then each sentence's audio as
+ * soon as the server has it. A server that does not stream answers with the whole turn at once, audio included.
+ */
+export async function streamVoiceTestTurn(
+  workspaceId: string,
+  callId: string,
+  recording: Blob,
+  options: { language?: VoiceLanguage; signal?: AbortSignal; onEvent: (event: VoiceTestTurnEvent) => void },
+): Promise<VoiceTestTurn> {
+  const form = new FormData();
+  form.append("audio", recording, "speech.wav");
+  if (options.language) form.append("language", options.language);
+  const response = await apiStream(`${base(workspaceId)}/test-calls/${encodeURIComponent(callId)}/turns`, {
+    body: form,
+    accept: "application/x-ndjson",
+    signal: options.signal,
+  });
+  if (!(response.headers.get("content-type") ?? "").includes("ndjson") || !response.body) {
+    return (await response.json()) as VoiceTestTurn;
+  }
+  return readTurnLines(response.body, options.onEvent);
+}
+
+type TurnLine = VoiceTestTurnEvent | { type: "done"; turn: VoiceTestTurn } | { type: "error"; error: { code?: string; message?: string; requestId?: string } };
+
+/** Reads the server's lines in order, passing events on, until the turn is done or failed. */
+export async function readTurnLines(body: ReadableStream<Uint8Array>, onEvent: (event: VoiceTestTurnEvent) => void): Promise<VoiceTestTurn> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const handle = (raw: string): VoiceTestTurn | null => {
+    if (!raw.trim()) return null;
+    const line = JSON.parse(raw) as TurnLine;
+    if (line.type === "done") return line.turn;
+    if (line.type === "error") {
+      throw new YDeckApiError({ code: line.error.code ?? "INTERNAL", message: line.error.message ?? "Something went wrong. Please try again.", status: 502, requestId: line.error.requestId ?? null });
+    }
+    onEvent(line);
+    return null;
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+    let newline = buffer.indexOf("\n");
+    while (newline >= 0) {
+      const turn = handle(buffer.slice(0, newline));
+      buffer = buffer.slice(newline + 1);
+      if (turn) { void reader.cancel().catch(() => undefined); return turn; }
+      newline = buffer.indexOf("\n");
+    }
+    if (done) break;
+  }
+  const last = handle(buffer);
+  if (last) return last;
+  throw new YDeckApiError({ code: "VOICE_SPEECH_UNAVAILABLE", message: "The answer stopped before it finished.", status: 502 });
 }
 
 export function endVoiceTestCall(workspaceId: string, callId: string) {
