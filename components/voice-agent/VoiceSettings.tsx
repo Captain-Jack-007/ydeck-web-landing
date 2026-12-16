@@ -5,16 +5,19 @@ import { Icon } from "@/components/console/IconSprite";
 import { CardSkeleton, Loading } from "@/components/console/Skeleton";
 import { RemoveVoiceAgent } from "@/components/voice-agent/AddVoiceAgent";
 import { useVoiceAgent } from "@/components/voice-agent/VoiceAgentProvider";
-import { ENGINE_KEYS, engineKey, LANGUAGE_KEYS, ROLE_KEYS } from "@/components/voice-agent/words";
+import { ENGINE_KEYS, engineKey, formatVoiceSpeed, LANGUAGE_KEYS, ROLE_KEYS, voiceSpeedOptions } from "@/components/voice-agent/words";
 import { getHumanErrorMessage } from "@/src/api/client";
 import {
   getVoiceAgentSettings,
+  listVoiceAgentVoices,
   updateVoiceAgentSettings,
   VOICE_LANGUAGES,
   VOICE_ROLES,
   VOICE_SPEECH_ENGINES,
   type VoiceAgentSettings,
   type VoiceAgentStatus,
+  type VoiceAgentVoiceList,
+  type VoiceChoice,
   type VoiceLanguage,
   type VoiceSpeechChoice,
   type VoiceSpeechEngine,
@@ -29,7 +32,13 @@ type Draft = {
   greetings: Record<VoiceLanguage, string>;
   extraInstructions: string;
   speech: Record<VoiceLanguage, VoiceSpeechChoice>;
+  /** Null on servers that cannot set it yet. */
+  speakingSpeed: number | null;
+  /** Null on servers that cannot set voices yet. */
+  voices: Record<VoiceLanguage, VoiceChoice | null> | null;
 };
+
+type VoiceListState = { state: "loading" } | { state: "ready"; list: VoiceAgentVoiceList } | { state: "error" };
 
 type SpeechService = keyof VoiceSpeechChoice;
 const NO_CHOICE: VoiceSpeechChoice = { listen: null, speak: null };
@@ -42,6 +51,8 @@ function toDraft(settings: VoiceAgentSettings): Draft {
     defaultLanguage: settings.defaultLanguage,
     greetings: { uz: settings.greetings.uz ?? "", ru: settings.greetings.ru ?? "", en: settings.greetings.en ?? "" },
     extraInstructions: settings.extraInstructions ?? "",
+    speakingSpeed: typeof settings.speakingSpeed === "number" ? settings.speakingSpeed : null,
+    voices: settings.voices ? { uz: settings.voices.uz ?? null, ru: settings.voices.ru ?? null, en: settings.voices.en ?? null } : null,
     speech: {
       uz: settings.speech?.uz ?? NO_CHOICE,
       ru: settings.speech?.ru ?? NO_CHOICE,
@@ -61,7 +72,7 @@ export function VoiceSettings() {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const workspaceId = workspace?.id ?? null;
-  const { status, reload } = useVoiceAgent();
+  const { status, reload, canManage } = useVoiceAgent();
   const [saved, setSaved] = useState<VoiceAgentSettings | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [load, setLoad] = useState<"loading" | "ready" | "error">("loading");
@@ -69,16 +80,32 @@ export function VoiceSettings() {
   const [message, setMessage] = useState<{ tone: "ok" | "crit"; text: string } | null>(null);
   const [greetingLanguage, setGreetingLanguage] = useState<VoiceLanguage>("uz");
   const [attempt, setAttempt] = useState(0);
+  const [voiceLanguage, setVoiceLanguage] = useState<VoiceLanguage>("uz");
+  const [voiceLists, setVoiceLists] = useState<Partial<Record<VoiceLanguage, VoiceListState>>>({});
+  const [voiceAttempt, setVoiceAttempt] = useState(0);
 
   useEffect(() => {
     if (!workspaceId) return;
     const controller = new AbortController();
     setLoad("loading");
     getVoiceAgentSettings(workspaceId, controller.signal)
-      .then((settings) => { setSaved(settings); setDraft(toDraft(settings)); setGreetingLanguage(settings.defaultLanguage); setLoad("ready"); })
+      .then((settings) => { setSaved(settings); setDraft(toDraft(settings)); setGreetingLanguage(settings.defaultLanguage); setVoiceLanguage(settings.defaultLanguage); setLoad("ready"); })
       .catch(() => { if (!controller.signal.aborted) setLoad("error"); });
     return () => controller.abort();
   }, [workspaceId, attempt]);
+
+  // The voices a language can use come from the engine that speaks it, so the list is asked for per language and
+  // asked again after a save (the engine may have changed).
+  const voicesSupported = Boolean(saved?.voices) && canManage;
+  useEffect(() => {
+    if (!workspaceId || !voicesSupported) return;
+    const controller = new AbortController();
+    setVoiceLists((current) => ({ ...current, [voiceLanguage]: { state: "loading" } }));
+    listVoiceAgentVoices(workspaceId, voiceLanguage, controller.signal)
+      .then((list) => setVoiceLists((current) => ({ ...current, [voiceLanguage]: { state: "ready", list } })))
+      .catch(() => { if (!controller.signal.aborted) setVoiceLists((current) => ({ ...current, [voiceLanguage]: { state: "error" } })); });
+    return () => controller.abort();
+  }, [workspaceId, voicesSupported, voiceLanguage, voiceAttempt, saved?.updatedAt]);
 
   const dirty = useMemo(() => Boolean(saved && draft && JSON.stringify(toDraft(saved)) !== JSON.stringify(draft)), [saved, draft]);
 
@@ -102,6 +129,8 @@ export function VoiceSettings() {
         extraInstructions: draft.extraInstructions.trim() || null,
         // Older servers refuse fields they do not know, so the engine choice goes only where it came from.
         ...(saved?.speech ? { speech: draft.speech } : {}),
+        ...(draft.speakingSpeed !== null ? { speakingSpeed: draft.speakingSpeed } : {}),
+        ...(draft.voices !== null ? { voices: draft.voices } : {}),
       });
       setSaved(next);
       setDraft(toDraft(next));
@@ -143,6 +172,44 @@ export function VoiceSettings() {
           </div>
         </div>
       </section>
+
+      {draft.voices !== null || draft.speakingSpeed !== null ? (
+        <section className="card" aria-labelledby="vc-voice-title">
+          <div className="card-h">
+            <h2 id="vc-voice-title">{t("voice.settings.voice")}</h2>
+            <span className="sub">{t("voice.settings.voiceSub")}</span>
+          </div>
+          <div className="card-b form">
+            {draft.voices !== null ? (
+              <div className="field">
+                <div className="vc-voice-head">
+                  <label htmlFor="vc-voice">{t("voice.settings.voiceLabel", { language: t(LANGUAGE_KEYS[voiceLanguage]) })}</label>
+                  <span className="seg" role="group" aria-label={t("voice.settings.voiceLanguage")}>
+                    {VOICE_LANGUAGES.map((language) => <button key={language} type="button" aria-pressed={voiceLanguage === language} onClick={() => setVoiceLanguage(language)}>{t(LANGUAGE_KEYS[language])}</button>)}
+                  </span>
+                </div>
+                <VoicePicker
+                  state={voicesSupported ? voiceLists[voiceLanguage] ?? { state: "loading" } : null}
+                  value={draft.voices[voiceLanguage]}
+                  onChange={(choice) => set("voices", { ...(draft.voices ?? { uz: null, ru: null, en: null }), [voiceLanguage]: choice })}
+                  onRetry={() => setVoiceAttempt((value) => value + 1)}
+                />
+              </div>
+            ) : null}
+            {draft.speakingSpeed !== null ? (
+              <div className="field">
+                <span className="lbl" id="vc-speed">{t("voice.settings.speed")}</span>
+                <div className="seg" role="group" aria-labelledby="vc-speed">
+                  {voiceSpeedOptions(saved?.speakingSpeed).map((speed) => (
+                    <button key={speed} type="button" className="tnum" aria-pressed={draft.speakingSpeed === speed} onClick={() => set("speakingSpeed", speed)}>{formatVoiceSpeed(speed)}</button>
+                  ))}
+                </div>
+                <small>{t("voice.settings.speedHelp")}</small>
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       <section className="card">
         <div className="card-h">
@@ -241,6 +308,52 @@ export function VoiceSettings() {
       </div>
     </form>
     <RemoveVoiceAgent />
+    </>
+  );
+}
+
+/** One language's voice: the engine's default, or one of the voices that engine lists. */
+function VoicePicker({ state, value, onChange, onRetry }: {
+  state: VoiceListState | null;
+  value: VoiceChoice | null;
+  onChange: (choice: VoiceChoice | null) => void;
+  onRetry: () => void;
+}) {
+  const { t } = useI18n();
+  if (state === null) return <small>{t("voice.settings.voiceOwnerOnly")}</small>;
+  if (state.state === "error") {
+    return (
+      <div className="vc-voice-note">
+        <small className="vc-engines__warn">{t("voice.settings.voiceLoadError")}</small>
+        <button type="button" className="btn sm ghost" onClick={onRetry}>{t("common.tryAgain")}</button>
+      </div>
+    );
+  }
+  const list = state.state === "ready" ? state.list : null;
+  const current = value && list && value.provider === list.provider ? value.id : "";
+  const known = list?.voices.some((voice) => voice.id === current) ?? false;
+  const picked = list?.voices.find((voice) => voice.id === current) ?? null;
+  return (
+    <>
+      <select
+        id="vc-voice"
+        className="input"
+        value={current}
+        disabled={!list || list.voices.length === 0}
+        onChange={(event) => {
+          const id = event.target.value;
+          onChange(id && list ? { provider: list.provider as VoiceChoice["provider"], id } : null);
+        }}
+      >
+        <option value="">{list ? t("voice.settings.voiceDefault") : t("common.loading")}</option>
+        {current && !known ? <option value={current}>{current}</option> : null}
+        {list?.voices.map((voice) => <option key={voice.id} value={voice.id}>{voice.name}</option>)}
+      </select>
+      <small>
+        {list && list.voices.length === 0
+          ? t("voice.settings.voiceOnlyOne")
+          : picked?.description || t("voice.settings.voiceHelp")}
+      </small>
     </>
   );
 }
