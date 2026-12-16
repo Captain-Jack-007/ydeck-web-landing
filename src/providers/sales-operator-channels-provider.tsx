@@ -6,6 +6,7 @@ import type { InstagramAsset, SalesChannelConnection } from "@/src/api/sales-ope
 import {
   buildInstagramReturnUrl,
   isKnownConnection,
+  liveChannelConnections,
   safeSalesOperatorError,
   safeSalesOperatorErrorCode,
   sanitizeInstagramAssets,
@@ -118,7 +119,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     try {
       const response = await salesOperatorApi.listChannelConnections(workspaceId, controller.signal);
       if (requestVersion.current !== version || currentWorkspaceIdRef.current !== workspaceId) return;
-      setConnections(response.connections);
+      setConnections(liveChannelConnections(response.connections));
       setConnectionsWorkspaceId(workspaceId);
       setStatus("ready");
     } catch (loadError) {
@@ -346,7 +347,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
         ]);
         if (currentWorkspaceIdRef.current !== workspaceId || !instagramEnabledRef.current) return null;
         const connected = resolveConnectedInstagramChannel(channelResponse.connections, selectedIds);
-        setConnections(channelResponse.connections);
+        setConnections(liveChannelConnections(channelResponse.connections));
         setConnectionsWorkspaceId(workspaceId);
         setStatus("ready");
         if (!connected) {
