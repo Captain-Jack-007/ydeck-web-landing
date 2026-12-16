@@ -10,8 +10,9 @@ import { YDeckApiError } from "@/src/api/client";
 import {
   endVoiceTestCall,
   getVoiceAgentSettings,
-  sendVoiceTestTurn,
   startVoiceTestCall,
+  streamVoiceTestTurn,
+  turnLatencyMs,
   VOICE_LANGUAGES,
   VOICE_ROLES,
   type VoiceAudio,
@@ -19,6 +20,7 @@ import {
   type VoiceRoleId,
 } from "@/src/api/voice-agent";
 import type { MessageKey } from "@/src/i18n/keys";
+import { ReplyPlayer } from "@/src/lib/voice/player";
 import { PushToTalkRecorder } from "@/src/lib/voice/recorder";
 import { base64ToBytes } from "@/src/lib/voice/wav";
 import { useI18n } from "@/src/providers/i18n-provider";
@@ -55,6 +57,8 @@ export function VoiceTestCall() {
   const recorder = useRef<PushToTalkRecorder | null>(null);
   const player = useRef<HTMLAudioElement | null>(null);
   const playingUrl = useRef<string | null>(null);
+  const replyPlayer = useRef<ReplyPlayer | null>(null);
+  const turnRequest = useRef<AbortController | null>(null);
   const startedAt = useRef<number>(0);
   const lineId = useRef(0);
   const phaseRef = useRef<Phase>("setup");
@@ -85,6 +89,7 @@ export function VoiceTestCall() {
   }, []);
 
   const stopPlayback = useCallback(() => {
+    replyPlayer.current?.stop();
     player.current?.pause();
     if (playingUrl.current) URL.revokeObjectURL(playingUrl.current);
     playingUrl.current = null;
@@ -109,7 +114,9 @@ export function VoiceTestCall() {
 
   // Hang up when leaving the page, so the microphone light goes off and the call is closed.
   useEffect(() => () => {
+    turnRequest.current?.abort();
     stopPlayback();
+    void replyPlayer.current?.close();
     void recorder.current?.close();
   }, [stopPlayback]);
 
@@ -139,7 +146,9 @@ export function VoiceTestCall() {
   const press = async () => {
     if (!recorder.current || !callId) return;
     if (phaseRef.current !== "ready" && phaseRef.current !== "speaking") return;
-    // Speaking over the agent stops it, as on a real call.
+    // Speaking over the agent stops it, as on a real call, and drops the rest of its answer.
+    turnRequest.current?.abort();
+    turnRequest.current = null;
     stopPlayback();
     setProblem(null);
     setPhase("recording");
@@ -160,17 +169,53 @@ export function VoiceTestCall() {
       return;
     }
     setPhase("thinking");
+    // The reply plays sentence by sentence as the server makes it, from the first sentence on.
+    const request = new AbortController();
+    turnRequest.current = request;
+    const live = ReplyPlayer.supported() ? (replyPlayer.current ??= new ReplyPlayer(() => {
+      // Only a reply that played to its end gets here (talking over it stops it first).
+      if (phaseRef.current === "speaking" || phaseRef.current === "thinking") { phaseRef.current = "ready"; setPhase("ready"); }
+    })) : null;
+    live?.start();
+    let shownCaller = false;
+    let clips = 0;
     try {
-      const turn = await sendVoiceTestTurn(workspaceId, callId, wav, { language });
+      const turn = await streamVoiceTestTurn(workspaceId, callId, wav, {
+        language,
+        signal: request.signal,
+        onEvent: (event) => {
+          if (request.signal.aborted) return;
+          if (event.type === "heard") {
+            add({ speaker: "caller", text: event.transcript });
+            shownCaller = true;
+            return;
+          }
+          if (!live) return;
+          clips += 1;
+          live.add(base64ToBytes(event.audio.base64));
+          if (phaseRef.current === "thinking") setPhase("speaking");
+        },
+      });
+      if (request.signal.aborted) return;
+      turnRequest.current = null;
       if (!turn.heard) {
         add({ speaker: "note", text: t("voice.test.notHeard") });
         setPhase("ready");
         return;
       }
-      add({ speaker: "caller", text: turn.transcript });
-      if (turn.reply) add({ speaker: "agent", text: turn.reply, latencyMs: turn.timings.listenMs + turn.timings.thinkMs + turn.timings.speakMs });
-      await play(turn.audio);
+      if (!shownCaller) add({ speaker: "caller", text: turn.transcript });
+      if (turn.reply) add({ speaker: "agent", text: turn.reply, latencyMs: turnLatencyMs(turn) });
+      if (turn.audio || !clips || !live) {
+        // A server that sends the whole answer at once, or a browser that cannot play the pieces.
+        await play(turn.audio);
+        return;
+      }
+      setPhase("speaking");
+      live.finish();
     } catch (caught) {
+      if (request.signal.aborted) return;
+      turnRequest.current = null;
+      live?.stop();
       setProblem(voiceTestErrorKey(caught));
       if (caught instanceof YDeckApiError && caught.code === "VOICE_TEST_CALL_NOT_FOUND") { await hangUp(false); return; }
       setPhase("ready");
@@ -178,6 +223,8 @@ export function VoiceTestCall() {
   }
 
   async function hangUp(tellServer = true) {
+    turnRequest.current?.abort();
+    turnRequest.current = null;
     stopPlayback();
     await recorder.current?.close();
     recorder.current = null;
