@@ -1684,6 +1684,8 @@ export const uzLatn: Dictionary = {
   "voice.settings.roleHelp": "Raqam yoki vidjetning oʻz roli boʻlmasa ishlatiladi.",
   "voice.settings.language": "Standart til",
   "voice.settings.languageHelp": "Agent qoʻngʻiroq qiluvchilar bilan shu tilda salomlashadi.",
+  "voice.settings.speed": "Nutq tezligi",
+  "voice.settings.speedHelp": "1× — ovozning oddiy surʼati. 1.2× biroz tezroq va standart qiymat.",
   "voice.settings.greeting": "Salomlashish",
   "voice.settings.greetingLanguage": "Salomlashish tili",
   "voice.settings.greetingLabel": "Salomlashish ({language})",

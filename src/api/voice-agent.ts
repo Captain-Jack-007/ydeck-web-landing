@@ -47,12 +47,15 @@ export type VoiceAgentSettings = {
   recordingEnabled: boolean;
   /** Missing on servers from before engines could be chosen. */
   speech?: Record<VoiceLanguage, VoiceSpeechChoice>;
+  /** How fast the agent speaks, as a multiple of the voice's normal pace. Missing on servers from before it could be set. */
+  speakingSpeed?: number;
   updatedAt: string | null;
 };
 
 export type VoiceAgentSettingsUpdate = Partial<Pick<VoiceAgentSettings, "agentName" | "defaultRole" | "defaultLanguage" | "extraInstructions">> & {
   greetings?: Partial<Record<VoiceLanguage, string | null>>;
   speech?: Record<VoiceLanguage, VoiceSpeechChoice>;
+  speakingSpeed?: number;
 };
 
 export type VoiceCall = {

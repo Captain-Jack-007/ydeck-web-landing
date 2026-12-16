@@ -300,3 +300,15 @@ test("the Voice Agent workspace offers to add it, and the console keeps one stat
   const settings = await readFile("components/voice-agent/VoiceSettings.tsx", "utf8");
   assert.match(settings, /<RemoveVoiceAgent \/>/);
 });
+
+test("Voice Agent settings let the team pick how fast the agent speaks, where the server can set it", async () => {
+  const words = await import("@/components/voice-agent/words");
+  assert.equal(words.DEFAULT_VOICE_SPEED, 1.2);
+  assert.deepEqual(words.voiceSpeedOptions(null), [0.9, 1, 1.1, 1.2, 1.3, 1.4]);
+  assert.deepEqual(words.voiceSpeedOptions(1.25), [0.9, 1, 1.1, 1.2, 1.25, 1.3, 1.4]);
+  assert.equal(words.formatVoiceSpeed(1.2), "1.2×");
+  assert.equal(words.formatVoiceSpeed(1), "1×");
+  const settings = await readFile("components/voice-agent/VoiceSettings.tsx", "utf8");
+  assert.match(settings, /draft\.speakingSpeed !== null \? \{ speakingSpeed: draft\.speakingSpeed \}/, "older servers never get a field they refuse");
+  for (const key of ["voice.settings.speed", "voice.settings.speedHelp"] as const) assert.ok(key in en);
+});

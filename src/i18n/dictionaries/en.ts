@@ -1692,6 +1692,8 @@ export const en = {
   "voice.settings.roleHelp": "Used when a number or widget has no role of its own.",
   "voice.settings.language": "Default language",
   "voice.settings.languageHelp": "The language Voice Agent greets callers in.",
+  "voice.settings.speed": "Speaking speed",
+  "voice.settings.speedHelp": "1× is the voice's normal pace. 1.2× is a little faster and is the default.",
   "voice.settings.greeting": "Greeting",
   "voice.settings.greetingLanguage": "Greeting language",
   "voice.settings.greetingLabel": "Greeting in {language}",

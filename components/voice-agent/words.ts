@@ -104,3 +104,19 @@ export function addVoiceAgentErrorKey(code: string | null): MessageKey | null {
   if (code === "FORBIDDEN" || code === "HTTP_403") return "voiceAdd.error.owner";
   return "voiceAdd.error.generic";
 }
+
+/** Speaking speeds the settings offer, as multiples of the voice's normal pace. The server's default is 1.2. */
+export const VOICE_SPEEDS = [0.9, 1, 1.1, 1.2, 1.3, 1.4] as const;
+export const DEFAULT_VOICE_SPEED = 1.2;
+
+/** The speeds to show: the usual ones, plus the saved one if it is set to something else. */
+export function voiceSpeedOptions(saved: number | null | undefined): number[] {
+  const options: number[] = [...VOICE_SPEEDS];
+  if (typeof saved === "number" && !options.some((speed) => Math.abs(speed - saved) < 0.001)) options.push(saved);
+  return options.sort((a, b) => a - b);
+}
+
+/** A speed as people read it, like 1.2×. */
+export function formatVoiceSpeed(speed: number): string {
+  return `${Number(speed.toFixed(2))}×`;
+}

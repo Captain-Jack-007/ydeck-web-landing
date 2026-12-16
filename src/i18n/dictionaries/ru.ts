@@ -1794,6 +1794,8 @@ export const ru: Dictionary = {
   "voice.settings.roleHelp": "Используется, если у номера или виджета нет своей роли.",
   "voice.settings.language": "Язык по умолчанию",
   "voice.settings.languageHelp": "Язык, на котором агент приветствует звонящих.",
+  "voice.settings.speed": "Скорость речи",
+  "voice.settings.speedHelp": "1× — обычный темп голоса. 1.2× немного быстрее, это значение по умолчанию.",
   "voice.settings.greeting": "Приветствие",
   "voice.settings.greetingLanguage": "Язык приветствия",
   "voice.settings.greetingLabel": "Приветствие ({language})",

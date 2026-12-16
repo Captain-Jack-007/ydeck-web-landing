@@ -5,7 +5,7 @@ import { Icon } from "@/components/console/IconSprite";
 import { CardSkeleton, Loading } from "@/components/console/Skeleton";
 import { RemoveVoiceAgent } from "@/components/voice-agent/AddVoiceAgent";
 import { useVoiceAgent } from "@/components/voice-agent/VoiceAgentProvider";
-import { ENGINE_KEYS, engineKey, LANGUAGE_KEYS, ROLE_KEYS } from "@/components/voice-agent/words";
+import { ENGINE_KEYS, engineKey, formatVoiceSpeed, LANGUAGE_KEYS, ROLE_KEYS, voiceSpeedOptions } from "@/components/voice-agent/words";
 import { getHumanErrorMessage } from "@/src/api/client";
 import {
   getVoiceAgentSettings,
@@ -29,6 +29,8 @@ type Draft = {
   greetings: Record<VoiceLanguage, string>;
   extraInstructions: string;
   speech: Record<VoiceLanguage, VoiceSpeechChoice>;
+  /** Null on servers that cannot set it yet. */
+  speakingSpeed: number | null;
 };
 
 type SpeechService = keyof VoiceSpeechChoice;
@@ -42,6 +44,7 @@ function toDraft(settings: VoiceAgentSettings): Draft {
     defaultLanguage: settings.defaultLanguage,
     greetings: { uz: settings.greetings.uz ?? "", ru: settings.greetings.ru ?? "", en: settings.greetings.en ?? "" },
     extraInstructions: settings.extraInstructions ?? "",
+    speakingSpeed: typeof settings.speakingSpeed === "number" ? settings.speakingSpeed : null,
     speech: {
       uz: settings.speech?.uz ?? NO_CHOICE,
       ru: settings.speech?.ru ?? NO_CHOICE,
@@ -102,6 +105,7 @@ export function VoiceSettings() {
         extraInstructions: draft.extraInstructions.trim() || null,
         // Older servers refuse fields they do not know, so the engine choice goes only where it came from.
         ...(saved?.speech ? { speech: draft.speech } : {}),
+        ...(draft.speakingSpeed !== null ? { speakingSpeed: draft.speakingSpeed } : {}),
       });
       setSaved(next);
       setDraft(toDraft(next));
@@ -141,6 +145,17 @@ export function VoiceSettings() {
               <small>{t("voice.settings.languageHelp")}</small>
             </div>
           </div>
+          {draft.speakingSpeed !== null ? (
+            <div className="field">
+              <span className="lbl" id="vc-speed">{t("voice.settings.speed")}</span>
+              <div className="seg" role="group" aria-labelledby="vc-speed">
+                {voiceSpeedOptions(saved?.speakingSpeed).map((speed) => (
+                  <button key={speed} type="button" className="tnum" aria-pressed={draft.speakingSpeed === speed} onClick={() => set("speakingSpeed", speed)}>{formatVoiceSpeed(speed)}</button>
+                ))}
+              </div>
+              <small>{t("voice.settings.speedHelp")}</small>
+            </div>
+          ) : null}
         </div>
       </section>
 
