@@ -8,10 +8,12 @@ import {
   buildInstagramReturnUrl,
   parseInstagramCallback,
   safeProviderImageUrl,
+  liveChannelConnections,
   safeSalesOperatorError,
   sanitizeInstagramAssets,
   validateCloudAuthorizationUrl,
 } from "@/src/lib/sales-operator-channels";
+import { ru } from "@/src/i18n/dictionaries/ru";
 import {
   INSTAGRAM_COMPLETION_TTL_MS,
   INSTAGRAM_DESKTOP_CHANNELS_URL,
@@ -340,7 +342,8 @@ test("Channels UI covers eligibility, empty state, confirmation, permissions, an
   assert.match(card, /t\("channels\.automation\.title"\)/);
   assert.equal(en["channels.automation.title"], "Enable automated replies?");
   assert.match(card, /t\("channels\.disconnect\.text"\)/);
-  assert.match(en["channels.disconnect.text"], /CRM customers, leads, conversations, messages, and audit history are not deleted/);
+  assert.match(en["channels.disconnect.text"], /Customers, leads, conversations, messages, and audit history are not deleted/);
+  assert.match(en["channels.disconnect.text"], /removed from your channels/);
   // The permission gate must still be explained, but in plain language:
   // internal identifiers never appear in user-facing copy.
   // The permission gate is explained without naming an internal identifier.
@@ -610,4 +613,34 @@ test("the just-connected note is read once and only for its own workspace", () =
       Reflect.deleteProperty(globalThis, "sessionStorage");
     }
   }
+});
+
+test("a disconnected channel leaves the Channels list instead of showing as paused", async () => {
+  const base = {
+    provider: "instagram", externalAccountId: "ig-1", accountName: "Shop", username: "shop",
+    inboundIngestionEnabled: true, automatedRepliesEnabled: false, connectedAt: null, disconnectedAt: null,
+    authorizationExpiresAt: null,
+  };
+  const connections = [
+    { ...base, id: "live", status: "active" },
+    { ...base, id: "paused", status: "paused" },
+    { ...base, id: "gone", status: "disconnected", inboundIngestionEnabled: false, disconnectedAt: "2026-12-16T19:00:00.000Z" },
+  ] as unknown as Parameters<typeof liveChannelConnections>[0];
+  // Pause is its own action and stays listed; only the disconnected one leaves.
+  assert.deepEqual(liveChannelConnections(connections).map((connection) => connection.id), ["live", "paused"]);
+
+  // Every list the provider keeps goes through the filter.
+  const provider = await readFile(new URL("../src/providers/sales-operator-channels-provider.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(provider, /setConnections\((?:response|channelResponse)\.connections\)/);
+  assert.match(provider, /setConnections\(liveChannelConnections\(response\.connections\)\)/);
+  assert.match(provider, /setConnections\(liveChannelConnections\(channelResponse\.connections\)\)/);
+  // Disconnect still calls DELETE, not pause.
+  assert.match(provider, /disconnectConnection: \(connectionId\) => runConnectionAction\(connectionId, "disconnect", salesOperatorApi\.disconnectChannel\)/);
+
+  const page = await readFile(new URL("../components/sales-operator/ChannelsView.tsx", import.meta.url), "utf8");
+  assert.match(page, /if \(channel\.status === "disconnected"\) return "unknown";\s*if \(channel\.safeErrorCode\)/);
+  assert.match(page, /t\("channels\.disconnect\.title", \{ account: accountLabel \}\)/);
+  assert.match(page, /t\("channels\.disconnected\.title"/);
+  assert.equal(ru["channels.disconnect.title"], "Отключить {account}?");
+  assert.match(ru["channels.disconnected.title"] ?? "", /отключён/);
 });

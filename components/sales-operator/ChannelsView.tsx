@@ -31,6 +31,9 @@ type Health = "ok" | "paused" | "expiring" | "error" | "unknown";
 
 /** The mock's chHealth(), reading a real connection. */
 function channelHealth(channel: SalesChannelConnection, now: number): Health {
+  // A disconnected channel is not paused: it has no Resume. It is normally
+  // filtered out before it gets here; this keeps it from reading as paused.
+  if (channel.status === "disconnected") return "unknown";
   if (channel.safeErrorCode) return "error";
   if (channel.status === "paused" || !channel.inboundIngestionEnabled) return "paused";
   if (!isChannelConnected(channel.status)) return "unknown";
@@ -47,7 +50,10 @@ const STATUS: Record<Health, [tone: string, label: MessageKey]> = {
   unknown: ["idle", "channels.health.unknown"],
 };
 
-function ChannelCard({ channel }: { channel: SalesChannelConnection }) {
+function ChannelCard({ channel, onDisconnected }: {
+  channel: SalesChannelConnection;
+  onDisconnected: (channel: { id: string; name: string }) => void;
+}) {
   const {
     canManage, instagramEnabled, pendingAction,
     testConnection, refreshAuthorization, pauseConnection, resumeConnection,
@@ -62,6 +68,7 @@ function ChannelCard({ channel }: { channel: SalesChannelConnection }) {
   const [tone, label] = STATUS[health];
   const disabled = !canManage || !instagramEnabled || Boolean(pendingAction);
   const paused = health === "paused";
+  const accountLabel = channel.username ? `@${channel.username}` : channel.accountName || t("channels.account");
 
   // The mock shows one inline alert for the state that needs an action.
   const alert = health === "expiring" ? {
@@ -167,12 +174,18 @@ function ChannelCard({ channel }: { channel: SalesChannelConnection }) {
 
       <ConfirmationDialog
         open={disconnectOpen}
-        title={t("channels.disconnect.title")}
+        title={t("channels.disconnect.title", { account: accountLabel })}
         description={t("channels.disconnect.text")}
         confirmLabel={t("channels.action.disconnect")}
         loading={pendingAction === `${channel.id}:disconnect`}
         onCancel={() => setDisconnectOpen(false)}
-        onConfirm={() => { setDisconnectOpen(false); void disconnectConnection(channel.id); }}
+        onConfirm={() => {
+          setDisconnectOpen(false);
+          // A failure is already shown by the provider's error state.
+          void disconnectConnection(channel.id)
+            .then(() => onDisconnected({ id: channel.id, name: accountLabel }))
+            .catch(() => undefined);
+        }}
       />
     </div>
   );
@@ -204,6 +217,11 @@ export function ChannelsView() {
   useEffect(() => {
     if (workspace?.id && takeInstagramJustConnected(workspace.id)) setJustConnected(true);
   }, [workspace?.id]);
+  // Said once after a disconnect, so the card's disappearance reads as done.
+  // Shown only while the channel is really gone from the list.
+  const [disconnected, setDisconnected] = useState<{ id: string; name: string } | null>(null);
+  useEffect(() => { setDisconnected(null); }, [workspace?.id]);
+  const showDisconnected = disconnected && !connections.some((channel) => channel.id === disconnected.id) ? disconnected : null;
   const hasConnectedInstagram = connections.some(
     (channel) => channel.provider === "instagram" && isChannelConnected(channel.status),
   );
@@ -251,6 +269,15 @@ export function ChannelsView() {
 
   const alerts = (
     <>
+      {showDisconnected ? (
+        <div className="alert info" role="status">
+          <Icon name="i-check" />
+          <div>
+            <b>{t("channels.disconnected.title", { account: showDisconnected.name })}</b>
+            <p>{t("channels.disconnected.text")}</p>
+          </div>
+        </div>
+      ) : null}
       {justConnected && hasConnectedInstagram ? (
         <div className="alert info" role="status">
           <Icon name="i-check" />
@@ -350,7 +377,7 @@ export function ChannelsView() {
         </span>
       </div>
       <div className="stack">
-        {items.map((channel) => <ChannelCard key={channel.id} channel={channel} />)}
+        {items.map((channel) => <ChannelCard key={channel.id} channel={channel} onDisconnected={setDisconnected} />)}
       </div>
     </div>
   ) : null);

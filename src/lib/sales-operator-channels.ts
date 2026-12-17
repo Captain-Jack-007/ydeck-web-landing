@@ -245,6 +245,16 @@ export function isAuthorizationWarning(expiresAt: string | null, now = Date.now(
   return Number.isFinite(expiry) && expiry > now && expiry - now <= 14 * 24 * 60 * 60 * 1000;
 }
 
+/**
+ * The channels to show. Cloud keeps a disconnected channel's record so past
+ * conversations and leads still point at it, and older servers still return
+ * it in the list. It is not connected any more, so it is not shown: drawn as
+ * a card it read as "paused" and offered Resume and Disconnect again.
+ */
+export function liveChannelConnections(connections: SalesChannelConnection[]) {
+  return connections.filter((connection) => connection.status !== "disconnected");
+}
+
 export function isKnownConnection(connections: SalesChannelConnection[], connectionId: string) {
   return connections.some((connection) => connection.id === connectionId);
 }
