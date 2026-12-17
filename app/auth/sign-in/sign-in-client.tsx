@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Alert, AuthShell, Button, PasswordInput, TextInput } from "@/components/account/ui";
-import { getGoogleStartUrl, loginWithPassword } from "@/src/api/auth";
+import { loginWithPassword } from "@/src/api/auth";
 import { getHumanErrorMessage } from "@/src/api/client";
 import { authReturnToParam, safeAuthReturnTo } from "@/src/lib/auth-return";
 import { useAuth } from "@/src/providers/auth-provider";
@@ -63,11 +63,7 @@ export default function SignInClient({ appOrigin }: { appOrigin: string }) {
         </div>
       </form>
 
-      <div className="auth-divider" aria-hidden="true"><span>or</span></div>
       <div className="auth-actions auth-links">
-        <Link className="account-button account-button--secondary" href={getGoogleStartUrl(returnTo, appOrigin)}>
-          Continue with Google
-        </Link>
         <Link className="account-link" href="/auth/forgot-password">
           Forgot password?
         </Link>

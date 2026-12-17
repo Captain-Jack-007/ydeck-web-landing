@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Alert, AuthShell, Button, PasswordInput, TextInput } from "@/components/account/ui";
 import { detectClientLocale, readStoredLocalePreference, toAuthApiLocale } from "@/lib/locale";
-import { getGoogleStartUrl, registerWithEmail } from "@/src/api/auth";
+import { registerWithEmail } from "@/src/api/auth";
 import { getHumanErrorMessage, YDeckApiError } from "@/src/api/client";
 import { saveAuthChallenge } from "@/src/lib/auth-flow-storage";
 import { authReturnToParam, safeAuthReturnTo } from "@/src/lib/auth-return";
@@ -90,12 +90,6 @@ export default function SignUpClient({ appOrigin }: { appOrigin: string }) {
         </div>
       </form>
 
-      <div className="auth-divider" aria-hidden="true"><span>or</span></div>
-      <div className="auth-actions auth-links">
-        <Link className="account-button account-button--secondary" href={getGoogleStartUrl(returnTo, appOrigin)}>
-          Continue with Google
-        </Link>
-      </div>
     </AuthShell>
   );
 }
