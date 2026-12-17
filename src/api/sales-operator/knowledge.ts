@@ -317,6 +317,20 @@ export function rejectKnowledgeFact(workspaceId: string, factId: string) {
   return apiRequest<FactResult>(`${factsPath(workspaceId)}/${encodeURIComponent(factId)}/reject`, { method: "POST", body: {} });
 }
 
+export type ConfirmFactsResult = {
+  approved: string[];
+  skipped: Array<{ factId: string; reason: string }>;
+  followUp?: WaitingCustomersFollowUp;
+};
+
+/**
+ * "Confirm all": the owner saw every one of these facts in one window and confirmed them together, money
+ * included. Only the facts listed change, and only while they are still waiting; the rest come back skipped.
+ */
+export function confirmKnowledgeFacts(workspaceId: string, factIds: readonly string[]) {
+  return apiRequest<ConfirmFactsResult>(`${factsPath(workspaceId)}/confirm-many`, { method: "POST", body: { factIds: [...factIds] } });
+}
+
 /** An automatically approved fact goes back to waiting, and is never auto-approved again. */
 export function undoAutoApproval(workspaceId: string, factId: string) {
   return apiRequest<FactResult>(`${factsPath(workspaceId)}/${encodeURIComponent(factId)}/undo-auto-approval`, { method: "POST", body: {} });
@@ -353,6 +367,8 @@ const TOPIC_GROUP: Record<string, MessageKey> = {
   hours: "knowledge.group.hours_contacts",
   contacts: "knowledge.group.hours_contacts",
   products_services: "knowledge.group.products",
+  booking: "knowledge.group.booking",
+  faqs: "knowledge.group.questions",
 };
 
 const CATEGORY_GROUP: Record<string, MessageKey> = {

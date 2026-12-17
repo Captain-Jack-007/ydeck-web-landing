@@ -302,6 +302,26 @@ test("a fact says what it is about, the topic before the category", () => {
   assert.equal(knowledgeApi.displayGroupKey("a_group_added_later"), "knowledge.group.other");
 });
 
+test("a learned question and answer is labelled as one, not as Other", () => {
+  assert.equal(knowledgeApi.factGroupKey({ category: "key_fact", topic: "faqs" }), "knowledge.group.questions");
+  assert.equal(knowledgeApi.factGroupKey({ category: "faq_topic", topic: "faqs" }), "knowledge.group.questions");
+  assert.equal(knowledgeApi.factGroupKey({ category: "key_fact", topic: "booking" }), "knowledge.group.booking");
+  assert.equal(knowledgeApi.factGroupKey({ category: "key_fact", topic: "prices" }), "knowledge.group.prices");
+});
+
+test("Confirm all sends exactly the facts the window listed", async () => {
+  const calls = captureFetch({ approved: ["f1", "f2"], skipped: [] });
+  const result = await knowledgeApi.confirmKnowledgeFacts("wsp_1", ["f1", "f2"]);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0]!.url, /\/api\/v1\/workspaces\/wsp_1\/sales-operator\/company-knowledge\/facts\/confirm-many$/u);
+  assert.equal(calls[0]!.init.method, "POST");
+  assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), { factIds: ["f1", "f2"] });
+  assert.deepEqual(result.approved, ["f1", "f2"]);
+  const plural = translator("en");
+  assert.equal(plural.tn("knowledge.confirm.all.action", 5), "Confirm 5 facts");
+  assert.equal(plural.tn("knowledge.confirm.all.done", 1), "Confirmed 1 fact. Your agent now uses it.");
+});
+
 test("a file is sent as multipart, without a JSON content type", async () => {
   const calls = captureFetch({ id: "src_1", title: "Prices" });
   const file = new File(["name,price\nSofa,100"], "prices.csv", { type: "text/csv" });

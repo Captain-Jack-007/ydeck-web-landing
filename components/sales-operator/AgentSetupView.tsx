@@ -121,6 +121,8 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
   const [mapping, setMapping] = useState<{ source: KnowledgeSource; table: KnowledgeTableView } | null>(null);
   const [editingFact, setEditingFact] = useState<{ fact: KnowledgeFact; fromChat: boolean } | null>(null);
   const [factText, setFactText] = useState("");
+  /** The facts "Confirm all" lists: kept as they were when the window opened, so exactly these are confirmed. */
+  const [confirmingAll, setConfirmingAll] = useState<KnowledgeFact[] | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatFocus, setChatFocus] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -278,6 +280,19 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
     (result) => {
       const lines = followUpText(result.followUp);
       return { tone: "ok", text: t(done), ...(lines.length ? { lines } : {}) };
+    },
+  );
+
+  const confirmAll = (facts: KnowledgeFact[]) => run(
+    "confirm-all",
+    () => knowledgeApi.confirmKnowledgeFacts(workspaceId!, facts.map((fact) => fact.id)),
+    (result) => {
+      const skipped = result.skipped.length ? tn("knowledge.confirm.all.skipped", result.skipped.length) : null;
+      // Nothing confirmed means every fact had changed meanwhile: say that, not "Confirmed 0 facts".
+      if (!result.approved.length) return { tone: "warn", text: skipped ?? t("common.conflict") };
+      const lines = [...(skipped ? [skipped] : []), ...followUpText(result.followUp)];
+      const notice: Notice = { tone: "ok", text: tn("knowledge.confirm.all.done", result.approved.length) };
+      return lines.length ? { ...notice, lines } : notice;
     },
   );
 
@@ -550,6 +565,7 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
               onReject={(fact) => void factAction(fact, () => knowledgeApi.rejectKnowledgeFact(workspaceId!, fact.id), "knowledge.confirm.rejected")}
               onUndo={(fact) => void factAction(fact, () => knowledgeApi.undoAutoApproval(workspaceId!, fact.id), "knowledge.auto.undone")}
               onEdit={(fact) => { setFactText(fact.value); setEditingFact({ fact, fromChat: false }); }}
+              onConfirmAll={() => setConfirmingAll(groups.toConfirm)}
             />
 
             {status === "ready" && sources.length === 0 ? (
@@ -1209,6 +1225,32 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
           }
         }}
       />
+
+      {/* Confirm all: every fact to confirm, listed to be read, then confirmed with one press. */}
+      <ConfirmationDialog
+        open={confirmingAll !== null}
+        title={t("knowledge.confirm.all.title")}
+        description={t("knowledge.confirm.all.description")}
+        confirmLabel={tn("knowledge.confirm.all.action", confirmingAll?.length ?? 0)}
+        confirmVariant="primary"
+        loading={busy === "confirm-all"}
+        disabled={!canManage || !confirmingAll?.length}
+        onCancel={() => setConfirmingAll(null)}
+        onConfirm={() => {
+          const facts = confirmingAll;
+          if (!facts?.length) return;
+          void confirmAll(facts).then((done) => { if (done) setConfirmingAll(null); });
+        }}
+      >
+        <ul className="kfacts-review">
+          {(confirmingAll ?? []).map((fact) => (
+            <li key={fact.id}>
+              <span>{fact.value}</span>
+              <small>{t(knowledgeApi.factGroupKey(fact))} · {t("knowledge.fact.from", { source: sourceName(fact) })}</small>
+            </li>
+          ))}
+        </ul>
+      </ConfirmationDialog>
 
       {/* Rewrite a fact. Saving is a person's approval: the agent uses this
           wording from then on, which is why there is no separate Confirm. */}
