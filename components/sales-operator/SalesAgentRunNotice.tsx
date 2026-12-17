@@ -9,6 +9,7 @@ import {
   getSalesAgentRuntimeReadiness,
   resumeSalesAgentRuntime,
   salesAgentRunView,
+  startRefusalIssues,
   startSalesAgentRuntime,
   type SalesAgentRuntime,
   type SalesAgentRuntimeReadiness,
@@ -31,6 +32,7 @@ export function SalesAgentRunNotice({ hasChannel }: { hasChannel: boolean }) {
   const [runtime, setRuntime] = useState<SalesAgentRuntime | null>(null);
   const [readiness, setReadiness] = useState<SalesAgentRuntimeReadiness | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [errorIssues, setErrorIssues] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -53,21 +55,24 @@ export function SalesAgentRunNotice({ hasChannel }: { hasChannel: boolean }) {
     setRuntime(null);
     setReadiness(null);
     setErrorCode(null);
+    setErrorIssues([]);
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
 
-  const view = salesAgentRunView({ runtime, readiness, errorCode });
+  const view = salesAgentRunView({ runtime, readiness, errorCode, errorIssues });
   if (view.kind === "hidden" || !workspaceId) return null;
 
   const run = async () => {
     setBusy(true);
     setErrorCode(null);
+    setErrorIssues([]);
     try {
       setRuntime(await (view.kind === "resume" ? resumeSalesAgentRuntime(workspaceId) : startSalesAgentRuntime(workspaceId)));
     } catch (error) {
       setErrorCode(error instanceof YDeckApiError ? error.code : "UNKNOWN");
+      setErrorIssues(error instanceof YDeckApiError ? startRefusalIssues(error.details) : []);
       await load();
     } finally {
       setBusy(false);
@@ -94,7 +99,7 @@ export function SalesAgentRunNotice({ hasChannel }: { hasChannel: boolean }) {
           </>
         ) : null}
         {view.error ? <p role="alert"><b>{t(view.error)}</b></p> : null}
-        {errorCode && view.error === "salesAgentRun.error.generic" ? (
+        {errorCode && (view.error === "salesAgentRun.error.generic" || (view.error === "salesAgentRun.error.incomplete" && view.blockers.length === 0)) ? (
           <small className="muted">{t("channels.error.code")}: {errorCode.toLowerCase()}</small>
         ) : null}
         {!canManage ? <small className="muted">{t("salesAgentRun.member")}</small> : null}

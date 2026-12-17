@@ -975,6 +975,7 @@ export const en = {
   "salesAgentRun.blocker.configuration": "Save the Sales Agent settings",
   "salesAgentRun.blocker.channel": "Connect at least one channel",
   "salesAgentRun.blocker.knowledge": "Add and approve at least one knowledge source about your business",
+  "salesAgentRun.blocker.package": "Sales Agent is still switched off for this workspace. A YDeck administrator can switch it on.",
   "salesAgentRun.start": "Start Sales Agent",
   "salesAgentRun.resume": "Resume Sales Agent",
   "salesAgentRun.member": "Only a workspace manager can start Sales Agent.",
