@@ -55,7 +55,7 @@ function ChannelCard({ channel, onDisconnected }: {
   onDisconnected: (channel: { id: string; name: string }) => void;
 }) {
   const {
-    canManage, instagramEnabled, pendingAction,
+    canManage, instagramEnabled, pendingAction, connectionActionError,
     testConnection, refreshAuthorization, pauseConnection, resumeConnection,
     setAutomatedReplies, disconnectConnection,
   } = useSalesOperatorChannels();
@@ -68,6 +68,9 @@ function ChannelCard({ channel, onDisconnected }: {
   const [tone, label] = STATUS[health];
   const disabled = !canManage || !instagramEnabled || Boolean(pendingAction);
   const paused = health === "paused";
+  const actionError = connectionActionError?.connectionId === channel.id ? connectionActionError : null;
+  // Automated replies turned off on the server reads as a switch that will not move, so say why.
+  const automationBlocked = actionError?.action === "automation" && actionError.error.code === "SALES_OPERATOR_FEATURE_DISABLED";
   const accountLabel = channel.username ? `@${channel.username}` : channel.accountName || t("channels.account");
 
   // The mock shows one inline alert for the state that needs an action.
@@ -126,6 +129,17 @@ function ChannelCard({ channel, onDisconnected }: {
         </div>
       ) : null}
 
+      {actionError ? (
+        <div className="alert crit" role="alert" style={{ margin: 0 }}>
+          <Icon name="i-alert" />
+          <div>
+            <b>{t(automationBlocked ? "channels.auto.blocked.title" : "channels.actionError.title")}</b>
+            <p>{t(automationBlocked ? "channels.auto.blocked.text" : "channels.actionError.text")}</p>
+            <small className="muted">{t("channels.error.code")}: {actionError.error.code.toLowerCase()}</small>
+          </div>
+        </div>
+      ) : null}
+
       <div className="ch-actions">
         <label className="auto">
           <span className="sw">
@@ -138,7 +152,7 @@ function ChannelCard({ channel, onDisconnected }: {
                 // Enabling is confirmed; turning it off is immediate, because
                 // stopping an agent from replying should never need a dialog.
                 if (event.target.checked) setAutomationOpen(true);
-                else void setAutomatedReplies(channel.id, false);
+                else void setAutomatedReplies(channel.id, false).catch(() => undefined);
               }}
             />
             <span />
@@ -146,6 +160,7 @@ function ChannelCard({ channel, onDisconnected }: {
           <span>
             {t("channels.auto.title")}
             <small>{t(channel.automatedRepliesEnabled ? "channels.auto.on" : "channels.auto.off")}</small>
+            {paused && !channel.automatedRepliesEnabled ? <small>{t("channels.auto.pausedHint")}</small> : null}
           </span>
         </label>
         <button className="btn sm" type="button" disabled={disabled} onClick={() => void testConnection(channel.id)}>{t("channels.action.test")}</button>
@@ -169,7 +184,7 @@ function ChannelCard({ channel, onDisconnected }: {
         confirmVariant="primary"
         loading={pendingAction === `${channel.id}:automation`}
         onCancel={() => setAutomationOpen(false)}
-        onConfirm={() => { setAutomationOpen(false); void setAutomatedReplies(channel.id, true); }}
+        onConfirm={() => { setAutomationOpen(false); void setAutomatedReplies(channel.id, true).catch(() => undefined); }}
       />
 
       <ConfirmationDialog
