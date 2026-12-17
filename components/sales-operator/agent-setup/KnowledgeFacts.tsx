@@ -14,6 +14,9 @@ import { useI18n } from "@/src/providers/i18n-provider";
  * is hidden. Last, the rest of what is waiting, folded away: it is not money,
  * and it is not urgent.
  *
+ * With more than one fact to confirm, "Confirm all" opens one window that lists them all, to be read and
+ * confirmed together; each fact keeps its own Confirm, Edit and Reject.
+ *
  * Every row carries its fact's id, so "Fix this" in the test chat can land on
  * the exact statement an answer was written from.
  */
@@ -26,6 +29,8 @@ type Actions = {
   onReject: (fact: KnowledgeFact) => void;
   onEdit: (fact: KnowledgeFact) => void;
   onUndo: (fact: KnowledgeFact) => void;
+  /** Opens one window listing every fact to confirm, so they can be checked and confirmed together. */
+  onConfirmAll: () => void;
 };
 
 export function KnowledgeFacts({
@@ -55,6 +60,9 @@ export function KnowledgeFacts({
           <header>
             <h3>{t("knowledge.confirm.title")}</h3>
             <span className="pill warn">{tn("knowledge.confirm.count", toConfirm.length)}</span>
+            {toConfirm.length > 1 ? (
+              <button className="btn primary sm kfacts__all-action" type="button" disabled={locked} onClick={actions.onConfirmAll}>{t("knowledge.confirm.all")}</button>
+            ) : null}
             <p>{t("knowledge.confirm.hint")}</p>
           </header>
           <FactList facts={toConfirm} sourceName={sourceName}>
