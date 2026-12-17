@@ -644,3 +644,20 @@ test("a disconnected channel leaves the Channels list instead of showing as paus
   assert.equal(ru["channels.disconnect.title"], "Отключить {account}?");
   assert.match(ru["channels.disconnected.title"] ?? "", /отключён/);
 });
+
+test("the Автоответы switch says why it can't be turned on", async () => {
+  const view = await readFile("components/sales-operator/ChannelsView.tsx", "utf8");
+  const provider = await readFile("src/providers/sales-operator-channels-provider.tsx", "utf8");
+  // A paused channel keeps the switch off and says to resume it first.
+  assert.match(view, /disabled=\{disabled \|\| paused\}/);
+  assert.match(view, /paused && !channel\.automatedRepliesEnabled \? <small>\{t\("channels\.auto\.pausedHint"\)\}/);
+  // A failed change is shown on the card it belongs to, with the server's code.
+  assert.match(provider, /setConnectionActionError\(\{ connectionId, action, error: safeError \}\)/);
+  assert.match(view, /connectionActionError\?\.connectionId === channel\.id/);
+  assert.match(view, /actionError\?\.action === "automation" && actionError\.error\.code === "SALES_OPERATOR_FEATURE_DISABLED"/);
+  // Neither direction of the switch leaves an unhandled rejection behind.
+  assert.match(view, /setAutomatedReplies\(channel\.id, true\)\.catch\(\(\) => undefined\)/);
+  assert.match(view, /setAutomatedReplies\(channel\.id, false\)\.catch\(\(\) => undefined\)/);
+  assert.equal(ru["channels.auto.pausedHint"], "Возобновите канал, чтобы включить автоответы.");
+  assert.equal(ru["channels.auto.blocked.title"], "Автоответы выключены на сервере YDeck");
+});

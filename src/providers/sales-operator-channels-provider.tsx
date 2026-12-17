@@ -34,7 +34,7 @@ type SalesOperatorChannelsContextValue = {
   status: LoadStatus;
   connections: SalesChannelConnection[];
   error: SafeChannelError | null;
-  connectionActionError: { connectionId: string; error: SafeChannelError } | null;
+  connectionActionError: { connectionId: string; action: ChannelAction; error: SafeChannelError } | null;
   canManage: boolean;
   instagramEnabled: boolean;
   pendingAction: string | null;
@@ -75,7 +75,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
   const [overviewStatus, setOverviewStatus] = useState<LoadStatus>("idle");
   const [connectionsWorkspaceId, setConnectionsWorkspaceId] = useState<string | null>(null);
   const [error, setError] = useState<SafeChannelError | null>(null);
-  const [connectionActionError, setConnectionActionError] = useState<{ connectionId: string; error: SafeChannelError } | null>(null);
+  const [connectionActionError, setConnectionActionError] = useState<{ connectionId: string; action: ChannelAction; error: SafeChannelError } | null>(null);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [instagramAuthorization, setInstagramAuthorization] = useState<InstagramAuthorizationState | null>(null);
   const requestVersion = useRef(0);
@@ -412,7 +412,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
         if (currentWorkspaceIdRef.current === workspaceId) {
           const safeError = safeSalesOperatorError(actionError);
           setError(safeError);
-          setConnectionActionError({ connectionId, error: safeError });
+          setConnectionActionError({ connectionId, action, error: safeError });
         }
         throw actionError;
       } finally {
