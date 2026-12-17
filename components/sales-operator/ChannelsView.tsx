@@ -2,6 +2,7 @@
 
 import { Icon } from "@/components/console/IconSprite";
 import { SalesAgentNotAddedRow } from "@/components/sales-operator/AddSalesAgent";
+import { SalesAgentRunNotice } from "@/components/sales-operator/SalesAgentRunNotice";
 import { contactEmail } from "@/components/ydeck/constants";
 import { isSalesAgentNotAdded } from "@/src/lib/agent-status";
 import { ConfirmationDialog } from "@/components/account/ui";
@@ -284,6 +285,7 @@ export function ChannelsView() {
 
   const alerts = (
     <>
+      <SalesAgentRunNotice hasChannel={connections.some((channel) => isChannelConnected(channel.status))} />
       {showDisconnected ? (
         <div className="alert info" role="status">
           <Icon name="i-check" />
