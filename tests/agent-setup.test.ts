@@ -611,3 +611,43 @@ test("the settings suggestion words exist in every language", () => {
   assert.equal(t("basics.sources.say", { value: "SmartGrain Woods" }), "Your sources say: SmartGrain Woods");
   assert.equal(t("hours.notSet"), en["hours.notSet"]);
 });
+
+test("each file says whether it is searched and whether replies read it", () => {
+  const base = { search: undefined } as Pick<knowledgeApi.KnowledgeSource, "search">;
+  assert.equal(knowledgeApi.searchNote(base), null, "an older server says nothing about search");
+  assert.deepEqual(
+    knowledgeApi.searchNote({ search: { state: "searchable", passages: 12, usedInReplies: true, offReason: null } }),
+    { key: "knowledge.search.inReplies", count: 12 },
+  );
+  assert.deepEqual(
+    knowledgeApi.searchNote({ search: { state: "searchable", passages: 3, usedInReplies: false, offReason: null } }),
+    { key: "knowledge.search.notInReplies", count: 3 },
+  );
+  assert.equal(knowledgeApi.searchNote({ search: { state: "off", passages: 3, usedInReplies: false, offReason: "stopped" } }), null);
+});
+
+test("Search your files asks the server for the passages the agent would read", async () => {
+  const calls = captureFetch({
+    query: "delivery",
+    results: [{
+      chunkId: "c1",
+      sourceId: "s1",
+      sourceTitle: "Prices",
+      text: "Delivery to Samarkand: 2 days",
+      score: 0.9,
+      method: "hybrid",
+      metadata: { pageNumber: 2, section: null, question: null, sourceFormat: "pdf", sourceType: "file" },
+    }],
+  });
+  const results = await knowledgeApi.searchKnowledgeFiles("ws 1", "  delivery  ");
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/workspaces\/ws%201\/sales-operator\/knowledge\/search$/);
+  assert.equal(calls[0].init.method, "POST");
+  assert.deepEqual(JSON.parse(String(calls[0].init.body)), { query: "delivery", topK: 5 });
+  assert.equal(results[0].sourceTitle, "Prices");
+  assert.deepEqual(knowledgeApi.searchResultPlace(results[0]), { key: "knowledge.search.place.page", value: 2 });
+  assert.deepEqual(
+    knowledgeApi.searchResultPlace({ metadata: { ...results[0].metadata, question: "Do you deliver?" } }),
+    { key: "knowledge.search.place.question", value: "Do you deliver?" },
+  );
+});
