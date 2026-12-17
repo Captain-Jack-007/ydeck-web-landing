@@ -1688,6 +1688,14 @@
   font-weight: 600;
 }
 
+/* Approve all and Reject all for the facts waiting for review. */
+.console .kfacts__bulk {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin: 8px 0 4px;
+}
+
 .console .kfacts__list {
   display: grid;
   list-style: none;

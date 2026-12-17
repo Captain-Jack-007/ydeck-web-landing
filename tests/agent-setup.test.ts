@@ -297,7 +297,7 @@ test("each fact action goes to its own route", async () => {
 test("a fact says what it is about, the topic before the category", () => {
   assert.equal(knowledgeApi.factGroupKey({ category: "key_fact", topic: "delivery_area" }), "knowledge.group.delivery");
   assert.equal(knowledgeApi.factGroupKey({ category: "pricing", topic: null }), "knowledge.group.prices");
-  assert.equal(knowledgeApi.factGroupKey({ category: "brand_voice", topic: null }), "knowledge.group.other");
+  assert.equal(knowledgeApi.factGroupKey({ category: "a_category_added_later", topic: null }), "knowledge.group.other");
   assert.equal(knowledgeApi.displayGroupKey("hours_contacts"), "knowledge.group.hours_contacts");
   assert.equal(knowledgeApi.displayGroupKey("a_group_added_later"), "knowledge.group.other");
 });
@@ -320,6 +320,33 @@ test("Confirm all sends exactly the facts the window listed", async () => {
   const plural = translator("en");
   assert.equal(plural.tn("knowledge.confirm.all.action", 5), "Confirm 5 facts");
   assert.equal(plural.tn("knowledge.confirm.all.done", 1), "Confirmed 1 fact. Your agent now uses it.");
+});
+
+test("every kind of learned fact has a label of its own, not Other", () => {
+  for (const category of ["company_name", "industry", "description", "target_customer", "value_proposition", "market", "language", "integration"]) {
+    assert.equal(knowledgeApi.factGroupKey({ category, topic: null }), "knowledge.group.company", category);
+  }
+  assert.equal(knowledgeApi.factGroupKey({ category: "brand_voice", topic: null }), "knowledge.group.selling");
+  assert.equal(knowledgeApi.factGroupKey({ category: "sales_instruction", topic: null }), "knowledge.group.selling");
+  assert.equal(knowledgeApi.factGroupKey({ category: "non_offer", topic: null }), "knowledge.group.products");
+  assert.equal(knowledgeApi.factGroupKey({ category: "market", topic: "delivery_area" }), "knowledge.group.delivery", "the topic says more");
+});
+
+test("Reject all sends exactly the facts the window listed", async () => {
+  const calls = captureFetch({ rejected: ["f1", "f2"], skipped: [{ factId: "f3", reason: "not_proposed" }] });
+  const result = await knowledgeApi.rejectKnowledgeFacts("wsp_1", ["f1", "f2", "f3"]);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0]!.url, /\/api\/v1\/workspaces\/wsp_1\/sales-operator\/company-knowledge\/facts\/reject-many$/u);
+  assert.equal(calls[0]!.init.method, "POST");
+  assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), { factIds: ["f1", "f2", "f3"] });
+  assert.deepEqual(result.rejected, ["f1", "f2"]);
+  const en = translator("en");
+  assert.equal(en.tn("knowledge.other.all.reject.action", 19), "Reject 19 facts");
+  assert.equal(en.tn("knowledge.other.all.approve.done", 1), "Approved 1 fact. Your agent now uses it.");
+  assert.equal(en.t("knowledge.facts.showAll", { count: 19 }), "Show all (19)");
+  const ru = translator("ru");
+  assert.equal(ru.tn("knowledge.other.all.approve.action", 5), "Одобрить 5 фактов");
+  assert.equal(ru.tn("knowledge.other.all.reject.done", 2), "Отклонено 2 факта.");
 });
 
 test("a file is sent as multipart, without a JSON content type", async () => {
