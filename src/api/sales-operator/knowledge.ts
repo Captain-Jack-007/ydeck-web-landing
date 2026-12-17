@@ -36,6 +36,12 @@ export type KnowledgeSource = {
   file: Record<string, unknown> | null;
   pageCount: number;
   chunkCount: number;
+  /**
+   * Whether the agent can search the file (server PR "choose which files are searched"). Missing on older
+   * servers, where nothing about search is shown. `usedInReplies` says whether replies read it today: only
+   * approved files until the server turns on searching every read file.
+   */
+  search?: KnowledgeSearchInfo;
   /** `status: "failed"` is normal locally: the extraction model is unreachable. */
   companyExtraction: {
     status: string;
@@ -60,6 +66,30 @@ export type KnowledgeSource = {
   lastIndexedAt: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type KnowledgeSearchInfo = {
+  state: "searchable" | "off" | "processing" | "failed" | string;
+  passages: number;
+  usedInReplies: boolean;
+  offReason: "stopped" | "approval_withdrawn" | null | string;
+};
+
+/** One passage the search found, as `POST .../knowledge/search` returns it. */
+export type KnowledgeSearchResult = {
+  chunkId: string;
+  sourceId: string;
+  sourceTitle: string;
+  text: string;
+  score: number;
+  method: string;
+  metadata: {
+    pageNumber: number | null;
+    section: string | null;
+    question: string | null;
+    sourceFormat: string;
+    sourceType: string;
+  };
 };
 
 /** One question-and-answer pair inside a Q&A source. */
@@ -448,6 +478,40 @@ export function failedLearningParts(source: Pick<KnowledgeSource, "companyExtrac
     .slice()
     .sort((a, b) => a.index - b.index)
     .map((failed) => ({ index: failed.index, part: failed.index + 1, reason: learningFailureKey(failed.errorCode) }));
+}
+
+/**
+ * Search the files the way the agent does, for "Search your files". The server answers from the same files
+ * replies read, so the owner sees what the agent would find.
+ */
+export function searchKnowledgeFiles(workspaceId: string, query: string, signal?: AbortSignal) {
+  return apiRequest<{ query: string; results: KnowledgeSearchResult[] }>(`${basePath(workspaceId)}/search`, {
+    method: "POST",
+    body: { query: query.trim().slice(0, 500), topK: 5 },
+    signal,
+  }).then((response) => response.results ?? []);
+}
+
+/**
+ * One line under a file about search: how many passages can be searched and whether replies read them today.
+ * null when the server says nothing about search, or the file is off, still being read or failed (the status
+ * pill already says so).
+ */
+export function searchNote(source: Pick<KnowledgeSource, "search">): { key: MessageKey; count: number } | null {
+  const search = source.search;
+  if (!search || search.state !== "searchable") return null;
+  return {
+    key: search.usedInReplies ? "knowledge.search.inReplies" : "knowledge.search.notInReplies",
+    count: search.passages,
+  };
+}
+
+/** Where a found passage is in its file: the page, the section or the question it answers. */
+export function searchResultPlace(result: Pick<KnowledgeSearchResult, "metadata">): { key: MessageKey; value: string | number } | null {
+  if (result.metadata.question) return { key: "knowledge.search.place.question", value: result.metadata.question };
+  if (result.metadata.pageNumber) return { key: "knowledge.search.place.page", value: result.metadata.pageNumber };
+  if (result.metadata.section) return { key: "knowledge.search.place.section", value: result.metadata.section };
+  return null;
 }
 
 /** A short status and tone for a source, from the guide's state table. */

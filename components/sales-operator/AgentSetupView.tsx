@@ -7,6 +7,7 @@ import { ConfirmationDialog } from "@/components/account/ui";
 import { BusinessHoursEditor } from "@/components/sales-operator/agent-setup/BusinessHoursEditor";
 import { CustomerQuestions } from "@/components/sales-operator/agent-setup/CustomerQuestions";
 import { KnowledgeFacts } from "@/components/sales-operator/agent-setup/KnowledgeFacts";
+import { KnowledgeSearchBox } from "@/components/sales-operator/agent-setup/KnowledgeSearchBox";
 import { LocalizedTextEditor } from "@/components/sales-operator/agent-setup/LocalizedTextEditor";
 import { ReadinessCard } from "@/components/sales-operator/agent-setup/ReadinessCard";
 import { TableMappingDialog } from "@/components/sales-operator/agent-setup/TableMappingDialog";
@@ -552,6 +553,10 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
               onEdit={(fact) => { setFactText(fact.value); setEditingFact({ fact, fromChat: false }); }}
             />
 
+            {status === "ready" && sources.length > 0 && workspaceId ? (
+              <KnowledgeSearchBox workspaceId={workspaceId} disabled={busy !== null} />
+            ) : null}
+
             {status === "ready" && sources.length === 0 ? (
               <div className="empty" id="knowledge-list">
                 <div className="empty-mark"><Icon name="i-chat" /></div>
@@ -575,6 +580,10 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
                             {kind ? t(kind) : source.sourceType}
                             {" · "}
                             <span className={`pill ${state.tone}`}>{t(state.label)}</span>
+                            {(() => {
+                              const note = knowledgeApi.searchNote(source);
+                              return note ? <div className="knowledge-search-note">{t(note.key, { count: note.count })}</div> : null;
+                            })()}
                             {(() => {
                               const progress = knowledgeApi.learningProgress(source);
                               return progress ? (

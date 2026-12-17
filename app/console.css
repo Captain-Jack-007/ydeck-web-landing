@@ -741,6 +741,13 @@
 .console .sk-bubble { max-width: 74%; }
 
 /* Company knowledge: a source learned in the background, part by part. */
+/* Search your files: the owner asks a customer's question and sees the passages the agent would read. */
+.console .knowledge-search { display: grid; gap: 6px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.console .knowledge-search__row { display: flex; gap: 8px; }
+.console .knowledge-search__row input { flex: 1; min-width: 0; }
+.console .knowledge-search__results { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 8px; }
+.console .knowledge-search__results p { margin: 2px 0 0; white-space: pre-line; }
+.console .knowledge-search-note { margin-top: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .console .knowledge-progress { margin-top: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .console .knowledge-progress progress { display: block; width: 100%; max-width: 220px; height: 4px; margin-top: 4px; appearance: none; border: 0; border-radius: 999px; background: var(--idle-bg); overflow: hidden; }
 .console .knowledge-progress progress::-webkit-progress-bar { background: var(--idle-bg); }
