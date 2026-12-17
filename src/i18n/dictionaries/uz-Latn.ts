@@ -967,6 +967,7 @@ export const uzLatn: Dictionary = {
   "salesAgentRun.blocker.configuration": "Sales Agent sozlamalarini saqlang",
   "salesAgentRun.blocker.channel": "Kamida bitta kanalni ulang",
   "salesAgentRun.blocker.knowledge": "Biznesingiz haqida kamida bitta bilim manbasini qoʻshing va tasdiqlang",
+  "salesAgentRun.blocker.package": "Bu ish maydoni uchun Sales Agent hali oʻchiq. Uni YDeck administratori yoqishi mumkin.",
   "salesAgentRun.start": "Sales Agent'ni ishga tushirish",
   "salesAgentRun.resume": "Sales Agent'ni davom ettirish",
   "salesAgentRun.member": "Sales Agent'ni faqat ish maydoni menejeri ishga tushira oladi.",

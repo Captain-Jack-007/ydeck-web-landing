@@ -1043,6 +1043,7 @@ export const ru: Dictionary = {
   "salesAgentRun.blocker.configuration": "Сохранить настройки Sales Agent",
   "salesAgentRun.blocker.channel": "Подключить хотя бы один канал",
   "salesAgentRun.blocker.knowledge": "Добавить и одобрить хотя бы один источник знаний о вашем бизнесе",
+  "salesAgentRun.blocker.package": "Sales Agent всё ещё выключен для этого рабочего пространства. Его может включить администратор YDeck.",
   "salesAgentRun.start": "Запустить Sales Agent",
   "salesAgentRun.resume": "Возобновить Sales Agent",
   "salesAgentRun.member": "Запустить Sales Agent может только менеджер рабочего пространства.",
