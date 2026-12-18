@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Camera, Laptop, MessagesSquare, Send } from "lucide-react";
 import { PageHeader, SectionHeader } from "@/components/console/PageHeader";
+import { CardSkeleton, Loading } from "@/components/console/Skeleton";
 import { EmptyState, StatusBadge } from "@/components/account/ui";
 import { getDesktopConnectionSummary } from "@/src/lib/desktop-portal";
 import { isChannelConnected } from "@/src/lib/sales-operator-channels";
@@ -45,19 +46,24 @@ export function IntegrationsPage() {
         description={t("integrations.subtitle")}
       />
 
-      <section className="console-section" aria-labelledby="integrations-channels">
+      <section className="sec" aria-labelledby="integrations-channels">
         <SectionHeader
           title={<span id="integrations-channels">{t("integrations.channels.title")}</span>}
           description={t("integrations.channels.text")}
           action={
-            <Link className="console-link" href="/sales-operator/channels">
+            <Link className="link" href="/sales-operator/channels">
               {t("integrations.channels.manage")} <ArrowRight aria-hidden size={14} />
             </Link>
           }
         />
 
         {channelsStatus === "loading" || channelsStatus === "idle" ? (
-          <div className="console-placeholder" aria-live="polite">{t("integrations.channels.loading")}</div>
+          <Loading label={t("integrations.channels.loading")}><CardSkeleton rows={2} avatar heading={false} /></Loading>
+        ) : channelsStatus === "error" ? (
+          <div className="card sec-wait" role="alert">
+            <b>{t("channels.error.title")}</b>
+            <p>{t("status.unavailable.detail")}</p>
+          </div>
         ) : connections.length === 0 ? (
           <EmptyState
             title={t("integrations.channels.empty.title")}
@@ -70,7 +76,7 @@ export function IntegrationsPage() {
             {t("integrations.channels.empty.text")}
           </EmptyState>
         ) : (
-          <ul className="integration-list">
+          <ul className="card integration-list">
             {connections.map((connection) => {
               const meta = PROVIDER_META[connection.provider] ?? { label: t("integrations.channel"), icon: MessagesSquare };
               const Icon = meta.icon;
@@ -90,19 +96,24 @@ export function IntegrationsPage() {
         )}
       </section>
 
-      <section className="console-section" aria-labelledby="integrations-devices">
+      <section className="sec" aria-labelledby="integrations-devices">
         <SectionHeader
           title={<span id="integrations-devices">{t("integrations.devices.title")}</span>}
           description={t("integrations.devices.text")}
           action={
-            <Link className="console-link" href="/settings/devices">
+            <Link className="link" href="/settings/devices">
               {t("integrations.devices.manage")} <ArrowRight aria-hidden size={14} />
             </Link>
           }
         />
 
         {desktop.state === "loading" ? (
-          <div className="console-placeholder" aria-live="polite">{t("integrations.devices.loading")}</div>
+          <Loading label={t("integrations.devices.loading")}><CardSkeleton rows={1} avatar heading={false} /></Loading>
+        ) : desktop.state === "unavailable" ? (
+          <div className="card sec-wait" role="alert">
+            <b>{tm(desktop.title)}</b>
+            <p>{tm(desktop.detail)}</p>
+          </div>
         ) : desktop.activeCount === 0 ? (
           <EmptyState
             title={t("integrations.devices.empty.title")}
@@ -115,7 +126,7 @@ export function IntegrationsPage() {
             {t("integrations.devices.empty.text")}
           </EmptyState>
         ) : (
-          <ul className="integration-list">
+          <ul className="card integration-list">
             <li className="integration-row">
               <span className="integration-row__icon" aria-hidden><Laptop size={17} /></span>
               <span className="integration-row__body">

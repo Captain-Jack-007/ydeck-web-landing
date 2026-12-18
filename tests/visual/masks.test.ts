@@ -8,8 +8,8 @@ import { MASKS } from "./compare";
  *
  * The danger with excluding regions from a visual gate is that the mask starts
  * hiding a real regression. The rule that prevents it: every temporary mask
- * covers a block that is behind NEXT_PUBLIC_CONSOLE_PREVIEW, so with the flag
- * off it is not in the DOM at all — there is nothing for the mask to hide.
+ * covers a block that the app does not render, so there is nothing for the
+ * mask to hide.
  */
 
 // By dictionary key: Home names its words by key since it was translated.
@@ -27,22 +27,13 @@ test("every temporary mask names the server capability that will remove it", () 
   }
 });
 
-test("masked blocks are rendered only behind a feature flag", async () => {
+test("Home leaves out the blocks the masks cover", async () => {
   const home = await readFile(new URL("../../components/workspace/HomeView.tsx", import.meta.url), "utf8");
 
-  // Everything a temporary mask covers must sit behind a flag, so a build with
-  // the flag off has no element under the mask.
-  const previewStart = home.indexOf("{conversationsEnabled ? (");
-  assert.ok(previewStart > 0, "Home should gate its analytics blocks on a flag");
-  const previewEnd = home.indexOf(") : null}", previewStart);
-  const guarded = home.slice(previewStart, previewEnd);
-
+  // The mock's results row and chart have no data behind them yet, so Home does
+  // not render them at all: there is no element under either mask.
   for (const block of PREVIEW_ONLY_BLOCKS) {
-    assert.ok(home.includes(block), `Home no longer renders "${block}" — update the mask list`);
-    assert.ok(
-      guarded.includes(block),
-      `"${block}" is rendered outside the feature flag, so its mask would hide shipped UI`,
-    );
+    assert.ok(!home.includes(block), `Home renders "${block}" again: it needs real data, or a mask hides shipped UI`);
   }
 });
 

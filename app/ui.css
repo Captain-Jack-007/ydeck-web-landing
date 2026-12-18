@@ -1384,6 +1384,51 @@
   color: var(--yd-warn);
 }
 
+/* What the company knowledge says about a setting: offered, never saved by itself. */
+.console .sources-all {
+  align-items: center;
+  border: 1px dashed var(--yd-line);
+  border-radius: var(--yd-radius-lg);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 12px;
+}
+
+.console .sources-say {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.console .sources-hours {
+  align-items: flex-start;
+  background: var(--yd-surface-subtle);
+  border-radius: var(--yd-radius-lg);
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 10px 12px;
+}
+
+.console .sources-hours__days {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.console .sources-hours__days li {
+  display: flex;
+  gap: 8px;
+}
+
+.console .sources-hours__days li span:first-child {
+  min-width: 110px;
+}
+
 .console .table-map__header {
   align-items: center;
   display: flex;
@@ -1530,6 +1575,41 @@
   padding: 9px 0;
 }
 
+/* --- Questions customers asked ------------------------------------------------
+   One block per question, answered in place. */
+.console .cquestions__hint {
+  color: var(--yd-muted);
+  font-size: var(--yd-text-sm);
+  margin: 0;
+  padding: 12px 18px;
+}
+
+.console .cquestions {
+  border-bottom: 0;
+  border-top: 1px solid var(--yd-line);
+}
+
+.console .cquestions .kfacts__group h3 {
+  font-weight: 600;
+}
+
+.console .cquestions__kind {
+  color: var(--yd-muted);
+  font-weight: 500;
+  margin-right: 6px;
+}
+
+.console .cquestions textarea {
+  width: 100%;
+}
+
+.console .cquestions__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 /* --- What the agent learned -----------------------------------------------------
    Money first, on a tinted ground: it is the one thing on the page that is the
    owner's to do. */
@@ -1572,10 +1652,48 @@
   margin: 0;
 }
 
+.console .kfacts__all-action {
+  margin-left: auto;
+}
+
+/* "Confirm all": every fact to confirm, read in one window before one press confirms them. */
+.kfacts-review {
+  border: 1px solid var(--yd-border);
+  border-radius: 10px;
+  list-style: none;
+  margin: 0;
+  max-height: min(50vh, 420px);
+  overflow-y: auto;
+  padding: 0;
+}
+
+.kfacts-review li {
+  border-bottom: 1px solid var(--yd-border);
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+}
+
+.kfacts-review li:last-child {
+  border-bottom: 0;
+}
+
+.kfacts-review small {
+  color: var(--yd-muted);
+}
+
 .console .kfacts__more summary {
   cursor: pointer;
   font-size: var(--yd-text-sm);
   font-weight: 600;
+}
+
+/* Approve all and Reject all for the facts waiting for review. */
+.console .kfacts__bulk {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin: 8px 0 4px;
 }
 
 .console .kfacts__list {
@@ -1922,4 +2040,43 @@
 
 .console .pop .ph .ic {
   vertical-align: -2px;
+}
+
+/* --- Password visibility ------------------------------------------------------
+   The eye button sits inside .ui-field__control as its trailing affordance, so
+   it lines up with the input whatever the field's width or language. */
+.ui-field__toggle {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--yd-radius-sm);
+  color: var(--yd-muted);
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  height: 32px;
+  justify-content: center;
+  padding: 0;
+  transition: background-color 140ms var(--yd-ease), color 140ms var(--yd-ease);
+  width: 32px;
+}
+
+.ui-field__toggle:hover {
+  background: var(--yd-surface-subtle);
+  color: var(--yd-ink);
+}
+
+.ui-field__toggle:focus-visible {
+  outline: 2px solid var(--yd-focus);
+  outline-offset: 1px;
+}
+
+.ui-field__toggle[aria-pressed="true"] {
+  color: var(--yd-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-field__toggle {
+    transition: none;
+  }
 }

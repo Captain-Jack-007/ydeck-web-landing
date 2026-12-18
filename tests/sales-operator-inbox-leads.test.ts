@@ -81,8 +81,7 @@ test("a knowledge source can be approved only once it has been read", () => {
 
 test("viewers are not shown Leads, which the server refuses them", async () => {
   const { visibleNav } = await import("@/components/console/nav");
-  const allOn = { conversations: true, leads: true, agentSetup: true, activity: true, credits: true };
-  const hrefs = (permissions: string[]) => visibleNav(allOn, permissions).flatMap((group) => group.items.map((item) => item.href));
+  const hrefs = (permissions: string[]) => visibleNav(permissions).flatMap((group) => group.items.map((item) => item.href));
   assert.equal(hrefs(["workspace.read"]).includes("/sales-operator/leads"), false);
   assert.equal(hrefs(["workspace.read", "sales_operator.lead.read"]).includes("/sales-operator/leads"), true);
 });

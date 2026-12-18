@@ -1,0 +1,293 @@
+/* Voice Agent workspace. Palette lives in app/tokens.css and the console
+   variables in app/console.css; do not redeclare colours here. Shell layout
+   is owned by .console-shell, so only section content is styled. */
+
+.console .vc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.console .vc-small { font-size: 13px; margin: 0; }
+.console .vc-sub { margin: 16px 0 8px; font: 600 11.5px var(--ui); letter-spacing: .05em; text-transform: uppercase; color: var(--faint); }
+
+/* ---------- Test call ---------- */
+.console .vc-test { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px; align-items: start; }
+.console .vc-call__body { display: grid; gap: 16px; }
+.console .vc-call__body > .alert { margin-bottom: 0; }
+.console .vc-options { display: flex; gap: 18px; flex-wrap: wrap; }
+.console .vc-options .seg button:disabled { cursor: not-allowed; opacity: .55; }
+
+.console .vc-stage {
+  --stage: var(--blue);
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 26px 18px 22px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--stage) 9%, transparent), transparent 70%),
+    var(--bg);
+  transition: background .3s ease;
+}
+.console .vc-stage--recording { --stage: var(--crit); }
+.console .vc-stage--speaking { --stage: var(--ok); }
+.console .vc-stage--ended,
+.console .vc-stage--setup { --stage: var(--faint); }
+
+.console .vc-timer { font: 650 30px/1 var(--ui); letter-spacing: -0.02em; color: var(--fg); }
+.console .vc-phase { margin: 0; min-height: 20px; color: var(--muted); font-size: 13.5px; font-weight: 600; }
+.console .vc-stage--recording .vc-phase { color: var(--crit); }
+.console .vc-stage--speaking .vc-phase { color: var(--ok); }
+.console .vc-hint { margin: 0; max-width: 38ch; text-align: center; color: var(--muted); font-size: 12.5px; }
+
+.console .vc-talk {
+  --lvl: 0;
+  position: relative;
+  width: 112px;
+  height: 112px;
+  margin: 8px 0 4px;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: var(--blue);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--blue) 35%, transparent);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform .12s ease, background .2s ease, box-shadow .2s ease;
+}
+.console .vc-talk:hover:not(:disabled) { background: var(--blue-hover); }
+.console .vc-talk:active:not(:disabled) { transform: scale(.97); }
+.console .vc-talk[aria-pressed="true"] { background: var(--crit); box-shadow: 0 10px 28px color-mix(in srgb, var(--crit) 35%, transparent); }
+.console .vc-talk:disabled { cursor: progress; opacity: .6; box-shadow: none; }
+.console .vc-talk .ic { position: relative; z-index: 1; }
+.console .vc-talk__ring {
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--crit) 55%, transparent);
+  opacity: 0;
+  transform: scale(calc(1 + var(--lvl) * .35));
+  transition: transform .08s linear, opacity .2s ease;
+  pointer-events: none;
+}
+.console .vc-talk[aria-pressed="true"] .vc-talk__ring { opacity: 1; }
+.console .vc-stage--speaking .vc-talk::after,
+.console .vc-stage--thinking .vc-talk::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--stage) 45%, transparent);
+  animation: vc-pulse 1.6s ease-out infinite;
+  pointer-events: none;
+}
+
+.console .vc-start {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 112px;
+  height: 112px;
+  margin: 8px 0 4px;
+  border-radius: 50%;
+  border: 0;
+  align-content: center;
+  background: var(--ok);
+  color: #fff;
+  font: 650 13px var(--ui);
+  cursor: pointer;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--ok) 32%, transparent);
+  transition: transform .12s ease, filter .2s ease;
+}
+.console .vc-start:hover:not(:disabled) { filter: brightness(1.06); }
+.console .vc-start:active:not(:disabled) { transform: scale(.97); }
+.console .vc-start:disabled { background: var(--tile-off); color: var(--faint); box-shadow: none; cursor: not-allowed; }
+
+.console .vc-transcript { display: flex; flex-direction: column; min-height: 460px; overflow: hidden; }
+.console .vc-transcript .empty { flex: 1; align-content: center; }
+.console .vc-msgs { max-height: 620px; border-radius: 0 0 14px 14px; }
+.console .vc-msgs .m { white-space: pre-wrap; overflow-wrap: anywhere; }
+.console .vc-note { align-self: center; margin: 0; font: 500 12px var(--ui); color: var(--muted); }
+.console .vc-typing { display: inline-flex; gap: 4px; padding: 12px 14px; }
+.console .vc-typing i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .5; animation: vc-dot 1.2s infinite ease-in-out; }
+.console .vc-typing i:nth-child(2) { animation-delay: .15s; }
+.console .vc-typing i:nth-child(3) { animation-delay: .3s; }
+
+@keyframes vc-pulse { from { transform: scale(1); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
+@keyframes vc-dot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+
+/* ---------- Calls ---------- */
+.console .vc-calls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.console .vc-calls--open { grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); }
+.console .vc-table td { vertical-align: top; }
+.console .vc-table tbody tr { cursor: pointer; }
+.console .vc-table tbody tr:hover td { background: var(--hover); }
+.console .vc-table tbody tr[aria-selected="true"] td { background: var(--sel); }
+.console .vc-table th.num,
+.console .vc-table td.num { text-align: right; }
+.console .vc-row-open { font-weight: 650; text-align: left; }
+.console .vc-live { margin-left: 8px; }
+.console .vc-first { color: var(--muted); max-width: 36ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.console .vc-calls--open .vc-first { max-width: 22ch; }
+.console .vc-more { display: flex; justify-content: center; border-top: 1px solid var(--line); }
+.console .vc-detail { position: sticky; top: 16px; overflow: hidden; display: flex; flex-direction: column; max-height: calc(100vh - 140px); }
+.console .vc-detail__facts { border-bottom: 1px solid var(--line); }
+.console .vc-detail .vc-msgs { max-height: none; flex: 1; }
+
+/* ---------- Overview ---------- */
+.console .vc-overview { display: grid; gap: 16px; }
+.console .vc-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 22px 24px;
+  background:
+    radial-gradient(90% 140% at 0% 0%, color-mix(in srgb, var(--blue) 10%, transparent), transparent 65%),
+    var(--surface);
+}
+.console .vc-hero__mark { flex: none; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--blue); color: #fff; box-shadow: 0 8px 20px color-mix(in srgb, var(--blue) 30%, transparent); }
+.console .vc-hero__text h2 { margin: 0; font-size: 20px; letter-spacing: -0.015em; font-weight: 750; }
+.console .vc-hero__text p { margin: 4px 0 0; color: var(--muted); max-width: 64ch; }
+.console .vc-hero__cta { margin-left: auto; flex: none; }
+.console .vc-kpis--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.console .vc-steps { list-style: none; margin: 0; padding: 6px 0; }
+.console .vc-steps li { display: flex; gap: 12px; align-items: flex-start; padding: 0 18px; position: relative; }
+.console .vc-steps li + li { border-top: 1px solid var(--line); }
+.console .vc-steps__mark { flex: none; width: 22px; height: 22px; margin-top: 13px; border-radius: 50%; border: 2px solid var(--line-strong); display: grid; place-items: center; color: #fff; }
+.console .vc-steps li.done .vc-steps__mark { background: var(--ok); border-color: var(--ok); }
+.console .vc-steps__body { flex: 1; display: grid; gap: 2px; padding: 12px 0; color: var(--fg); text-decoration: none; }
+.console .vc-steps__body:hover b { color: var(--blue-ink); }
+.console .vc-steps__body b { font-weight: 650; }
+.console .vc-steps__body span { color: var(--muted); font-size: 13px; }
+.console .vc-steps li.done .vc-steps__body b { color: var(--muted); }
+
+.console .vc-recent { list-style: none; margin: 0; padding: 6px 0; }
+.console .vc-recent li + li { border-top: 1px solid var(--line); }
+.console .vc-recent a { display: flex; gap: 12px; align-items: center; padding: 11px 18px; color: var(--fg); text-decoration: none; }
+.console .vc-recent a:hover { background: var(--hover); }
+.console .vc-recent__icon { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--sel); color: var(--blue-ink); }
+.console .vc-recent__body { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.console .vc-recent__body b { font-weight: 650; }
+.console .vc-recent__body span { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.console .vc-recent__meta { flex: none; text-align: right; color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+/* ---------- Roles ---------- */
+.console .vc-page-h { margin-bottom: 16px; }
+.console .vc-role { transition: border-color .2s ease; }
+.console .vc-role--default { border-color: color-mix(in srgb, var(--blue) 45%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 10%, transparent); }
+.console .vc-role__mark,
+.console .vc-channel__mark,
+.console .vc-shared__mark { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--sel); color: var(--blue-ink); }
+.console .vc-role__text { margin: 0; color: var(--muted); }
+.console .vc-outcomes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.console .vc-outcomes li { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; }
+.console .vc-outcomes li .ic { flex: none; margin-top: 2px; color: var(--ok); }
+.console .vc-note-card { margin-top: 16px; }
+.console .vc-note-card .card-b { display: flex; gap: 12px; align-items: flex-start; color: var(--muted); }
+.console .vc-note-card p { margin: 0; }
+
+/* ---------- Channels ---------- */
+.console .vc-channels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.console .vc-channel .card-h > div { display: grid; gap: 1px; min-width: 0; }
+.console .vc-channel .card-h h2 { font-size: 15px; }
+.console .vc-channel .card-b { display: grid; gap: 14px; justify-items: start; }
+.console .vc-langs,
+.console .vc-numbers { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; width: 100%; }
+.console .vc-langs li,
+.console .vc-numbers li { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.console .vc-langs li .pill,
+.console .vc-numbers li .pill { margin-left: auto; }
+
+/* ---------- Knowledge ---------- */
+.console .vc-shared { margin-bottom: 16px; }
+.console .vc-shared .card-b { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.console .vc-shared .card-b > div { flex: 1; min-width: 240px; }
+.console .vc-shared b { display: block; }
+.console .vc-shared p { margin: 2px 0 0; color: var(--muted); }
+.console .vc-shared + .kpis,
+.console .vc-kpis + .cards-2 { margin-top: 16px; }
+.console .vc-list { list-style: none; margin: 0; padding: 4px 0; max-height: 420px; overflow-y: auto; }
+.console .vc-list li { display: flex; gap: 10px; align-items: center; padding: 10px 18px; font-size: 13.5px; }
+.console .vc-list li + li { border-top: 1px solid var(--line); }
+.console .vc-list li.muted { justify-content: center; padding: 18px; }
+.console .vc-list__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.console .vc-facts li { align-items: flex-start; }
+.console .vc-list__key { flex: none; width: 38%; color: var(--muted); text-transform: capitalize; }
+.console .vc-list__value { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------- Settings ---------- */
+.console .vc-settings { display: grid; gap: 16px; max-width: 880px; padding-bottom: 76px; }
+.console .vc-settings textarea.input { resize: vertical; min-height: 84px; font: inherit; line-height: 1.5; }
+.console .vc-settings small.tnum { justify-self: end; }
+.console .vc-savebar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--yd-shadow-sm);
+}
+.console .vc-savebar[data-dirty] { border-color: color-mix(in srgb, var(--blue) 45%, var(--line)); }
+.console .vc-savebar .end { margin-left: auto; display: flex; gap: 8px; }
+.console .vc-savebar__msg { font-size: 13px; font-weight: 600; }
+.console .vc-savebar__msg.ok { color: var(--ok); }
+.console .vc-savebar__msg.crit { color: var(--crit); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1100px) {
+  .console .vc-test { grid-template-columns: minmax(0, 1fr); }
+  .console .vc-calls--open { grid-template-columns: minmax(0, 1fr); }
+  .console .vc-detail { position: static; max-height: none; }
+  .console .vc-channels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .console .vc-hero { flex-wrap: wrap; }
+  .console .vc-hero__cta { margin-left: 0; width: 100%; }
+  .console .vc-channels,
+  .console .vc-kpis--3 { grid-template-columns: minmax(0, 1fr); }
+  .console .vc-transcript { min-height: 320px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .console .vc-talk,
+  .console .vc-talk__ring,
+  .console .vc-start { transition: none; }
+  .console .vc-stage--speaking .vc-talk::after,
+  .console .vc-stage--thinking .vc-talk::after,
+  .console .vc-typing i { animation: none; }
+}
+
+/* Speech engines: one row per language, a choice for listening and one for the voice. */
+.console .vc-engines { display: grid; gap: 0; }
+.console .vc-engines__row { display: grid; grid-template-columns: 120px 1fr 1fr; gap: 16px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+.console .vc-engines__head { border-top: 0; padding-top: 0; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.console .vc-engines__lang { font-weight: 600; padding-top: 6px; }
+.console .vc-engines__cell { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+.console .vc-engines__cell .seg { flex-wrap: wrap; }
+.console .vc-engines__cell .seg button:disabled { opacity: .45; cursor: not-allowed; }
+.console .vc-engines__cell small { font-size: 12px; }
+.console .vc-engines__warn { color: var(--warn); }
+.console .vc-engines__note { margin-top: 12px; }
+@media (max-width: 720px) {
+  .console .vc-engines__row { grid-template-columns: 1fr; gap: 8px; }
+  .console .vc-engines__head { display: none; }
+  .console .vc-engines__lang { padding-top: 0; }
+}
+
+/* Removing Voice Agent sits under the settings form, apart from what Save covers. */
+.console .vc-settings + .card { max-width: 880px; margin-top: -60px; margin-bottom: 24px; }
+.console .vc-remove { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.console .vc-remove p { margin: 0; flex: 1 1 320px; }
+
+/* The voice picker: the label with its language switch on one line, the list under it. */
+.console .vc-voice-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.console .vc-voice-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.console .vc-settings select.input { max-width: 420px; }

@@ -20,6 +20,7 @@ import { isReadyToBuy, leadStatusKey, leadStatusLabel, lostReasonKey } from "@/s
 import type { MessageKey } from "@/src/i18n/keys";
 import type { Translate } from "@/src/i18n/translate";
 import { useI18n } from "@/src/providers/i18n-provider";
+import { Bone, CardSkeleton, Loading } from "@/components/console/Skeleton";
 
 /**
  * Conversations, ported from V.conversations() in
@@ -97,6 +98,7 @@ export function ConversationsView() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ConversationDetail | null>(null);
+  const [detailFailed, setDetailFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -140,8 +142,9 @@ export function ConversationsView() {
 
   useEffect(() => {
     setDetail(null);
+    setDetailFailed(false);
     setDraft("");
-    loadDetail().catch(() => setDetail(null));
+    loadDetail().catch(() => { setDetail(null); setDetailFailed(true); });
   }, [loadDetail]);
 
   // Opening a conversation marks it read for this person. Failures are
@@ -204,6 +207,12 @@ export function ConversationsView() {
   });
 
   const conversation = detail?.conversation ?? null;
+  // Until the first list answers, the page is one plain card of rows: the
+  // loaded page may be the three-panel inbox or a single "no conversations
+  // yet" card, and a three-panel skeleton jumped when it turned out empty.
+  // The thread and lead panels only wait once a conversation is selected.
+  const listLoading = (listStatus === "idle" || listStatus === "loading") && items.length === 0;
+  const detailLoading = Boolean(currentId) && !detailFailed && (!detail || detail.conversation.id !== currentId);
   const current = items.find((item) => item.id === currentId) ?? null;
   const isSpam = (conversation?.status ?? current?.status) === "spam";
   const intent = conversationsApi.intentKey(conversation?.detectedIntent);
@@ -241,6 +250,10 @@ export function ConversationsView() {
    */
   if (workspaceStatus === "ready" && !hasPermission("sales_operator.conversation.read")) {
     notFound();
+  }
+
+  if (listLoading) {
+    return <Loading><CardSkeleton rows={3} avatar heading={false} /></Loading>;
   }
 
   if (listStatus === "ready" && items.length === 0 && filter === "all") {
@@ -292,6 +305,14 @@ export function ConversationsView() {
           </div>
 
           <ul>
+            {listStatus === "error" && items.length === 0 ? (
+              <li className="empty" role="alert">
+                <b>{t("conv.error.list")}</b>
+                <button className="btn sm" type="button" onClick={() => { setListStatus("loading"); loadList().catch(() => setListStatus("error")); }}>
+                  {t("common.tryAgain")}
+                </button>
+              </li>
+            ) : null}
             {visible.map((item) => (
               <li key={item.id}>
                 <button
@@ -312,7 +333,7 @@ export function ConversationsView() {
                 </button>
               </li>
             ))}
-            {visible.length === 0 ? <li className="empty">{t("conv.noMatch")}</li> : null}
+            {listStatus === "ready" && visible.length === 0 ? <li className="empty">{t("conv.noMatch")}</li> : null}
             {nextCursor ? (
               <li>
                 <button
@@ -414,7 +435,15 @@ export function ConversationsView() {
             </div>
           ) : null}
 
-          <div className="msgs" ref={messagesRef} aria-live="polite">
+          <div className="msgs" ref={messagesRef} aria-live="polite" aria-busy={detailLoading}>
+            {detailLoading ? (
+              <Loading label={t("conv.loadingThread")}>
+                {[["in", 46], ["agent", 58], ["in", 34], ["agent", 50]].map(([side, width], index) => (
+                  <Bone key={index} className={`sk-bubble sk-bubble--${side}`} w={`${width}%`} h={38} r={14} />
+                ))}
+              </Loading>
+            ) : null}
+            {detailFailed && !detail ? <div className="m sys" role="alert">{t("conv.error.thread")}</div> : null}
             {conversationsApi.threadMessages(detail?.messages ?? []).map((message) => (
               message.kind === "system_event" || message.actor === "system" ? (
                 <div className="m sys" key={message.id}>{message.text}</div>
@@ -519,7 +548,9 @@ export function ConversationsView() {
         <aside className="lead-panel">
           <div>
             <h3>{t("conv.lead.title")}</h3>
-            {detail?.lead ? (
+            {detailLoading ? (
+              <Loading className="sk-lines"><Bone w="60%" h={12} /><Bone w="80%" h={12} /><Bone w="40%" h={12} /></Loading>
+            ) : detail?.lead ? (
               <div className="kv">
                 <div>
                   <span>{t("conv.lead.stage")}</span>

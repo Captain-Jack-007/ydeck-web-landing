@@ -28,9 +28,15 @@ export function formatDate(value?: string | null, locale?: Locale) {
   }).format(date);
 }
 
-export function formatCurrencyMinor(amountMinor: number, currency: string, locale = undefined) {
-  return new Intl.NumberFormat(locale, {
+/** Currencies whose prices are shown in whole units: nobody prices in tiyin. */
+const WHOLE_UNIT_CURRENCIES = new Set(["UZS"]);
+
+/** `amountMinor` is in hundredths (cents, tiyin). `locale` is the console's language; without it the browser's own. */
+export function formatCurrencyMinor(amountMinor: number, currency: string, locale?: Locale) {
+  const whole = WHOLE_UNIT_CURRENCIES.has(currency.toUpperCase());
+  return new Intl.NumberFormat(locale ? INTL_LOCALE[locale] : undefined, {
     style: "currency",
     currency,
+    ...(whole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}),
   }).format(amountMinor / 100);
 }

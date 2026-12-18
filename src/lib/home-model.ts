@@ -23,6 +23,11 @@ import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 export type ChecklistStep = {
   id: string;
   done: boolean;
+  /**
+   * Optional steps are shown but do not hold setup open. Only the steps that
+   * lead to Sales Agent's first real reply decide whether setup is finished.
+   */
+  optional?: boolean;
   title: MessageKey;
   text: Message;
   href: string;
@@ -30,31 +35,28 @@ export type ChecklistStep = {
 };
 
 export type ChecklistInput = {
-  /** Physical computers, not pairings — groupDevices().computerCount. */
-  computerCount: number;
   /** Security summary first, user record as fallback; null when neither is loaded. */
   emailVerified: boolean | null;
   passwordConfigured: boolean | null;
   /** Channels whose status is "connected" — the same count the Sales Agent card shows. */
   connectedChannelCount: number;
-  /** null while the member list is unknown. */
-  memberCount: number | null;
+  /** resolveAutoReplies(): "on" when any connected channel answers on its own, null with no channel. */
+  automatedReplies: "on" | "off" | null;
   /** Sign-in methods on the account, used to word the password step. */
   authenticationMethods?: string[] | null;
 };
 
+/**
+ * The setup list on Home, in the order a new workspace does it.
+ *
+ * Every required step moves the workspace toward Sales Agent's first real
+ * reply, so a person who finishes the list has a working agent. Desktop pairing
+ * and inviting a teammate are not here: no Desktop build is published, and the
+ * console cannot invite anyone yet, so either would hold setup open forever.
+ * They come back when they can be done.
+ */
 export function resolveChecklist(input: ChecklistInput): ChecklistStep[] {
   return [
-    {
-      id: "desktop",
-      done: input.computerCount > 0,
-      title: "home.step.desktop.title",
-      text: input.computerCount > 0
-        ? { plural: "home.step.desktop.done", count: input.computerCount }
-        : { key: "home.step.desktop.text" },
-      href: "/settings/devices",
-      action: "home.step.desktop.action",
-    },
     {
       id: "email",
       done: input.emailVerified === true,
@@ -72,8 +74,17 @@ export function resolveChecklist(input: ChecklistInput): ChecklistStep[] {
       action: "home.step.channel.action",
     },
     {
+      id: "replies",
+      done: input.automatedReplies === "on",
+      title: "home.step.replies.title",
+      text: { key: "home.step.replies.text" },
+      href: "/sales-operator/channels",
+      action: "home.step.replies.action",
+    },
+    {
       id: "password",
       done: input.passwordConfigured === true,
+      optional: true,
       title: "home.step.password.title",
       // The mock's wording, used when we can see that Google is the only way
       // in. Otherwise the general sentence, because asserting how someone
@@ -82,15 +93,18 @@ export function resolveChecklist(input: ChecklistInput): ChecklistStep[] {
       href: "/settings/security",
       action: "home.step.password.action",
     },
-    {
-      id: "members",
-      done: (input.memberCount ?? 0) > 1,
-      title: "home.step.members.title",
-      text: { key: "home.step.members.text" },
-      href: "/settings/access",
-      action: "home.step.members.action",
-    },
   ];
+}
+
+/** Setup is finished when every required step is done; optional ones never hold it open. */
+export function isSetupComplete(steps: Pick<ChecklistStep, "done" | "optional">[]): boolean {
+  return steps.every((step) => step.optional || step.done);
+}
+
+/** Counts for the progress bar: required steps only, so the bar can reach the end. */
+export function setupProgress(steps: Pick<ChecklistStep, "done" | "optional">[]): { done: number; total: number } {
+  const required = steps.filter((step) => !step.optional);
+  return { done: required.filter((step) => step.done).length, total: required.length };
 }
 
 /**
@@ -147,13 +161,17 @@ export type HomeMeter = {
 };
 
 const METRIC_MATCHERS: { id: string; label: MessageKey; match: (metric: string) => boolean; zeroLabel?: MessageKey }[] = [
-  { id: "slides", label: "home.meter.slides", match: (m) => m.includes("slide") },
   { id: "members", label: "home.meter.members", match: (m) => m.includes("member") || m.includes("seat") },
   { id: "channels", label: "home.meter.channels", match: (m) => m.includes("channel"), zeroLabel: "home.meter.notInPlan" },
 ];
 
 /**
- * The three meters the mock shows, read from billing usage.
+ * The plan card's meters: credits this period, team members and channels.
+ *
+ * Credits come from the credits balance, and only when credits are charged and
+ * the plan grants an allowance (`creditsMeter`); otherwise there is no credits
+ * meter at all, never a 0 that reads as "none left". Slides are not a meter:
+ * YDeck charges for what agents do, in credits.
  *
  * Metric keys come from the API, so they are matched rather than hard-coded.
  * When billing has no row for a metric we fall back to the count we can prove
@@ -164,14 +182,17 @@ export function resolveHomeMeters(input: {
   usage: UsageSummary[];
   memberCount: number | null;
   connectedChannelCount: number;
+  credits?: { used: number; limit: number } | null;
 }): HomeMeter[] {
   const fallbacks: Record<string, number | null> = {
     members: input.memberCount,
     channels: input.connectedChannelCount,
-    slides: null,
   };
 
-  return METRIC_MATCHERS.map((matcher) => {
+  const credits: HomeMeter[] = input.credits
+    ? [{ id: "credits", label: "home.meter.credits", used: input.credits.used, limit: input.credits.limit }]
+    : [];
+  return [...credits, ...METRIC_MATCHERS.map((matcher) => {
     const row = input.usage.find((item) => matcher.match(item.metric.toLowerCase()));
     const fallback = fallbacks[matcher.id];
     return {
@@ -181,7 +202,7 @@ export function resolveHomeMeters(input: {
       limit: row?.limit ?? null,
       zeroLabel: matcher.zeroLabel,
     };
-  });
+  })];
 }
 
 /**

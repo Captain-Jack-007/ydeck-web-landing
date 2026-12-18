@@ -10,6 +10,7 @@ import { useAuth } from "@/src/providers/auth-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 import { initials } from "@/src/lib/initials";
 import { useI18n } from "@/src/providers/i18n-provider";
+import { CardSkeleton, Loading } from "@/components/console/Skeleton";
 
 /**
  * Leads, ported from V.leads() in docs/redesign/ydeck-console.html.
@@ -159,6 +160,12 @@ export function LeadsView() {
         </div>
       </div>
     );
+  }
+
+  // Until the first list answers, one plain card of rows: the loaded page may
+  // be the table or a single "no leads yet" card, and the counts are unknown.
+  if (status === "loading") {
+    return <Loading label={t("leads.title")}><CardSkeleton rows={3} avatar heading={false} /></Loading>;
   }
 
   if (status === "error") {

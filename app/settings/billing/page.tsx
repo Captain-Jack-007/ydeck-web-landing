@@ -3,26 +3,65 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarClock, CreditCard, Gauge, ShieldCheck } from "lucide-react";
+import { CalendarClock, CreditCard, ShieldCheck } from "lucide-react";
 import { Alert, Button, ConfirmationDialog, EmptyState, Panel, SettingsHeader, SettingsRow, SkeletonBlock, StatusBadge, WorkspaceRequiredState } from "@/components/account/ui";
 import { CreditsPanel } from "@/components/console/CreditsPanel";
 import { BillingTabs } from "@/components/console/SectionTabs";
 import { getHumanErrorMessage } from "@/src/api/client";
+import type { MessageKey, Translate } from "@/src/i18n/translate";
 import { formatDateTime } from "@/src/lib/format";
 import { useBilling } from "@/src/providers/billing-provider";
+import { useI18n } from "@/src/providers/i18n-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
 
-const PAYMENT_STATE_LABELS: Record<string, string> = {
-  not_required: "No payment required",
-  healthy: "Up to date",
-  action_required: "Action required",
-  past_due: "Past due",
-  unpaid: "Unpaid",
-  failed: "Payment failed",
+const PAYMENT_STATE_LABELS: Record<string, MessageKey> = {
+  not_required: "billing.payment.state.notRequired",
+  healthy: "billing.payment.state.healthy",
+  action_required: "billing.payment.state.actionRequired",
+  past_due: "billing.payment.state.pastDue",
+  unpaid: "billing.payment.state.unpaid",
+  failed: "billing.payment.state.failed",
 };
 
-function paymentStateLabel(state: string | undefined) {
-  return state ? PAYMENT_STATE_LABELS[state] ?? state.replaceAll("_", " ") : "No payment required";
+const SUBSCRIPTION_STATUS_LABELS: Record<string, MessageKey> = {
+  free: "billing.status.free",
+  trialing: "billing.status.trialing",
+  incomplete: "billing.status.incomplete",
+  incomplete_expired: "billing.status.incompleteExpired",
+  active: "billing.status.active",
+  past_due: "billing.status.pastDue",
+  unpaid: "billing.status.unpaid",
+  paused: "billing.status.paused",
+  cancelled: "billing.status.cancelled",
+  canceled: "billing.status.cancelled",
+  expired: "billing.status.expired",
+};
+
+const BILLING_INTERVAL_LABELS: Record<string, MessageKey> = {
+  monthly: "billing.plan.interval.monthly",
+  annual: "billing.plan.interval.annual",
+  custom: "billing.plan.interval.custom",
+};
+
+/** Server values with no key yet keep the old formatting: words split and capitalised. */
+function formatStatus(value: string) {
+  return value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function subscriptionStatusLabel(status: string, t: Translate) {
+  const key = SUBSCRIPTION_STATUS_LABELS[status];
+  return key ? t(key) : formatStatus(status);
+}
+
+function billingIntervalLabel(interval: string, t: Translate) {
+  const key = BILLING_INTERVAL_LABELS[interval];
+  return key ? t(key) : t("billing.plan.interval.other", { interval: formatStatus(interval) });
+}
+
+function paymentStateLabel(state: string | undefined, t: Translate) {
+  if (!state) return t("billing.payment.state.notRequired");
+  const key = PAYMENT_STATE_LABELS[state];
+  return key ? t(key) : state.replaceAll("_", " ");
 }
 
 function paymentNeedsAttention(state: string | undefined) {
@@ -37,17 +76,16 @@ function paymentStateTone(state: string | undefined) {
 
 export default function BillingPage() {
   const { workspace } = useWorkspace();
+  const { t, locale } = useI18n();
   const { summary, summaryStatus, summaryError, portal, cancel, reactivate, refreshBilling, refreshInvoices } = useBilling();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [busyAction, setBusyAction] = useState<"portal" | "cancel" | "reactivate" | null>(null);
-  const [returnMessage, setReturnMessage] = useState<string | null>(null);
+  const [returnMessage, setReturnMessage] = useState<MessageKey | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{ tone: "success" | "danger"; message: string } | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const handledReturn = useRef(false);
   const busy = busyAction !== null;
-  const formatStatus = (value: string) => value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-  const formatMetric = (value: string) => value.replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 
   useEffect(() => {
     const success = searchParams.get("success") === "true";
@@ -61,11 +99,11 @@ export default function BillingPage() {
       return;
     }
     handledReturn.current = true;
-    setReturnMessage(success ? "Billing updated." : "Billing checkout cancelled.");
+    setReturnMessage(success ? "billing.return.updated" : "billing.return.cancelled");
     void (async () => {
       try {
         await Promise.all([refreshBilling(), refreshInvoices(1)]);
-        setReturnMessage(success ? "Billing is synchronized with the latest workspace state." : "Checkout was cancelled. Your current plan is unchanged.");
+        setReturnMessage(success ? "billing.return.synced" : "billing.return.checkoutCancelled");
       } catch (refreshError) {
         setActionFeedback({ tone: "danger", message: getHumanErrorMessage(refreshError) });
       } finally {
@@ -98,86 +136,86 @@ export default function BillingPage() {
   return (
     <>
       <SettingsHeader
-        title="Billing"
-        description="The subscription, usage and payment history for this workspace."
+        title={t("nav.billing")}
+        description={t("billing.description")}
       />
       <BillingTabs />
-      {returnMessage ? <Alert tone="success">{returnMessage}</Alert> : null}
+      {returnMessage ? <Alert tone="success">{t(returnMessage)}</Alert> : null}
       {actionFeedback ? <Alert tone={actionFeedback.tone}>{actionFeedback.message}</Alert> : null}
       {!workspace ? (
         <WorkspaceRequiredState
-          title="Select a workspace to manage billing"
-          description="Billing, usage, invoices, and plan changes are scoped to a workspace. Account-level settings remain available without a workspace."
+          title={t("billing.noWorkspace.title")}
+          description={t("billing.noWorkspace.text")}
         />
       ) : (
         <>
       {summary && (["past_due", "unpaid", "incomplete", "incomplete_expired"].includes(summary.subscription.status) || paymentNeedsAttention(summary.payment?.state)) ? (
-        <Alert tone="warning" title="Billing needs attention">
-          Payment or subscription setup is incomplete. Workspace access follows the confirmed server entitlement state.
+        <Alert tone="warning" title={t("billing.attention.title")}>
+          {t("billing.attention.text")}
         </Alert>
       ) : null}
       <Panel
-        title="Subscription"
-        description={`Billing for ${workspace.name}`}
+        title={t("billing.subscription.title")}
+        description={t("billing.subscription.description", { workspace: workspace.name })}
         className="account-panel--feature"
       >
         {summaryStatus === "loading" || summaryStatus === "idle" ? (
           <SkeletonBlock rows={4} />
         ) : summaryStatus === "error" ? (
           <EmptyState
-            title="Billing summary unavailable"
-            action={<Button type="button" variant="secondary" onClick={() => void refreshBilling()}>Try again</Button>}
+            title={t("billing.summaryError.title")}
+            action={<Button type="button" variant="secondary" onClick={() => void refreshBilling()}>{t("common.tryAgain")}</Button>}
           >
-            {summaryError ?? "YDeck could not confirm the current subscription and payment state. No billing changes were made."}
+            {summaryError ?? t("billing.summaryError.text")}
           </EmptyState>
         ) : summary ? (
           <div className="billing-console">
             <div className="billing-plan-summary">
               <div>
-                <span>Current plan</span>
+                <span>{t("billing.plan.current")}</span>
                 <h2>{summary.subscription.planName ?? summary.subscription.planKey}</h2>
-                <p>{summary.subscription.billingInterval ? `${formatStatus(summary.subscription.billingInterval)} billing` : "Billing interval not reported"}</p>
+                <p>{summary.subscription.billingInterval ? billingIntervalLabel(summary.subscription.billingInterval, t) : t("billing.plan.interval.none")}</p>
               </div>
-              <StatusBadge tone={summary.subscription.status}>{formatStatus(summary.subscription.status)}</StatusBadge>
+              <StatusBadge tone={summary.subscription.status}>{subscriptionStatusLabel(summary.subscription.status, t)}</StatusBadge>
             </div>
             <div className="settings-row-list settings-row-list--embedded">
               <SettingsRow
                 icon={<ShieldCheck size={18} />}
-                label="Billing permissions"
-                value={summary.canManageBilling ? "Management access" : "Read-only access"}
-                detail={summary.canManageBilling ? "Your server-authorized workspace role can manage billing." : "Ask a workspace owner or billing administrator to make changes."}
-                status={<StatusBadge tone={summary.canManageBilling ? "owner" : "member"}>{summary.canManageBilling ? "Can manage" : "View only"}</StatusBadge>}
+                label={t("billing.permissions.label")}
+                value={summary.canManageBilling ? t("billing.permissions.manage.value") : t("billing.permissions.view.value")}
+                detail={summary.canManageBilling ? t("billing.permissions.manage.detail") : t("billing.permissions.view.detail")}
+                status={<StatusBadge tone={summary.canManageBilling ? "owner" : "member"}>{summary.canManageBilling ? t("billing.permissions.manage.badge") : t("billing.permissions.view.badge")}</StatusBadge>}
               />
               <SettingsRow
                 icon={<CreditCard size={18} />}
-                label="Payment state"
-                value={paymentStateLabel(summary.payment?.state)}
+                label={t("billing.payment.label")}
+                value={paymentStateLabel(summary.payment?.state, t)}
                 detail={[
                   summary.payment?.nextBillingAt && summary.payment.state !== "not_required"
-                    ? `Next billing ${formatDateTime(summary.payment.nextBillingAt)}`
+                    ? t("billing.payment.next", { date: formatDateTime(summary.payment.nextBillingAt, locale) })
                     : null,
-                  summary.payment?.lastPaidAt ? `Last paid ${formatDateTime(summary.payment.lastPaidAt)}` : null,
-                ].filter(Boolean).join(" · ") || "No upcoming payment was reported."}
-                status={<StatusBadge tone={paymentStateTone(summary.payment?.state)}>{paymentStateLabel(summary.payment?.state)}</StatusBadge>}
+                  summary.payment?.lastPaidAt ? t("billing.payment.lastPaid", { date: formatDateTime(summary.payment.lastPaidAt, locale) }) : null,
+                ].filter(Boolean).join(" · ") || t("billing.payment.none")}
+                status={<StatusBadge tone={paymentStateTone(summary.payment?.state)}>{paymentStateLabel(summary.payment?.state, t)}</StatusBadge>}
               />
               <SettingsRow
                 icon={<CalendarClock size={18} />}
-                label={summary.subscription.cancelAtPeriodEnd ? "Access ends" : "Renewal or period end"}
-                value={formatDateTime(summary.subscription.cancellationEffectiveAt ?? summary.subscription.currentPeriodEnd ?? summary.subscription.effectiveUntil ?? null)}
-                detail={summary.subscription.cancelAtPeriodEnd ? "Cancellation is scheduled at the end of the confirmed billing period." : "The date reported by the current workspace subscription."}
-                status={<StatusBadge tone={summary.subscription.cancelAtPeriodEnd ? "warning" : "active"}>{summary.subscription.cancelAtPeriodEnd ? "Cancelling" : "Active"}</StatusBadge>}
+                label={summary.subscription.cancelAtPeriodEnd ? t("billing.period.ending.label") : t("billing.period.renewing.label")}
+                value={formatDateTime(summary.subscription.cancellationEffectiveAt ?? summary.subscription.currentPeriodEnd ?? summary.subscription.effectiveUntil ?? null, locale)}
+                detail={summary.subscription.cancelAtPeriodEnd ? t("billing.period.ending.detail") : t("billing.period.renewing.detail")}
+                status={<StatusBadge tone={summary.subscription.cancelAtPeriodEnd ? "warning" : "active"}>{summary.subscription.cancelAtPeriodEnd ? t("billing.period.ending.badge") : t("billing.status.active")}</StatusBadge>}
               />
             </div>
           </div>
         ) : (
-          <EmptyState title="No billing summary">
-            Billing data is unavailable for this workspace right now.
+          <EmptyState title={t("billing.summaryEmpty.title")}>
+            {t("billing.summaryEmpty.text")}
           </EmptyState>
         )}
         {summary && Object.values(summary.availableActions).some(Boolean) ? <div className="account-actions account-actions--section">
           {summary?.availableActions?.canOpenPortal ? (
             <Button loading={busyAction === "portal"} type="button" onClick={() => void runAction("portal", portal)} disabled={busy}>
-              Open billing portal
+              {t("billing.action.portal")}
             </Button>
           ) : null}
           {summary?.availableActions?.canCancel ? <Button
@@ -186,71 +224,37 @@ export default function BillingPage() {
             onClick={() => setCancelDialogOpen(true)}
             disabled={busy}
           >
-            Cancel subscription
+            {t("billing.action.cancel")}
           </Button> : null}
           {summary?.availableActions?.canReactivate ? <Button
             variant="secondary"
             loading={busyAction === "reactivate"}
             type="button"
-            onClick={() => void runAction("reactivate", reactivate, "The scheduled cancellation was removed.")}
+            onClick={() => void runAction("reactivate", reactivate, t("billing.reactivate.success"))}
             disabled={busy}
           >
-            Reactivate
+            {t("billing.action.reactivate")}
           </Button> : null}
         </div> : null}
         {!summary?.availableActions?.canOpenPortal && summary ? (
           <div className="account-meta account-meta--section">
-            Billing portal access is unavailable for this workspace role.
+            {t("billing.portal.unavailable")}
           </div>
         ) : null}
-      </Panel>
-
-      <Panel title="Usage" description="Track current limits and remaining capacity for this workspace.">
-        {summaryStatus === "loading" || summaryStatus === "idle" ? (
-          <SkeletonBlock rows={3} />
-        ) : summary?.usage?.length ? (
-          <div className="usage-list">
-            {summary.usage.map((item) => (
-              <div className="usage-item" key={item.metric}>
-                <span className="usage-item__icon" aria-hidden><Gauge size={17} /></span>
-                <div className="usage-item__body">
-                  <strong>{formatMetric(item.metric)}</strong>
-                  <small>
-                    {item.limit == null ? `${item.used} used · Unlimited` : `${item.used} of ${item.limit} used`}
-                  </small>
-                  <span>{item.periodEnd ? `Resets or closes ${formatDateTime(item.periodEnd)}` : "Usage period not reported"}</span>
-                </div>
-                <StatusBadge tone={item.remaining === 0 ? "danger" : "neutral"}>
-                  {item.remaining == null ? "Unlimited" : `${item.remaining} remaining`}
-                </StatusBadge>
-                {item.limit != null ? (
-                  <span className="usage-meter" aria-label={`${item.metric} usage`}>
-                    <span style={{ width: `${Math.min(100, Math.max(0, (item.used / item.limit) * 100))}%` }} />
-                  </span>
-                ) : null}
-              </div>
-            ))}
-            <p className="usage-scope-note">Usage is workspace-scoped and reflects only metrics reported by the Cloud billing service. Local Desktop work is not counted unless the backend reports it here.</p>
-          </div>
-        ) : (
-          <EmptyState title="No usage data">
-            Usage will appear here when this workspace starts consuming metered features.
-          </EmptyState>
-        )}
       </Panel>
 
       <CreditsPanel />
       <ConfirmationDialog
         open={cancelDialogOpen}
-        title="Cancel subscription?"
-        description="Cancellation is scheduled according to the current workspace subscription period."
-        confirmLabel="Cancel subscription"
+        title={t("billing.cancelDialog.title")}
+        description={t("billing.cancelDialog.description")}
+        confirmLabel={t("billing.action.cancel")}
         confirmVariant="danger"
         loading={busyAction === "cancel"}
         onCancel={() => setCancelDialogOpen(false)}
         onConfirm={() => {
           void (async () => {
-            const cancelled = await runAction("cancel", cancel, "Cancellation is scheduled according to the current subscription period.");
+            const cancelled = await runAction("cancel", cancel, t("billing.cancel.success"));
             if (cancelled) {
               setCancelDialogOpen(false);
             }
@@ -258,7 +262,7 @@ export default function BillingPage() {
         }}
       >
         <p className="account-meta">
-          Access continues until {formatDateTime(summary?.subscription.cancellationEffectiveAt ?? summary?.subscription.currentPeriodEnd ?? null)} when a period end is available.
+          {t("billing.cancelDialog.accessUntil", { date: formatDateTime(summary?.subscription.cancellationEffectiveAt ?? summary?.subscription.currentPeriodEnd ?? null, locale) })}
         </p>
       </ConfirmationDialog>
         </>

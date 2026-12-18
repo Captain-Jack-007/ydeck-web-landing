@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { ScrollToTopOnLoad } from "@/components/ScrollToTopOnLoad";
+import { VisitBeacon } from "@/components/VisitBeacon";
 import { AppProviders } from "@/src/providers/app-providers";
-import { FeatureProvider } from "@/src/providers/features-provider";
-import { resolveFeatures } from "@/src/lib/features";
 import "./fonts.css";
 import "./globals.css";
 import "./account.css";
@@ -49,14 +48,11 @@ export default function RootLayout({
   return (
     <html lang="en" data-scroll-behavior="smooth">
       <body suppressHydrationWarning>
-        {/* Resolved here, on the server: the flag names are server-only, so
-            reading them in the browser would always yield "off". */}
-        <FeatureProvider value={resolveFeatures()}>
-          <AppProviders>
-            <ScrollToTopOnLoad />
-            {children}
-          </AppProviders>
-        </FeatureProvider>
+        <AppProviders>
+          <ScrollToTopOnLoad />
+          <VisitBeacon />
+          {children}
+        </AppProviders>
       </body>
     </html>
   );

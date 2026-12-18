@@ -299,6 +299,39 @@ export async function apiRequest<T>(
 }
 
 /**
+ * Sends a request whose answer is read as it arrives (a stream of lines, for example), with the same bearer token,
+ * CSRF header and refresh-once retry as apiRequest. Returns the response once it starts; a refused request throws
+ * the same YDeckApiError apiRequest would.
+ */
+export async function apiStream(
+  path: string,
+  options: { method?: string; body?: FormData | Blob; accept: string; signal?: AbortSignal },
+): Promise<Response> {
+  const method = options.method ?? "POST";
+  const send = (token: string | null) => {
+    const headers = new Headers({ Accept: options.accept });
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    const csrf = readCookie("ydeck_csrf");
+    if (csrf && method !== "GET") headers.set("X-CSRF-Token", decodeURIComponent(csrf));
+    return fetch(buildUrl(path), { method, credentials: "include", headers, body: options.body, signal: options.signal });
+  };
+  const token = getApiAccessToken();
+  let response = await send(token);
+  if (response.status === 401 && token) {
+    const nextToken = await refreshWebAccessToken();
+    if (nextToken) {
+      response = await send(nextToken);
+    } else {
+      unauthorizedHandler?.();
+    }
+  }
+  if (!response.ok) {
+    throw normalizeApiError(response, await parseResponseBody(response));
+  }
+  return response;
+}
+
+/**
  * Fetch a file (e.g. a CSV export) as raw bytes. Uses the same bearer token and
  * refresh-once retry as apiRequest — a plain `<a href>` sends no token, and the
  * API does not accept cookies for these routes.

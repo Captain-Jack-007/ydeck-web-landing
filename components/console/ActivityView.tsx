@@ -9,6 +9,7 @@ import { initials } from "@/src/lib/initials";
 import { useAuth } from "@/src/providers/auth-provider";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
+import { Bone, Loading } from "@/components/console/Skeleton";
 
 /**
  * Activity log, ported from V.activity() in docs/redesign/ydeck-console.html.
@@ -70,7 +71,7 @@ export function ActivityView() {
     <>
       <div className="page-h">
         <div>
-          <h2>{t("activity.title")}</h2>
+          <h1>{t("activity.title")}</h1>
           <p>{t("activity.subtitle")}</p>
         </div>
         <div className="end">
@@ -85,7 +86,28 @@ export function ActivityView() {
       </div>
 
       <div className="card">
-        {status === "ready" && groups.length === 0 ? (
+        {status === "loading" ? (
+          <Loading label={t("activity.title")}>
+            <ul className="sk-rows">
+              {Array.from({ length: 6 }, (_, index) => (
+                <li key={index}>
+                  <Bone w={40} h={10} />
+                  <Bone w={28} h={28} r={999} />
+                  <span className="sk-lines"><Bone w={`${72 - (index % 3) * 12}%`} h={12} /></span>
+                </li>
+              ))}
+            </ul>
+          </Loading>
+        ) : status === "error" ? (
+          <div className="empty" role="alert">
+            <div className="empty-mark"><Icon name="i-alert" /></div>
+            <b>{t("activity.error.title")}</b>
+            <p>{t("leads.error.failed.text")}</p>
+            <button className="btn" type="button" onClick={() => { setStatus("loading"); load().catch(() => setStatus("error")); }}>
+              {t("common.tryAgain")}
+            </button>
+          </div>
+        ) : status === "ready" && groups.length === 0 ? (
           <div className="empty">
             <div className="empty-mark"><Icon name="i-activity" /></div>
             <b>{t("activity.empty.title")}</b>

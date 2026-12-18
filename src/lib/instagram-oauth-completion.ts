@@ -6,6 +6,8 @@ export const INSTAGRAM_DESKTOP_CHANNELS_URL = "ydeck://sales-operator/channels" 
 
 const STORAGE_KEY = "ydeck.instagram.oauth-completion";
 const CONNECTED_RECEIPT_KEY = "ydeck.instagram.connected-receipt";
+const JUST_CONNECTED_KEY = "ydeck.instagram.just-connected";
+const JUST_CONNECTED_TTL_MS = 5 * 60 * 1000;
 const SAFE_IDENTIFIER = /^[A-Za-z0-9._~-]+$/;
 
 export type InstagramCompletionContext = {
@@ -155,6 +157,18 @@ export function readInstagramCompletionContext(now = Date.now()) {
   }
 }
 
+/**
+ * An Instagram approval that came back to YDeck but was never confirmed, for
+ * this workspace. Leaving the confirm page (for example to open Workflow)
+ * keeps it, so Channels can offer to finish instead of looking empty.
+ */
+export function pendingInstagramCompletion(workspaceId: string, now = Date.now()) {
+  const context = readInstagramCompletionContext(now);
+  if (!context || context.confirmationStarted) return null;
+  if (context.flowWorkspaceId && context.flowWorkspaceId !== workspaceId) return null;
+  return context;
+}
+
 export function clearInstagramCompletionContext() {
   if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(STORAGE_KEY);
 }
@@ -262,4 +276,24 @@ export function isInstagramSessionExpiredCode(code: string) {
     "AUTHORIZATION_SESSION_EXPIRED",
     "OAUTH_COMPLETION_SESSION_EXPIRED",
   ].includes(code);
+}
+
+// A one-time note that Channels reads once, so the page it lands on after a
+// connection says that Instagram was connected. It holds no account details.
+export function noteInstagramJustConnected(workspaceId: string, now = Date.now()) {
+  if (typeof sessionStorage === "undefined" || !isSafeIdentifier(workspaceId, 256)) return;
+  sessionStorage.setItem(JUST_CONNECTED_KEY, JSON.stringify({ workspaceId, expiresAt: now + JUST_CONNECTED_TTL_MS }));
+}
+
+export function takeInstagramJustConnected(workspaceId: string, now = Date.now()) {
+  if (typeof sessionStorage === "undefined") return false;
+  const raw = sessionStorage.getItem(JUST_CONNECTED_KEY);
+  if (!raw) return false;
+  sessionStorage.removeItem(JUST_CONNECTED_KEY);
+  try {
+    const parsed = JSON.parse(raw) as { workspaceId?: unknown; expiresAt?: unknown };
+    return parsed.workspaceId === workspaceId && typeof parsed.expiresAt === "number" && parsed.expiresAt > now;
+  } catch {
+    return false;
+  }
 }

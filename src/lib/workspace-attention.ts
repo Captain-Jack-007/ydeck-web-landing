@@ -2,7 +2,7 @@ import type { SalesChannelConnection } from "@/src/api/sales-operator";
 import type { AccountDesktopDevice } from "@/src/api/types";
 import type { MessageKey } from "@/src/i18n/keys";
 import type { Message } from "@/src/i18n/translate";
-import { groupDevices } from "@/src/lib/agent-status";
+import { groupDevices, isSalesAgentNotAdded } from "@/src/lib/agent-status";
 import type { DesktopConnectionSummary } from "@/src/lib/desktop-portal";
 import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 
@@ -48,7 +48,7 @@ const STALE_DEVICE_MS = 21 * 24 * 60 * 60 * 1000;
 export function resolveAttentionItems(input: {
   channels: SalesChannelConnection[];
   channelsStatus: string;
-  channelsError: { message: string } | null;
+  channelsError: { message: string; code?: string } | null;
   desktop: DesktopConnectionSummary;
   /** Raw devices, for the stale-computer check. */
   devices?: AccountDesktopDevice[];
@@ -57,7 +57,18 @@ export function resolveAttentionItems(input: {
 }): AttentionItem[] {
   const items: AttentionItem[] = [];
 
-  if (input.channelsStatus === "error") {
+  if (input.channelsStatus === "error" && isSalesAgentNotAdded(input.channelsError?.code)) {
+    // Not a fault: the workspace simply has no Sales Agent yet.
+    items.push({
+      id: "sales-agent-not-added",
+      kind: "setup",
+      tone: "info",
+      title: { key: "attention.notAdded.title" },
+      description: { key: "attention.notAdded.text" },
+      actionLabel: "attention.action.openAgents",
+      href: "/agents",
+    });
+  } else if (input.channelsStatus === "error") {
     items.push({
       id: "channels-unavailable",
       kind: "fault",
@@ -129,13 +140,13 @@ export function resolveAttentionItems(input: {
 
   if (!input.instagramEnabled) {
     items.push({
-      id: "instagram-not-entitled",
+      id: "instagram-not-open",
       kind: "setup",
       tone: "info",
       title: { key: "attention.instagramPlan.title" },
       description: { key: "attention.instagramPlan.text" },
-      actionLabel: "attention.action.plans",
-      href: "/settings/plans",
+      actionLabel: "attention.action.openChannels",
+      href: "/sales-operator/channels",
     });
   }
 

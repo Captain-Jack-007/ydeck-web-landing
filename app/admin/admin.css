@@ -1,0 +1,8 @@
+/* Admin panel: only what the console styles don't already cover. */
+.console .admin-bar { display: block; height: 3px; margin-top: 4px; border-radius: 2px; background: var(--blue); min-width: 2px; max-width: 100%; }
+.console th.num, .console td.num { text-align: right; }
+.console .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.console .kv dt { color: var(--muted); }
+.console .kv dd { margin: 0; }
+.console .btn.danger { color: var(--crit); border-color: currentColor; }
+.console .admin-list { margin: 6px 0 0; padding-left: 18px; }

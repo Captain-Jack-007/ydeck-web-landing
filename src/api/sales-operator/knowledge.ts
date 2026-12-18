@@ -42,6 +42,15 @@ export type KnowledgeSource = {
     factCount: number;
     errorCode: string | null;
     completedAt: string | null;
+    /**
+     * Learning in the background, one part of the text at a time: how far it is, and the parts that failed
+     * (each can be read again). Null for a source read in one go.
+     */
+    progress?: {
+      partsTotal: number;
+      partsDone: number;
+      failedParts: Array<{ index: number; errorCode: string }>;
+    } | null;
   } | null;
   /** Why reading the source failed. An object, not text: render `.message`. */
   processingError: { code: string; message: string } | null;
@@ -239,6 +248,22 @@ export function disableKnowledgeSource(workspaceId: string, sourceId: string) {
   );
 }
 
+/** Reads the source again, and learns its facts again if nothing was learned from it. */
+export function reprocessKnowledgeSource(workspaceId: string, sourceId: string) {
+  return apiRequest<KnowledgeSource>(
+    `${basePath(workspaceId)}/${encodeURIComponent(sourceId)}/reprocess`,
+    { method: "POST", body: {} },
+  );
+}
+
+/** Reads one part of a source that failed again, in the background. `partIndex` counts from 0. */
+export function retryKnowledgePart(workspaceId: string, sourceId: string, partIndex: number) {
+  return apiRequest<KnowledgeSource>(
+    `${basePath(workspaceId)}/${encodeURIComponent(sourceId)}/parts/${partIndex}/retry`,
+    { method: "POST", body: {} },
+  );
+}
+
 export function deleteKnowledgeSource(workspaceId: string, sourceId: string) {
   return apiRequest<null>(
     `${basePath(workspaceId)}/${encodeURIComponent(sourceId)}`,
@@ -292,6 +317,33 @@ export function rejectKnowledgeFact(workspaceId: string, factId: string) {
   return apiRequest<FactResult>(`${factsPath(workspaceId)}/${encodeURIComponent(factId)}/reject`, { method: "POST", body: {} });
 }
 
+export type ConfirmFactsResult = {
+  approved: string[];
+  skipped: Array<{ factId: string; reason: string }>;
+  followUp?: WaitingCustomersFollowUp;
+};
+
+/**
+ * "Confirm all": the owner saw every one of these facts in one window and confirmed them together, money
+ * included. Only the facts listed change, and only while they are still waiting; the rest come back skipped.
+ */
+export function confirmKnowledgeFacts(workspaceId: string, factIds: readonly string[]) {
+  return apiRequest<ConfirmFactsResult>(`${factsPath(workspaceId)}/confirm-many`, { method: "POST", body: { factIds: [...factIds] } });
+}
+
+export type RejectFactsResult = {
+  rejected: string[];
+  skipped: Array<{ factId: string; reason: string }>;
+};
+
+/**
+ * "Reject all": the owner saw every one of these facts in one window and set them all aside. Only facts still
+ * waiting change; the rest come back skipped.
+ */
+export function rejectKnowledgeFacts(workspaceId: string, factIds: readonly string[]) {
+  return apiRequest<RejectFactsResult>(`${factsPath(workspaceId)}/reject-many`, { method: "POST", body: { factIds: [...factIds] } });
+}
+
 /** An automatically approved fact goes back to waiting, and is never auto-approved again. */
 export function undoAutoApproval(workspaceId: string, factId: string) {
   return apiRequest<FactResult>(`${factsPath(workspaceId)}/${encodeURIComponent(factId)}/undo-auto-approval`, { method: "POST", body: {} });
@@ -328,6 +380,8 @@ const TOPIC_GROUP: Record<string, MessageKey> = {
   hours: "knowledge.group.hours_contacts",
   contacts: "knowledge.group.hours_contacts",
   products_services: "knowledge.group.products",
+  booking: "knowledge.group.booking",
+  faqs: "knowledge.group.questions",
 };
 
 const CATEGORY_GROUP: Record<string, MessageKey> = {
@@ -338,6 +392,17 @@ const CATEGORY_GROUP: Record<string, MessageKey> = {
   contact: "knowledge.group.hours_contacts",
   website: "knowledge.group.hours_contacts",
   social_profile: "knowledge.group.hours_contacts",
+  company_name: "knowledge.group.company",
+  industry: "knowledge.group.company",
+  description: "knowledge.group.company",
+  target_customer: "knowledge.group.company",
+  value_proposition: "knowledge.group.company",
+  market: "knowledge.group.company",
+  language: "knowledge.group.company",
+  integration: "knowledge.group.company",
+  non_offer: "knowledge.group.products",
+  brand_voice: "knowledge.group.selling",
+  sales_instruction: "knowledge.group.selling",
 };
 
 /** The short word beside a fact: what it is about. The topic says more than the category. */
@@ -377,15 +442,71 @@ export function isUsableByAgent(source: KnowledgeSource): boolean {
     && source.state === "ready";
 }
 
+/**
+ * A source the agent learned nothing from: learning failed for a reason other than credits, or finished
+ * with no facts. "Read again" is offered for it.
+ */
+export function needsReadAgain(source: Pick<KnowledgeSource, "extractionStatus" | "activeState" | "companyExtraction">): boolean {
+  if (source.activeState !== "active" || source.extractionStatus !== "ready" || !source.companyExtraction) return false;
+  const { status, errorCode, factCount } = source.companyExtraction;
+  if (status === "failed") return errorCode !== "CREDITS_EXHAUSTED";
+  return status === "ready" && factCount === 0;
+}
+
+/** Learning from the source failed for a reason other than credits: an error, not "nothing in it". */
+export function learningFailed(source: Pick<KnowledgeSource, "companyExtraction">): boolean {
+  return source.companyExtraction?.status === "failed" && source.companyExtraction.errorCode !== "CREDITS_EXHAUSTED";
+}
+
+/** Why learning failed, in words for the owner, from the server's error code. */
+export function learningFailureKey(errorCode: string | null | undefined): MessageKey {
+  if (errorCode === "LLM_EMPTY_RESPONSE" || errorCode === "LLM_TRUNCATED_RESPONSE" || errorCode === "COMPANY_KNOWLEDGE_MODEL_OUTPUT_INVALID") return "knowledge.failure.modelAnswer";
+  if (errorCode === "CREDITS_EXHAUSTED") return "knowledge.failure.noCredits";
+  if (errorCode === "LEARNING_INTERRUPTED" || errorCode === "SOURCE_CHANGED") return "knowledge.failure.interrupted";
+  return "knowledge.failure.modelUnavailable";
+}
+
+/** The source is being learned in the background right now, part by part. */
+export function learningInBackground(source: Pick<KnowledgeSource, "companyExtraction">): boolean {
+  return source.companyExtraction?.status === "processing" && Boolean(source.companyExtraction.progress);
+}
+
+/**
+ * "Reading part 2 of 5", and the facts found so far, while a source is learned in the background. The part
+ * shown is the one being read: one past those finished, never past the last.
+ */
+export function learningProgress(source: Pick<KnowledgeSource, "companyExtraction">): { part: number; total: number; facts: number } | null {
+  const extraction = source.companyExtraction;
+  if (!extraction || extraction.status !== "processing" || !extraction.progress || extraction.progress.partsTotal <= 0) return null;
+  const { partsDone, partsTotal } = extraction.progress;
+  return { part: Math.min(partsDone + 1, partsTotal), total: partsTotal, facts: extraction.factCount };
+}
+
+/** Parts of the source that could not be read, numbered from 1 for the owner, each with why. */
+export function failedLearningParts(source: Pick<KnowledgeSource, "companyExtraction">): Array<{ index: number; part: number; reason: MessageKey }> {
+  return (source.companyExtraction?.progress?.failedParts ?? [])
+    .slice()
+    .sort((a, b) => a.index - b.index)
+    .map((failed) => ({ index: failed.index, part: failed.index + 1, reason: learningFailureKey(failed.errorCode) }));
+}
+
 /** A short status and tone for a source, from the guide's state table. */
 export function sourceStatus(source: KnowledgeSource): { label: MessageKey; tone: "ok" | "warn" | "crit" | "idle" } {
   if (source.state === "failed" || source.extractionStatus === "failed") {
     return { label: "knowledge.status.failed", tone: "crit" };
   }
+  // Not read because the workspace ran out of credits: it is read once credits are back.
+  if (source.companyExtraction?.status === "failed" && source.companyExtraction.errorCode === "CREDITS_EXHAUSTED") {
+    return { label: "knowledge.status.noCredits", tone: "warn" };
+  }
   if (source.activeState !== "active") return { label: "knowledge.status.disabled", tone: "idle" };
-  if (source.extractionStatus === "processing" || source.state === "processing") {
+  if (source.extractionStatus === "processing" || source.state === "processing" || source.companyExtraction?.status === "processing") {
     return { label: "knowledge.status.processing", tone: "idle" };
   }
+  // The text was read, but no fact about the business came out of it: the model failed, or found nothing.
+  // The agent can only quote it word for word, so the owner is told, and offered to read it again.
+  if (learningFailed(source) && source.activeState === "active") return { label: "knowledge.status.learnFailed", tone: "crit" };
+  if (needsReadAgain(source)) return { label: "knowledge.status.notLearned", tone: "warn" };
   if (source.approvalStatus === "approved") return { label: "knowledge.status.inUse", tone: "ok" };
   if (source.approvalStatus === "pending_review") return { label: "knowledge.status.needsReview", tone: "warn" };
   return { label: "knowledge.status.draft", tone: "idle" };
@@ -469,4 +590,89 @@ export function approveBlockedKey(source: Pick<KnowledgeSource, "state" | "extra
   if (canApproveSource(source)) return null;
   if (source.state === "failed" || source.extractionStatus === "failed") return "knowledge.source.failedHint";
   return "knowledge.source.readingHint";
+}
+
+/* --- Questions customers asked ----------------------------------------------- */
+
+/**
+ * A question a customer asked that the agent had no approved answer for. The
+ * server keeps one per question: when another customer asks the same thing,
+ * `askedCount` goes up instead of a second question appearing. Contact details
+ * are removed before it is stored, and the customer's words are deleted once
+ * it is answered.
+ *
+ * A vague answer gets one `follow_up` question, asked once.
+ */
+export type CustomerQuestion = {
+  id: string;
+  kind: "customer_question" | "follow_up";
+  topic: string;
+  text: string;
+  status: "pending" | "answered" | "skipped" | "superseded";
+  parentQuestionId: string | null;
+  askedCount: number;
+  createdAt: string | null;
+};
+
+/** A fact learned from an answer, as the answer call returns it. */
+export type AnswerFact = { id: string; text: string; status: string; category: string };
+
+export type QuestionAnswerResult = {
+  question: CustomerQuestion;
+  followUps: CustomerQuestion[];
+  facts: AnswerFact[];
+  /** When the agent could use the answer at once: what happened to the customers waiting for it. */
+  followUp?: WaitingCustomersFollowUp;
+};
+
+const questionsPath = (workspaceId: string) =>
+  `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/sales-operator/knowledge-interview/questions`;
+
+/** Open questions for the owner: what customers asked, and the follow-ups to vague answers. */
+export async function listCustomerQuestions(workspaceId: string, signal?: AbortSignal): Promise<CustomerQuestion[]> {
+  const page = (kind: CustomerQuestion["kind"]) => apiRequest<{ questions: CustomerQuestion[] }>(
+    `${questionsPath(workspaceId)}?status=pending&kind=${kind}&limit=50`,
+    { signal },
+  ).then((response) => response.questions ?? []);
+  const [asked, followUps] = await Promise.all([page("customer_question"), page("follow_up")]);
+  return orderCustomerQuestions([...asked, ...followUps]);
+}
+
+/**
+ * Most asked first, then newest. A follow-up sits right after the question it
+ * follows up when that one is listed, so the owner reads them together.
+ */
+export function orderCustomerQuestions(questions: readonly CustomerQuestion[]): CustomerQuestion[] {
+  const byNeed = (a: CustomerQuestion, b: CustomerQuestion) => (b.askedCount - a.askedCount) || (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
+  const roots = questions.filter((question) => !question.parentQuestionId || !questions.some((other) => other.id === question.parentQuestionId)).sort(byNeed);
+  return roots.flatMap((root) => [root, ...questions.filter((question) => question.parentQuestionId === root.id)]);
+}
+
+/**
+ * Answer in the owner's own words. The agent learns from the answer like any
+ * text: low-risk facts may be approved by the rule, anything about money waits
+ * to be confirmed. The key makes a retried press harmless.
+ */
+export function answerCustomerQuestion(workspaceId: string, questionId: string, text: string, idempotencyKey: string) {
+  return apiRequest<QuestionAnswerResult>(`${questionsPath(workspaceId)}/${encodeURIComponent(questionId)}/answer`, {
+    method: "POST",
+    body: { text, idempotencyKey },
+  });
+}
+
+/** Not something the agent should answer: the question goes, and is not asked again. */
+export function skipCustomerQuestion(workspaceId: string, questionId: string) {
+  return apiRequest<QuestionAnswerResult>(`${questionsPath(workspaceId)}/${encodeURIComponent(questionId)}/answer`, {
+    method: "POST",
+    body: { skip: true },
+  });
+}
+
+/** What an answer taught: how many facts the agent uses now, and how many wait for the owner. */
+export function answerOutcome(result: Pick<QuestionAnswerResult, "facts" | "followUps">): { using: number; waiting: number; followUp: boolean } {
+  return {
+    using: result.facts.filter((fact) => fact.status === "approved").length,
+    waiting: result.facts.filter((fact) => fact.status === "proposed").length,
+    followUp: result.followUps.length > 0,
+  };
 }

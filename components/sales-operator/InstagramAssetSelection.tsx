@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Building2, Camera, Check, CheckCircle2, ExternalLink, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { Alert, Button, EmptyState, ErrorDetails } from "@/components/account/ui";
@@ -14,6 +14,7 @@ import {
   isDesktopDeepLinkEnabled,
   isInstagramSessionExpiredCode,
   markInstagramConfirmationStarted,
+  noteInstagramJustConnected,
   readInstagramCompletionContext,
   readInstagramConnectedReceipt,
   rememberConnectedInstagram,
@@ -33,7 +34,7 @@ function removeSensitiveQuery() {
 
 function InstagramProgress({ state }: { state: InstagramCompletionState }) {
   const label = state === "CONFIRMING"
-    ? "Confirming connection…"
+    ? "Connecting Instagram…"
     : state === "VERIFYING_CHANNEL"
       ? "Checking connection…"
       : "Loading Instagram account…";
@@ -78,6 +79,7 @@ function ConnectedExperience({ connection }: { connection: SalesChannelConnectio
 
 export function InstagramAssetSelection() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const { workspace, status: workspaceStatus } = useWorkspace();
   const {
     status: channelsStatus,
@@ -98,6 +100,7 @@ export function InstagramAssetSelection() {
   const [connectedChannel, setConnectedChannel] = useState<SalesChannelConnection | null>(null);
   const consumedRef = useRef<string | null>(null);
   const submissionRef = useRef(false);
+  const autoConfirmRef = useRef(false);
 
   useEffect(() => {
     const hasCallbackQuery = searchParams.has("metaStatus")
@@ -207,6 +210,9 @@ export function InstagramAssetSelection() {
   useEffect(() => {
     if (instagramAuthorization?.status === "loading") setState("LOADING_ASSETS");
     if (instagramAuthorization?.status === "ready") {
+      // A failed confirm keeps its error on screen instead of going back to
+      // the selection page, so the real reason stays visible.
+      if (instagramAuthorization.error && submissionRef.current) return;
       setSelectedId((current) => current || (instagramAuthorization.assets.length === 1
         ? instagramAuthorization.assets[0]?.externalAccountId ?? ""
         : ""));
@@ -230,7 +236,19 @@ export function InstagramAssetSelection() {
   }
 
   async function confirmSelection() {
-    if (!completionContext || !selectedAsset || submissionRef.current || pendingAction) return;
+    if (submissionRef.current || pendingAction) return;
+    // Never leave a press with no visible result: the account stays
+    // unconnected, so say why instead of silently doing nothing.
+    if (!completionContext) {
+      setCallbackError("This Instagram connection request is no longer available. Start again from YDeck.");
+      setState("EXPIRED");
+      return;
+    }
+    if (!selectedAsset) {
+      setCallbackError("Choose the Instagram account to connect, then press Connect Instagram again.");
+      setState("ERROR");
+      return;
+    }
     submissionRef.current = true;
     setState("CONFIRMING");
     const submittedContext = markInstagramConfirmationStarted(completionContext, [selectedAsset.externalAccountId]);
@@ -238,6 +256,11 @@ export function InstagramAssetSelection() {
     const connected = await confirmInstagramAssets([selectedAsset.externalAccountId]);
     if (connected && workspace) {
       rememberConnectedInstagram(workspace.id, [connected.externalAccountId]);
+      if (!isDesktopDeepLinkEnabled()) {
+        // Land on Channels, where the new account shows as connected.
+        noteInstagramJustConnected(workspace.id);
+        router.replace("/sales-operator/channels");
+      }
       setConnectedChannel(connected);
       setState("CONNECTED");
       return;
@@ -246,11 +269,40 @@ export function InstagramAssetSelection() {
     setState(isInstagramSessionExpiredCode(errorCode) ? "EXPIRED" : "ERROR");
   }
 
+  // Instagram Business Login returns exactly one account per approval. When
+  // that account is eligible and this person can connect channels, connect it
+  // straight away. It is the same authenticated confirm call, bound on the
+  // server to the original workspace, user and provider; only the extra press
+  // is gone. A choice (several accounts), no eligible account, missing
+  // permission or any error still shows this page.
+  const autoConfirmReady = state === "ASSET_SELECTION"
+    && instagramAuthorization?.status === "ready"
+    && !instagramAuthorization.error
+    && assets.length === 1
+    && Boolean(selectedAsset)
+    && canConfirm
+    && Boolean(completionContext)
+    && !completionContext?.confirmationStarted
+    && !pendingAction
+    && !submissionRef.current;
+
+  useEffect(() => {
+    if (!autoConfirmReady || autoConfirmRef.current) return;
+    autoConfirmRef.current = true;
+    void confirmSelection();
+    // confirmSelection reads the latest state when it runs; the guard above
+    // makes sure it starts once.
+  }, [autoConfirmReady]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (connectedChannel) return <ConnectedExperience connection={connectedChannel} />;
 
   if (workspaceStatus === "loading" || workspaceStatus === "idle" || state === "INITIALIZING") {
     return <InstagramProgress state="INITIALIZING" />;
   }
+
+  // Show progress, not the selection page, in the moment before the
+  // automatic connect starts.
+  if (autoConfirmReady) return <InstagramProgress state="CONFIRMING" />;
 
   if (["LOADING_ASSETS", "CONFIRMING", "VERIFYING_CHANNEL"].includes(state)) {
     return <InstagramProgress state={state} />;
@@ -284,8 +336,11 @@ export function InstagramAssetSelection() {
         <span className="instagram-assets__icon"><Camera aria-hidden size={22} /></span>
         <div>
           <span>Instagram connection</span>
-          <h1 id="instagram-assets-title">{assets.length === 1 ? "Confirm Instagram account" : "Choose an Instagram account"}</h1>
-          <p>Connect an eligible Instagram Professional account to <strong>{workspace?.name ?? "this workspace"}</strong>. Automated replies will remain off.</p>
+          <h1 id="instagram-assets-title">{assets.length === 1 ? "Finish connecting Instagram" : "Choose an Instagram account"}</h1>
+          <p>
+            Instagram approved access. The account isn’t connected to <strong>{workspace?.name ?? "this workspace"}</strong> until
+            you press <strong>{assets.length === 1 ? "Connect Instagram" : "Connect selected account"}</strong> below. Automated replies will remain off.
+          </p>
         </div>
       </header>
 

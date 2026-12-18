@@ -3,13 +3,16 @@ import { test } from "node:test";
 import type { ChecklistInput } from "@/src/lib/home-model";
 import {
   formatPlanDate,
+  isSetupComplete,
   resolveAutoReplies,
   resolveChecklist as checklistKeys,
   resolveHomeMeters,
   resolveHomeSubtitle as subtitleMessage,
   resolvePlanName as planNameMessage,
   resolvePlanRenewal as planRenewalMessage,
+  setupProgress,
 } from "@/src/lib/home-model";
+import { resolveAddSalesAgentRefusal } from "@/src/lib/agent-status";
 import { translator } from "@/src/i18n/translate";
 import { isChannelConnected, normalizeConnectionStatus } from "@/src/lib/sales-operator-channels";
 import { parseSalesOperatorOverview, overviewAttentionItems } from "@/src/lib/sales-operator-overview";
@@ -29,11 +32,10 @@ const resolveAttentionItems = (input: Parameters<typeof attentionMessages>[0]) =
   attentionMessages(input).map((item) => ({ ...item, title: tm(item.title), description: tm(item.description), actionLabel: t(item.actionLabel) }));
 
 const COMPLETE: ChecklistInput = {
-  computerCount: 1,
   emailVerified: true,
   passwordConfigured: true,
   connectedChannelCount: 1,
-  memberCount: 2,
+  automatedReplies: "on",
 };
 
 const step = (id: string, input: ChecklistInput = COMPLETE) => {
@@ -76,10 +78,27 @@ test("the channel step agrees with the Sales Agent card's count", () => {
   assert.equal(step("channel", { ...COMPLETE, connectedChannelCount: cardCount }).done, false);
 });
 
-test("the desktop step counts computers, not pairings", () => {
-  assert.equal(step("desktop", { ...COMPLETE, computerCount: 0 }).done, false);
-  assert.equal(step("desktop", { ...COMPLETE, computerCount: 1 }).text, "1 computer paired");
-  assert.equal(step("desktop", { ...COMPLETE, computerCount: 3 }).text, "3 computers paired");
+test("the replies step is done only when a connected channel answers on its own", () => {
+  assert.equal(step("replies", { ...COMPLETE, automatedReplies: null }).done, false);
+  assert.equal(step("replies", { ...COMPLETE, automatedReplies: "off" }).done, false);
+  assert.equal(step("replies", { ...COMPLETE, automatedReplies: "on" }).done, true);
+  assert.equal(step("replies").href, "/sales-operator/channels");
+});
+
+test("setup holds no step a web user cannot finish here", () => {
+  // Desktop pairing needs downloads that are not published, and invites have
+  // no API yet. Either one kept setup open for good.
+  const ids = resolveChecklist(COMPLETE).map((item) => item.id);
+  assert.deepEqual(ids, ["email", "channel", "replies", "password"]);
+});
+
+test("the optional password step never holds setup open", () => {
+  const steps = checklistKeys({ ...COMPLETE, passwordConfigured: false });
+  assert.equal(isSetupComplete(steps), true);
+  assert.deepEqual(setupProgress(steps), { done: 3, total: 3 });
+  const unfinished = checklistKeys({ ...COMPLETE, automatedReplies: "off", passwordConfigured: false });
+  assert.equal(isSetupComplete(unfinished), false);
+  assert.deepEqual(setupProgress(unfinished), { done: 2, total: 3 });
 });
 
 test("email and password steps require positive evidence, never unknown", () => {
@@ -91,24 +110,25 @@ test("email and password steps require positive evidence, never unknown", () => 
   }
 });
 
-test("the teammate step needs more than one member and links to Members", () => {
-  assert.equal(step("members", { ...COMPLETE, memberCount: null }).done, false);
-  assert.equal(step("members", { ...COMPLETE, memberCount: 1 }).done, false);
-  assert.equal(step("members", { ...COMPLETE, memberCount: 2 }).done, true);
-  assert.equal(step("members").href, "/settings/access");
-});
-
-test("the checklist has five steps and each pending one links somewhere it can be done", () => {
+test("each pending step links somewhere it can be done", () => {
   const steps = resolveChecklist({
-    computerCount: 0, emailVerified: false, passwordConfigured: false,
-    connectedChannelCount: 0, memberCount: 1,
+    emailVerified: false, passwordConfigured: false,
+    connectedChannelCount: 0, automatedReplies: null,
   });
-  assert.equal(steps.length, 5);
+  assert.equal(steps.length, 4);
   for (const item of steps) {
     assert.equal(item.done, false);
     assert.match(item.href, /^\/(settings|sales-operator)\//);
     assert.ok(item.action.length > 0);
   }
+});
+
+test("a refused Add Sales Agent says why and offers the next step", () => {
+  assert.deepEqual(resolveAddSalesAgentRefusal("SALES_OPERATOR_ENTITLEMENT_REQUIRED", 403), { message: "addAgent.error.generic", next: "retry" }, "every plan includes Sales Agent, so it never sends people to plans or to ask for access");
+  assert.deepEqual(resolveAddSalesAgentRefusal("SALES_OPERATOR_FEATURE_DISABLED", 403), { message: "addAgent.error.generic", next: "retry" });
+  assert.deepEqual(resolveAddSalesAgentRefusal("SALES_OPERATOR_RELEASE_UNAVAILABLE", 409), { message: "addAgent.error.generic", next: "retry" });
+  assert.deepEqual(resolveAddSalesAgentRefusal("WORKSPACE_PERMISSION_REQUIRED", 403), { message: "addAgent.error.owner", next: "owner" });
+  assert.deepEqual(resolveAddSalesAgentRefusal("NETWORK_ERROR", undefined), { message: "addAgent.error.generic", next: "retry" });
 });
 
 /* --- A2: the subtitle is derived and cannot overclaim ----------------------- */
@@ -207,15 +227,16 @@ test("channel errors, expiry and pausing are faults", () => {
   assert.ok(paused.some((item) => item.kind === "fault" && /paused/.test(item.title)));
 });
 
-test("plan gating is setup, not a fault", () => {
+test("an Instagram channel that is not open yet is setup, not a fault, and never sends people to plans", () => {
   const items = resolveAttentionItems({ ...attentionInput, channels: [], instagramEnabled: false });
-  const gated = items.find((item) => item.id === "instagram-not-entitled");
+  const gated = items.find((item) => item.id === "instagram-not-open");
   assert.equal(gated?.kind, "setup");
+  assert.notEqual(gated?.href, "/settings/plans");
 });
 
 /* --- B11: plan and usage --------------------------------------------------- */
 
-test("meters are read from billing usage", () => {
+test("meters are read from billing usage, with credits first and no slides", () => {
   const meters = resolveHomeMeters({
     usage: [
       { metric: "slides_per_month", used: 120, limit: 500, remaining: 380 },
@@ -224,20 +245,22 @@ test("meters are read from billing usage", () => {
     ],
     memberCount: 3,
     connectedChannelCount: 1,
+    credits: { used: 1200, limit: 3000 },
   });
   assert.deepEqual(
     meters.map((meter) => [meter.id, meter.used, meter.limit]),
-    [["slides", 120, 500], ["members", 3, 5], ["channels", 1, 2]],
+    [["credits", 1200, 3000], ["members", 3, 5], ["channels", 1, 2]],
   );
 });
 
-test("meters fall back to locally known counts with no invented limit", () => {
+test("meters fall back to locally known counts with no invented limit, and no credits meter without real credits", () => {
   const meters = resolveHomeMeters({ usage: [], memberCount: 2, connectedChannelCount: 1 });
   const byId = Object.fromEntries(meters.map((meter) => [meter.id, meter]));
   assert.equal(byId.members.used, 2);
   assert.equal(byId.members.limit, null);
   assert.equal(byId.channels.used, 1);
-  assert.equal(byId.slides.used, 0);
+  assert.equal(byId.credits, undefined);
+  assert.equal(byId.slides, undefined);
   assert.equal(t(byId.channels.zeroLabel!), "Not in plan");
 });
 

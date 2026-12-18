@@ -1,15 +1,22 @@
 "use client";
 
 import { Icon } from "@/components/console/IconSprite";
+import { SalesAgentNotAddedRow } from "@/components/sales-operator/AddSalesAgent";
+import { SalesAgentRunNotice } from "@/components/sales-operator/SalesAgentRunNotice";
+import { contactEmail } from "@/components/ydeck/constants";
+import { isSalesAgentNotAdded } from "@/src/lib/agent-status";
 import { ConfirmationDialog } from "@/components/account/ui";
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import type { SalesChannelConnection } from "@/src/api/sales-operator";
 import type { MessageKey } from "@/src/i18n/keys";
 import { formatDateTime } from "@/src/lib/format";
-import { isChannelConnected } from "@/src/lib/sales-operator-channels";
+import { pendingInstagramCompletion, takeInstagramJustConnected } from "@/src/lib/instagram-oauth-completion";
+import { INSTAGRAM_RETURN_PATH, isChannelConnected } from "@/src/lib/sales-operator-channels";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useSalesOperatorChannels } from "@/src/providers/sales-operator-channels-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
+import { CardSkeleton, Loading } from "@/components/console/Skeleton";
 
 /**
  * Channels, ported from V.channels() and chCard() in
@@ -25,6 +32,9 @@ type Health = "ok" | "paused" | "expiring" | "error" | "unknown";
 
 /** The mock's chHealth(), reading a real connection. */
 function channelHealth(channel: SalesChannelConnection, now: number): Health {
+  // A disconnected channel is not paused: it has no Resume. It is normally
+  // filtered out before it gets here; this keeps it from reading as paused.
+  if (channel.status === "disconnected") return "unknown";
   if (channel.safeErrorCode) return "error";
   if (channel.status === "paused" || !channel.inboundIngestionEnabled) return "paused";
   if (!isChannelConnected(channel.status)) return "unknown";
@@ -41,9 +51,12 @@ const STATUS: Record<Health, [tone: string, label: MessageKey]> = {
   unknown: ["idle", "channels.health.unknown"],
 };
 
-function ChannelCard({ channel }: { channel: SalesChannelConnection }) {
+function ChannelCard({ channel, onDisconnected }: {
+  channel: SalesChannelConnection;
+  onDisconnected: (channel: { id: string; name: string }) => void;
+}) {
   const {
-    canManage, instagramEnabled, pendingAction,
+    canManage, instagramEnabled, pendingAction, connectionActionError,
     testConnection, refreshAuthorization, pauseConnection, resumeConnection,
     setAutomatedReplies, disconnectConnection,
   } = useSalesOperatorChannels();
@@ -56,6 +69,10 @@ function ChannelCard({ channel }: { channel: SalesChannelConnection }) {
   const [tone, label] = STATUS[health];
   const disabled = !canManage || !instagramEnabled || Boolean(pendingAction);
   const paused = health === "paused";
+  const actionError = connectionActionError?.connectionId === channel.id ? connectionActionError : null;
+  // Automated replies turned off on the server reads as a switch that will not move, so say why.
+  const automationBlocked = actionError?.action === "automation" && actionError.error.code === "SALES_OPERATOR_FEATURE_DISABLED";
+  const accountLabel = channel.username ? `@${channel.username}` : channel.accountName || t("channels.account");
 
   // The mock shows one inline alert for the state that needs an action.
   const alert = health === "expiring" ? {
@@ -113,6 +130,17 @@ function ChannelCard({ channel }: { channel: SalesChannelConnection }) {
         </div>
       ) : null}
 
+      {actionError ? (
+        <div className="alert crit" role="alert" style={{ margin: 0 }}>
+          <Icon name="i-alert" />
+          <div>
+            <b>{t(automationBlocked ? "channels.auto.blocked.title" : "channels.actionError.title")}</b>
+            <p>{t(automationBlocked ? "channels.auto.blocked.text" : "channels.actionError.text")}</p>
+            <small className="muted">{t("channels.error.code")}: {actionError.error.code.toLowerCase()}</small>
+          </div>
+        </div>
+      ) : null}
+
       <div className="ch-actions">
         <label className="auto">
           <span className="sw">
@@ -125,7 +153,7 @@ function ChannelCard({ channel }: { channel: SalesChannelConnection }) {
                 // Enabling is confirmed; turning it off is immediate, because
                 // stopping an agent from replying should never need a dialog.
                 if (event.target.checked) setAutomationOpen(true);
-                else void setAutomatedReplies(channel.id, false);
+                else void setAutomatedReplies(channel.id, false).catch(() => undefined);
               }}
             />
             <span />
@@ -133,6 +161,7 @@ function ChannelCard({ channel }: { channel: SalesChannelConnection }) {
           <span>
             {t("channels.auto.title")}
             <small>{t(channel.automatedRepliesEnabled ? "channels.auto.on" : "channels.auto.off")}</small>
+            {paused && !channel.automatedRepliesEnabled ? <small>{t("channels.auto.pausedHint")}</small> : null}
           </span>
         </label>
         <button className="btn sm" type="button" disabled={disabled} onClick={() => void testConnection(channel.id)}>{t("channels.action.test")}</button>
@@ -156,17 +185,23 @@ function ChannelCard({ channel }: { channel: SalesChannelConnection }) {
         confirmVariant="primary"
         loading={pendingAction === `${channel.id}:automation`}
         onCancel={() => setAutomationOpen(false)}
-        onConfirm={() => { setAutomationOpen(false); void setAutomatedReplies(channel.id, true); }}
+        onConfirm={() => { setAutomationOpen(false); void setAutomatedReplies(channel.id, true).catch(() => undefined); }}
       />
 
       <ConfirmationDialog
         open={disconnectOpen}
-        title={t("channels.disconnect.title")}
+        title={t("channels.disconnect.title", { account: accountLabel })}
         description={t("channels.disconnect.text")}
         confirmLabel={t("channels.action.disconnect")}
         loading={pendingAction === `${channel.id}:disconnect`}
         onCancel={() => setDisconnectOpen(false)}
-        onConfirm={() => { setDisconnectOpen(false); void disconnectConnection(channel.id); }}
+        onConfirm={() => {
+          setDisconnectOpen(false);
+          // A failure is already shown by the provider's error state.
+          void disconnectConnection(channel.id)
+            .then(() => onDisconnected({ id: channel.id, name: accountLabel }))
+            .catch(() => undefined);
+        }}
       />
     </div>
   );
@@ -185,6 +220,27 @@ export function ChannelsView() {
     status, connections, error, canManage, instagramEnabled, pendingAction,
     refreshChannels, beginInstagramConnection,
   } = useSalesOperatorChannels();
+
+  // An approval that came back from Instagram but was never confirmed. It is
+  // read after mount because it lives in this tab's session storage.
+  const [pendingApproval, setPendingApproval] = useState(false);
+  useEffect(() => {
+    setPendingApproval(Boolean(workspace?.id && pendingInstagramCompletion(workspace.id)));
+  }, [workspace?.id, connections]);
+  // Set once by the Instagram return page right after a connection, so this
+  // page can say so. Read once, then removed.
+  const [justConnected, setJustConnected] = useState(false);
+  useEffect(() => {
+    if (workspace?.id && takeInstagramJustConnected(workspace.id)) setJustConnected(true);
+  }, [workspace?.id]);
+  // Said once after a disconnect, so the card's disappearance reads as done.
+  // Shown only while the channel is really gone from the list.
+  const [disconnected, setDisconnected] = useState<{ id: string; name: string } | null>(null);
+  useEffect(() => { setDisconnected(null); }, [workspace?.id]);
+  const showDisconnected = disconnected && !connections.some((channel) => channel.id === disconnected.id) ? disconnected : null;
+  const hasConnectedInstagram = connections.some(
+    (channel) => channel.provider === "instagram" && isChannelConnected(channel.status),
+  );
 
   const gated = !instagramEnabled;
   const member = !canManage;
@@ -229,12 +285,44 @@ export function ChannelsView() {
 
   const alerts = (
     <>
+      <SalesAgentRunNotice hasChannel={connections.some((channel) => isChannelConnected(channel.status))} />
+      {showDisconnected ? (
+        <div className="alert info" role="status">
+          <Icon name="i-check" />
+          <div>
+            <b>{t("channels.disconnected.title", { account: showDisconnected.name })}</b>
+            <p>{t("channels.disconnected.text")}</p>
+          </div>
+        </div>
+      ) : null}
+      {justConnected && hasConnectedInstagram ? (
+        <div className="alert info" role="status">
+          <Icon name="i-check" />
+          <div>
+            <b>{t("channels.connected.title")}</b>
+            <p>{t("channels.connected.text")}</p>
+          </div>
+        </div>
+      ) : null}
+      {pendingApproval && !hasConnectedInstagram && !gated && !member ? (
+        <div className="alert warn" role="status">
+          <Icon name="i-info" />
+          <div>
+            <b>{t("channels.pending.title")}</b>
+            <p>{t("channels.pending.text")}</p>
+            <Link className="btn primary" href={INSTAGRAM_RETURN_PATH} style={{ marginTop: 10 }}>
+              <Icon name="i-ig" /> {t("channels.pending.action")}
+            </Link>
+          </div>
+        </div>
+      ) : null}
       {gated ? (
         <div className="alert info">
           <Icon name="i-info" />
           <div>
             <b>{t("channels.gated.title")}</b>
             <p>{t("channels.gated.text")}</p>
+            <a className="link" href={`mailto:${contactEmail}?subject=${encodeURIComponent("Instagram access")}`}>{t("channels.gated.action")}</a>
           </div>
         </div>
       ) : null}
@@ -249,6 +337,17 @@ export function ChannelsView() {
       ) : null}
     </>
   );
+
+  // Not a fault: this workspace has no Sales Agent yet, so there are no
+  // channels to load. Offer the way to add it instead of a Cloud error.
+  if (status === "error" && isSalesAgentNotAdded(error?.code)) {
+    return (
+      <>
+        {head}
+        <SalesAgentNotAddedRow />
+      </>
+    );
+  }
 
   // Cloud is unreachable and we have nothing cached: say so and change nothing.
   if (status === "error" && connections.length === 0) {
@@ -295,12 +394,18 @@ export function ChannelsView() {
         </span>
       </div>
       <div className="stack">
-        {items.map((channel) => <ChannelCard key={channel.id} channel={channel} />)}
+        {items.map((channel) => <ChannelCard key={channel.id} channel={channel} onDisconnected={setDisconnected} />)}
       </div>
     </div>
   ) : null);
 
-  const list = connections.length ? (
+  // Until the first answer, the list is a skeleton: "No channels connected"
+  // drawn on the way read as a real answer.
+  const list = (status === "idle" || status === "loading") && connections.length === 0 ? (
+    <Loading label={t("integrations.channels.loading")}>
+      <CardSkeleton rows={2} avatar heading={false} />
+    </Loading>
+  ) : connections.length ? (
     <>
       {group("Instagram", instagramConnections)}
       {group(t("channels.group.messenger"), facebookConnections)}

@@ -5,9 +5,7 @@ import { RequireAuth } from "@/src/providers/auth-provider";
 /**
  * Rendered per request, never prerendered.
  *
- * Per-user and per-workspace, so never meaningfully static — and static
- * generation would freeze the feature flags the root layout resolves, so a flag
- * flipped at deploy time would not reach the navigation until the next build.
+ * Per-user and per-workspace, so never meaningfully static.
  */
 export const dynamic = "force-dynamic";
 

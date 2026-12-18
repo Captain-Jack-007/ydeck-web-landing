@@ -9,6 +9,17 @@ import { formatMiniSlideAlt } from "@/components/ydeck/utils/formatters";
 import { translations } from "@/lib/i18n";
 import { detectDesktopPlatform } from "@/src/lib/desktop-platform";
 
+/**
+ * A page's source followed by the English text of every key it asks for, so a
+ * test can check what the page says now that its words live in the dictionary.
+ */
+function withEnglish(source: string): string {
+  const dictionary = en as Record<string, string>;
+  const keys = [...source.matchAll(/\btn?\(\s*"([\w.]+)"/g)].map((match) => match[1]);
+  const text = keys.flatMap((key) => [dictionary[key], dictionary[`${key}.one`], dictionary[`${key}.other`]]).filter(Boolean);
+  return [source, ...text].join("\n");
+}
+
 function collectStrings(value: unknown): string[] {
   if (typeof value === "string") return [value];
   if (Array.isArray(value)) return value.flatMap(collectStrings);
@@ -72,7 +83,7 @@ test("Desktop overview fails closed without hardcoded release data", async () =>
 
 test("Desktop pairing UI preserves the browser-only security boundary", async () => {
   const pairing = await readFile(new URL("../app/desktop/pairing/pairing-client.tsx", import.meta.url), "utf8");
-  const devices = await readFile(new URL("../app/settings/devices/page.tsx", import.meta.url), "utf8");
+  const devices = withEnglish(await readFile(new URL("../app/settings/devices/page.tsx", import.meta.url), "utf8"));
   const provider = await readFile(new URL("../src/providers/device-provider.tsx", import.meta.url), "utf8");
 
   assert.match(pairing, /Switch account/);
@@ -169,14 +180,16 @@ test("settings pages present product language instead of raw backend data", asyn
   const account = await readFile(new URL("../app/settings/account/page.tsx", import.meta.url), "utf8");
   const access = await readFile(new URL("../app/settings/access/page.tsx", import.meta.url), "utf8");
   const billing = await readFile(new URL("../app/settings/billing/page.tsx", import.meta.url), "utf8");
-  const devices = await readFile(new URL("../app/settings/devices/page.tsx", import.meta.url), "utf8");
+  const devices = withEnglish(await readFile(new URL("../app/settings/devices/page.tsx", import.meta.url), "utf8"));
   const security = await readFile(new URL("../app/settings/security/page.tsx", import.meta.url), "utf8");
   const layout = await readFile(new URL("../app/settings/layout.tsx", import.meta.url), "utf8");
 
   assert.match(access, /permission-disclosure/);
   assert.doesNotMatch(access, /permissions\.join\(", "\)/);
   assert.doesNotMatch(account, /permission-disclosure/);
-  assert.match(billing, /formatMetric\(item\.metric\)/);
+  // Billing shows credits, not the old slide and report counters.
+  assert.match(billing, /<CreditsPanel \/>/);
+  assert.doesNotMatch(billing, /summary\.usage|formatMetric/);
   assert.match(devices, /Approve and return/);
   assert.doesNotMatch(devices, /<span>4<\/span>|<span>5<\/span>/);
   assert.match(security, /security-posture/);
@@ -239,14 +252,14 @@ test("Account Center data sources fail independently", async () => {
 });
 
 test("Desktop pairing and session revocation require deliberate actions", async () => {
-  const devices = await readFile(new URL("../app/settings/devices/page.tsx", import.meta.url), "utf8");
-  const security = await readFile(new URL("../app/settings/security/page.tsx", import.meta.url), "utf8");
+  const devices = withEnglish(await readFile(new URL("../app/settings/devices/page.tsx", import.meta.url), "utf8"));
+  const security = withEnglish(await readFile(new URL("../app/settings/security/page.tsx", import.meta.url), "utf8"));
   const accountApi = await readFile(new URL("../src/api/account/index.ts", import.meta.url), "utf8");
 
   assert.match(devices, /const \[pairingOpen, setPairingOpen\] = useState\(false\)/);
   assert.match(devices, /Enter pairing code/);
   assert.match(devices, /pairingOpen \? <form/);
-  assert.match(devices, /Revoked: \$\{device\.revokeReason/);
+  assert.match(devices, /settings\.devices\.device\.revokedReason", \{ reason: device\.revokeReason/);
 
   assert.match(security, /Revoke other sessions/);
   assert.match(security, /This session remains active/);
@@ -262,9 +275,11 @@ test("every signed-in screen uses one shell with the same navigation", async () 
   // The approved mock puts a sidebar on every signed-in screen, Home included.
   assert.match(workspaceRoute, /AppShell/);
   // Ported from the mock: its own class names, not a parallel set.
-  assert.match(shell, /className="side"/);
+  // Inside an agent or Settings the same sidebar also carries side--agent.
+  assert.match(shell, /className=\{`side\$\{ownNav \? " side--agent" : ""\}`\}/);
   assert.match(shell, /className="nav"/);
-  assert.match(shell, /className="side-foot"/);
+  // The profile button sits at the foot of every sidebar, like a chat app.
+  assert.match(shell, /className="me-wrap"/);
 
   // /workspace must guard like every other route. Guarding itself lost the
   // returnTo param and crashed the router before it was initialised.
@@ -273,7 +288,7 @@ test("every signed-in screen uses one shell with the same navigation", async () 
   // Sections no longer bring their own chrome.
   assert.match(consoleShell, /AppShell/);
 
-  // Sidebar carries the workspace switcher and the live agent status.
+  // The profile menu carries the workspace switcher; the sidebar the live agent status.
   assert.match(shell, /selectWorkspace/);
   assert.match(shell, /resolveAgentStatus/);
 
@@ -281,9 +296,6 @@ test("every signed-in screen uses one shell with the same navigation", async () 
   for (const label of ["Sales Agent", "Desktop", "Workspace"]) {
     assert.ok(nav.includes(label), `expected nav group ${label}`);
   }
-
-  // Pages still being rolled out are hidden by their own flag.
-  assert.match(nav, /features\[item\.feature\]/);
 
   // No internal identifiers in navigation copy.
   assert.doesNotMatch(nav, /ydeck\.sales-operator|sales\.operator\.v1|instagram_enabled|channel\.manage/);
@@ -353,14 +365,14 @@ test("root route renders the public landing instead of the protected workspace",
   assert.match(authReturn, /DEFAULT_AUTH_RETURN_TO = "\/workspace"/);
 });
 
-test("public landing navigation exposes authentication and the working Sales Operator entry point", async () => {
+test("public landing navigation exposes sign-in and a sign-up path for Try Sales Agent", async () => {
   const landing = await readFile(
     new URL("../components/ydeck/YDeckPage.tsx", import.meta.url),
     "utf8",
   );
 
   assert.match(landing, /href="\/auth\/sign-in"/);
-  assert.match(landing, /"\/sales-operator\/channels"/);
+  assert.match(landing, /"\/auth\/sign-up"/);
   const landingCopy = await readFile(
     new URL("../components/ydeck/landingCopy.ts", import.meta.url),
     "utf8",
@@ -614,32 +626,27 @@ test("no route renders a console inside another console", async () => {
 });
 
 
-test("a flagged page carries no Next tag, because it is a real page", async () => {
+test("every page in the navigation is a real page, with no Next tag", async () => {
   const shell = await readFile(new URL("../components/console/AppShell.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(shell, /className="nx"/);
   const nav = await readFile(new URL("../components/console/nav.ts", import.meta.url), "utf8");
   assert.doesNotMatch(nav, /planned/);
-  assert.match(nav, /feature: "conversations"/);
 });
 
 
-test("the Sales pages are gated by the server-only flags, not by the page alone", async () => {
-  // Resolution rules and the end-to-end 404 live in
-  // tests/visual/feature-flags.test.ts, which runs against a real build. This
-  // only checks the wiring: the middleware is the gate and the page is a
-  // backstop, and neither reads a NEXT_PUBLIC value.
-  const middleware = await readFile(new URL("../middleware.ts", import.meta.url), "utf8");
-  assert.match(middleware, /featureForPath/);
-  assert.match(middleware, /resolveFeatures/);
-
-  const page = await readFile(new URL("../app/sales-operator/conversations/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /if \(!resolveFeatures\(\)\.conversations\) notFound\(\);/);
-  assert.match(page, /force-dynamic/);
-
-  for (const file of ["../components/console/nav.ts", "../components/console/AppShell.tsx", "../components/workspace/HomeView.tsx"]) {
-    const source = await readFile(new URL(file, import.meta.url), "utf8");
-    assert.doesNotMatch(source, /NEXT_PUBLIC_FEATURE/, `${file} must not read a flag in the browser`);
+test("finished pages are always on: no page switch hides them", async () => {
+  // The switches were removed once the live server served every page. A page
+  // the person may not use is hidden by permission alone.
+  const { existsSync } = await import("node:fs");
+  for (const file of ["../middleware.ts", "../src/lib/features.ts", "../src/providers/features-provider.tsx"]) {
+    assert.equal(existsSync(new URL(file, import.meta.url)), false, `${file} should stay removed`);
   }
+  for (const route of ["conversations", "leads", "knowledge", "agent"]) {
+    const page = await readFile(new URL(`../app/sales-operator/${route}/page.tsx`, import.meta.url), "utf8");
+    assert.doesNotMatch(page, /notFound|FEATURE_|resolveFeatures/, `${route} must not be switched off`);
+  }
+  const activity = await readFile(new URL("../app/activity/page.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(activity, /notFound|FEATURE_|resolveFeatures/);
 });
 
 test("the sidebar never links to a page that does not exist", async () => {

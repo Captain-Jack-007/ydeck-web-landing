@@ -120,6 +120,72 @@ test("learning is the agent's own work: a bar, and no action while it runs", () 
   assert.equal(say(step("learning_done", false, { state: "learning", progress: 400 })).progress, 100);
 });
 
+test("a source nothing was learned from is shown, and reading it again is offered", () => {
+  const failed = say(step("learning_done", false, { sourcesRead: 0, sourcesReading: 0, sourcesFailed: 1, state: "failed", progress: 0 }));
+  assert.deepEqual({ actionable: failed.actionable, said: failed.said }, { actionable: true, said: "It could not learn anything from what you added. Read it again, or add another file." });
+
+  const source = (companyExtraction: { status: string; factCount: number; errorCode: string | null } | null, extra: Record<string, unknown> = {}) => ({
+    state: "ready", extractionStatus: "ready", approvalStatus: "approved", activeState: "active",
+    companyExtraction: companyExtraction ? { ...companyExtraction, completedAt: null } : null, ...extra,
+  }) as unknown as Parameters<typeof knowledgeApi.sourceStatus>[0];
+  const learned = source({ status: "ready", factCount: 7, errorCode: null });
+  const modelFailed = source({ status: "failed", factCount: 0, errorCode: "PROVIDER_UNAVAILABLE" });
+  const nothingFound = source({ status: "ready", factCount: 0, errorCode: null });
+  const noCredits = source({ status: "failed", factCount: 0, errorCode: "CREDITS_EXHAUSTED" });
+  assert.deepEqual(knowledgeApi.sourceStatus(learned), { label: "knowledge.status.inUse", tone: "ok" });
+  assert.deepEqual(knowledgeApi.sourceStatus(modelFailed), { label: "knowledge.status.learnFailed", tone: "crit" }, "a reading error is an error, not nothing found");
+  assert.deepEqual(knowledgeApi.sourceStatus(nothingFound), { label: "knowledge.status.notLearned", tone: "warn" });
+  assert.deepEqual(knowledgeApi.sourceStatus(noCredits), { label: "knowledge.status.noCredits", tone: "warn" });
+  assert.deepEqual(knowledgeApi.sourceStatus(source({ status: "processing", factCount: 0, errorCode: null })), { label: "knowledge.status.processing", tone: "idle" });
+  assert.deepEqual([learned, modelFailed, nothingFound, noCredits].map(knowledgeApi.needsReadAgain), [false, true, true, false]);
+  assert.equal(knowledgeApi.needsReadAgain(source({ status: "failed", factCount: 0, errorCode: "X" }, { activeState: "disabled" })), false, "a disabled source is not offered");
+  assert.deepEqual([learned, modelFailed, nothingFound, noCredits].map(knowledgeApi.learningFailed), [false, true, false, false]);
+  assert.equal(knowledgeApi.learningFailureKey("LLM_EMPTY_RESPONSE"), "knowledge.failure.modelAnswer");
+  assert.equal(knowledgeApi.learningFailureKey("COMPANY_KNOWLEDGE_MODEL_OUTPUT_INVALID"), "knowledge.failure.modelAnswer");
+  assert.equal(knowledgeApi.learningFailureKey("COMPANY_KNOWLEDGE_EXTRACTION_FAILED"), "knowledge.failure.modelUnavailable");
+  assert.equal(knowledgeApi.learningFailureKey(null), "knowledge.failure.modelUnavailable");
+});
+
+test("a long source learned in the background shows the part it reads, its facts, and the parts that failed", async () => {
+  const background = (progress: { partsTotal: number; partsDone: number; failedParts: { index: number; errorCode: string }[] }, status = "processing", factCount = 4) => ({
+    state: "ready", extractionStatus: "ready", approvalStatus: "approved", activeState: "active",
+    companyExtraction: { status, factCount, errorCode: null, completedAt: null, progress },
+  }) as unknown as Parameters<typeof knowledgeApi.learningProgress>[0];
+
+  const reading = background({ partsTotal: 5, partsDone: 1, failedParts: [] });
+  assert.equal(knowledgeApi.learningInBackground(reading), true);
+  assert.deepEqual(knowledgeApi.learningProgress(reading), { part: 2, total: 5, facts: 4 });
+  assert.equal(
+    `${t("knowledge.progress.reading", { part: 2, total: 5 })} · ${t("knowledge.progress.facts", { count: 4 })}`,
+    "Reading part 2 of 5 · Facts found: 4",
+  );
+  // The part shown never runs past the last one while the last part is read.
+  assert.deepEqual(knowledgeApi.learningProgress(background({ partsTotal: 3, partsDone: 3, failedParts: [] })), { part: 3, total: 3, facts: 4 });
+
+  // Once it settles there is no "reading", but a failed part stays, with why, and can be tried again.
+  const settled = background({ partsTotal: 3, partsDone: 3, failedParts: [{ index: 2, errorCode: "CREDITS_EXHAUSTED" }, { index: 0, errorCode: "LLM_EMPTY_RESPONSE" }] }, "ready");
+  assert.equal(knowledgeApi.learningInBackground(settled), false);
+  assert.equal(knowledgeApi.learningProgress(settled), null);
+  assert.deepEqual(knowledgeApi.failedLearningParts(settled), [
+    { index: 0, part: 1, reason: "knowledge.failure.modelAnswer" },
+    { index: 2, part: 3, reason: "knowledge.failure.noCredits" },
+  ]);
+  assert.equal(t("knowledge.part.failed", { part: 3, reason: t("knowledge.failure.noCredits") }), "Part 3 couldn’t be read: your credits ran out.");
+  assert.equal(knowledgeApi.learningFailureKey("LEARNING_INTERRUPTED"), "knowledge.failure.interrupted");
+  assert.equal(knowledgeApi.learningFailureKey("LLM_TRUNCATED_RESPONSE"), "knowledge.failure.modelAnswer");
+
+  // A source read in one go has no parts to show.
+  const inline = { companyExtraction: { status: "processing", factCount: 0, errorCode: null, completedAt: null, progress: null } } as unknown as Parameters<typeof knowledgeApi.learningProgress>[0];
+  assert.equal(knowledgeApi.learningInBackground(inline), false);
+  assert.deepEqual(knowledgeApi.failedLearningParts(inline), []);
+
+  const calls = captureFetch({ id: "src 1" });
+  await knowledgeApi.retryKnowledgePart("wsp 1", "src 1", 2);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/knowledge\/src%201\/parts\/2\/retry$/);
+  assert.equal(calls[0].init.method, "POST");
+});
+
 test("money facts are counted down, and nothing to confirm yet is not an action", () => {
   const eight = say(step("money_facts_confirmed", false, { toConfirm: 8 }));
   assert.deepEqual({ said: eight.said, actionable: eight.actionable, target: eight.target }, { said: "8 to confirm", actionable: true, target: { section: "knowledge", field: "knowledge-confirm" } });
@@ -231,9 +297,56 @@ test("each fact action goes to its own route", async () => {
 test("a fact says what it is about, the topic before the category", () => {
   assert.equal(knowledgeApi.factGroupKey({ category: "key_fact", topic: "delivery_area" }), "knowledge.group.delivery");
   assert.equal(knowledgeApi.factGroupKey({ category: "pricing", topic: null }), "knowledge.group.prices");
-  assert.equal(knowledgeApi.factGroupKey({ category: "brand_voice", topic: null }), "knowledge.group.other");
+  assert.equal(knowledgeApi.factGroupKey({ category: "a_category_added_later", topic: null }), "knowledge.group.other");
   assert.equal(knowledgeApi.displayGroupKey("hours_contacts"), "knowledge.group.hours_contacts");
   assert.equal(knowledgeApi.displayGroupKey("a_group_added_later"), "knowledge.group.other");
+});
+
+test("a learned question and answer is labelled as one, not as Other", () => {
+  assert.equal(knowledgeApi.factGroupKey({ category: "key_fact", topic: "faqs" }), "knowledge.group.questions");
+  assert.equal(knowledgeApi.factGroupKey({ category: "faq_topic", topic: "faqs" }), "knowledge.group.questions");
+  assert.equal(knowledgeApi.factGroupKey({ category: "key_fact", topic: "booking" }), "knowledge.group.booking");
+  assert.equal(knowledgeApi.factGroupKey({ category: "key_fact", topic: "prices" }), "knowledge.group.prices");
+});
+
+test("Confirm all sends exactly the facts the window listed", async () => {
+  const calls = captureFetch({ approved: ["f1", "f2"], skipped: [] });
+  const result = await knowledgeApi.confirmKnowledgeFacts("wsp_1", ["f1", "f2"]);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0]!.url, /\/api\/v1\/workspaces\/wsp_1\/sales-operator\/company-knowledge\/facts\/confirm-many$/u);
+  assert.equal(calls[0]!.init.method, "POST");
+  assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), { factIds: ["f1", "f2"] });
+  assert.deepEqual(result.approved, ["f1", "f2"]);
+  const plural = translator("en");
+  assert.equal(plural.tn("knowledge.confirm.all.action", 5), "Confirm 5 facts");
+  assert.equal(plural.tn("knowledge.confirm.all.done", 1), "Confirmed 1 fact. Your agent now uses it.");
+});
+
+test("every kind of learned fact has a label of its own, not Other", () => {
+  for (const category of ["company_name", "industry", "description", "target_customer", "value_proposition", "market", "language", "integration"]) {
+    assert.equal(knowledgeApi.factGroupKey({ category, topic: null }), "knowledge.group.company", category);
+  }
+  assert.equal(knowledgeApi.factGroupKey({ category: "brand_voice", topic: null }), "knowledge.group.selling");
+  assert.equal(knowledgeApi.factGroupKey({ category: "sales_instruction", topic: null }), "knowledge.group.selling");
+  assert.equal(knowledgeApi.factGroupKey({ category: "non_offer", topic: null }), "knowledge.group.products");
+  assert.equal(knowledgeApi.factGroupKey({ category: "market", topic: "delivery_area" }), "knowledge.group.delivery", "the topic says more");
+});
+
+test("Reject all sends exactly the facts the window listed", async () => {
+  const calls = captureFetch({ rejected: ["f1", "f2"], skipped: [{ factId: "f3", reason: "not_proposed" }] });
+  const result = await knowledgeApi.rejectKnowledgeFacts("wsp_1", ["f1", "f2", "f3"]);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0]!.url, /\/api\/v1\/workspaces\/wsp_1\/sales-operator\/company-knowledge\/facts\/reject-many$/u);
+  assert.equal(calls[0]!.init.method, "POST");
+  assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), { factIds: ["f1", "f2", "f3"] });
+  assert.deepEqual(result.rejected, ["f1", "f2"]);
+  const en = translator("en");
+  assert.equal(en.tn("knowledge.other.all.reject.action", 19), "Reject 19 facts");
+  assert.equal(en.tn("knowledge.other.all.approve.done", 1), "Approved 1 fact. Your agent now uses it.");
+  assert.equal(en.t("knowledge.facts.showAll", { count: 19 }), "Show all (19)");
+  const ru = translator("ru");
+  assert.equal(ru.tn("knowledge.other.all.approve.action", 5), "Одобрить 5 фактов");
+  assert.equal(ru.tn("knowledge.other.all.reject.done", 2), "Отклонено 2 факта.");
 });
 
 test("a file is sent as multipart, without a JSON content type", async () => {
@@ -408,4 +521,140 @@ test("the usage request asks for the grouping it shows", async () => {
   const calls = captureFetch({});
   await creditsApi.getCreditUsage("wsp_1", { groupBy: "purpose" });
   assert.equal(calls[0]!.url, "/api/v1/workspaces/wsp_1/credits/usage?groupBy=purpose");
+});
+
+/* --- Questions customers asked ---------------------------------------------- */
+
+const question = (id: string, extra: Partial<knowledgeApi.CustomerQuestion> = {}): knowledgeApi.CustomerQuestion => ({
+  id, kind: "customer_question", topic: "products_services", text: `Question ${id}`, status: "pending", parentQuestionId: null, askedCount: 1, createdAt: "2026-12-14T10:00:00Z", ...extra,
+});
+
+test("customer questions: most asked first, then newest, each follow-up under its question", () => {
+  const ordered = knowledgeApi.orderCustomerQuestions([
+    question("old", { createdAt: "2026-12-01T10:00:00Z" }),
+    question("follow", { kind: "follow_up", parentQuestionId: "popular" }),
+    question("popular", { askedCount: 4 }),
+    question("new", { createdAt: "2026-12-15T10:00:00Z" }),
+    question("orphan", { kind: "follow_up", parentQuestionId: "answered-earlier", createdAt: "2026-12-10T10:00:00Z" }),
+  ]);
+  assert.deepEqual(ordered.map((entry) => entry.id), ["popular", "follow", "new", "orphan", "old"]);
+});
+
+test("customer questions are fetched pending, both kinds, and answered with the owner's words", async () => {
+  const calls = captureFetch({ questions: [question("q1")] });
+  const listed = await knowledgeApi.listCustomerQuestions("wsp_1");
+  assert.deepEqual(calls.map((call) => call.url).sort(), [
+    "/api/v1/workspaces/wsp_1/sales-operator/knowledge-interview/questions?status=pending&kind=customer_question&limit=50",
+    "/api/v1/workspaces/wsp_1/sales-operator/knowledge-interview/questions?status=pending&kind=follow_up&limit=50",
+  ]);
+  assert.equal(listed.length, 2);
+  const answer = captureFetch({ question: question("q1"), followUps: [], facts: [] });
+  await knowledgeApi.answerCustomerQuestion("wsp_1", "q1", "Yes, installation is included.", "answer:q1:1");
+  assert.equal(answer[0]!.url, "/api/v1/workspaces/wsp_1/sales-operator/knowledge-interview/questions/q1/answer");
+  assert.deepEqual(JSON.parse(String(answer[0]!.init?.body)), { text: "Yes, installation is included.", idempotencyKey: "answer:q1:1" });
+  const skip = captureFetch({ question: question("q1"), followUps: [], facts: [] });
+  await knowledgeApi.skipCustomerQuestion("wsp_1", "q1");
+  assert.deepEqual(JSON.parse(String(skip[0]!.init?.body)), { skip: true });
+});
+
+test("an answer says what the agent now uses and what still waits for the owner", () => {
+  assert.deepEqual(knowledgeApi.answerOutcome({
+    facts: [
+      { id: "f1", text: "Installation included", status: "approved", category: "service" },
+      { id: "f2", text: "Dryer: 45 000 000 UZS", status: "proposed", category: "pricing" },
+    ],
+    followUps: [],
+  }), { using: 1, waiting: 1, followUp: false });
+  assert.deepEqual(knowledgeApi.answerOutcome({ facts: [], followUps: [question("f", { kind: "follow_up" })] }), { using: 0, waiting: 0, followUp: true });
+});
+
+test("every question word has an English text, with both plural forms", () => {
+  for (const key of ["questions.title", "questions.hint", "questions.empty", "questions.answer", "questions.skip", "questions.result.learned", "questions.result.nothing", "questions.result.followUp", "questions.count.one", "questions.count.other", "questions.asked.one", "questions.asked.other", "questions.result.waiting.one", "questions.result.waiting.other"] as const) {
+    assert.ok(en[key], key);
+  }
+});
+
+/* ------------------------------------------------------------------ settings from company knowledge */
+
+const WEEK_9_TO_6: BusinessHours = {
+  mon: [{ from: "09:00", to: "18:00" }], tue: [{ from: "09:00", to: "18:00" }], wed: [{ from: "09:00", to: "18:00" }],
+  thu: [{ from: "09:00", to: "18:00" }], fri: [{ from: "09:00", to: "18:00" }], sat: [], sun: [],
+};
+
+function behaviourWith(overrides: Partial<agentSetupApi.AgentBehaviour>): agentSetupApi.AgentBehaviour {
+  return {
+    replyLanguages: ["uz", "ru"],
+    timezone: null,
+    businessHours: null,
+    hoursNote: "",
+    hoursChangedElsewhere: false,
+    companyName: "Company",
+    contactDetails: "",
+    fromSources: {
+      companyName: "SmartGrain Woods",
+      contactDetails: "+998 90 000 00 00",
+      replyLanguages: ["uz", "ru"],
+      businessHours: WEEK_9_TO_6,
+      hoursText: "Mon-Fri 9:00-18:00",
+      timezone: "Asia/Samarkand",
+    },
+    ...overrides,
+  } as agentSetupApi.AgentBehaviour;
+}
+
+test("empty settings are suggested from the company knowledge, and Use all fills only those", () => {
+  const suggestions = agentSetupApi.settingSuggestions(behaviourWith({}), "Asia/Tashkent");
+  assert.deepEqual(suggestions.companyName, { state: "empty", value: "SmartGrain Woods" }, "the starting name counts as empty");
+  assert.deepEqual(suggestions.contactDetails, { state: "empty", value: "+998 90 000 00 00" });
+  assert.equal(suggestions.replyLanguages, null, "the same languages: nothing to say");
+  assert.deepEqual(suggestions.businessHours, { state: "empty", value: WEEK_9_TO_6 });
+  assert.deepEqual(suggestions.timezone, { state: "empty", value: "Asia/Samarkand" });
+  assert.deepEqual(agentSetupApi.useAllSuggestionsPatch(suggestions), {
+    companyName: "SmartGrain Woods",
+    contactDetails: "+998 90 000 00 00",
+    businessHours: WEEK_9_TO_6,
+    timezone: "Asia/Samarkand",
+  });
+});
+
+test("a week with every day closed is not set, so the sources' hours are offered", () => {
+  const closed: BusinessHours = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] };
+  assert.equal(agentSetupApi.hasOpenHours(closed), false);
+  assert.deepEqual(agentSetupApi.settingSuggestions(behaviourWith({ businessHours: closed }), "Asia/Tashkent").businessHours?.state, "empty");
+  // Old free-text hours are the owner's own: the sources are not offered over them.
+  assert.equal(agentSetupApi.settingSuggestions(behaviourWith({ hoursNote: "By appointment" }), "Asia/Tashkent").businessHours, null);
+});
+
+test("a value the owner set is never replaced: the sources are shown beside it", () => {
+  const own = behaviourWith({
+    companyName: "SmartGrain",
+    contactDetails: "@smartgrain",
+    replyLanguages: ["ru"],
+    businessHours: { ...WEEK_9_TO_6, sat: [{ from: "10:00", to: "15:00" }] },
+    timezone: "Asia/Tashkent",
+  });
+  const suggestions = agentSetupApi.settingSuggestions(own, "Asia/Tashkent");
+  assert.deepEqual(suggestions.companyName, { state: "differs", value: "SmartGrain Woods" });
+  assert.deepEqual(suggestions.contactDetails, { state: "differs", value: "+998 90 000 00 00" });
+  assert.deepEqual(suggestions.replyLanguages, { state: "differs", value: ["uz", "ru"] });
+  assert.equal(suggestions.businessHours?.state, "differs");
+  assert.equal(suggestions.timezone, null);
+  assert.deepEqual(agentSetupApi.useAllSuggestionsPatch(suggestions), {}, "Use all changes nothing the owner set");
+
+  const same = agentSetupApi.settingSuggestions(behaviourWith({ companyName: "smartgrain woods ", businessHours: WEEK_9_TO_6, timezone: "Asia/Tashkent" }), "Asia/Tashkent");
+  assert.equal(same.companyName, null, "case and spaces do not make a difference");
+  assert.equal(same.businessHours, null);
+});
+
+test("an older server without suggestions offers only the time zone, as before", () => {
+  const old = behaviourWith({ fromSources: undefined, companyName: undefined, contactDetails: undefined });
+  const suggestions = agentSetupApi.settingSuggestions(old, "Asia/Tashkent");
+  assert.deepEqual(suggestions, { companyName: null, contactDetails: null, replyLanguages: null, businessHours: null, timezone: { state: "empty", value: "Asia/Tashkent" } });
+  assert.deepEqual(agentSetupApi.hoursSummary(WEEK_9_TO_6).map((entry) => entry.day), ["mon", "tue", "wed", "thu", "fri"]);
+});
+
+test("the settings suggestion words exist in every language", () => {
+  const { t } = translator("en");
+  assert.equal(t("basics.sources.say", { value: "SmartGrain Woods" }), "Your sources say: SmartGrain Woods");
+  assert.equal(t("hours.notSet"), en["hours.notSet"]);
 });

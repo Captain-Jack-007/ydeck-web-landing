@@ -8,17 +8,23 @@ import {
   buildInstagramReturnUrl,
   parseInstagramCallback,
   safeProviderImageUrl,
+  liveChannelConnections,
   safeSalesOperatorError,
   sanitizeInstagramAssets,
   validateCloudAuthorizationUrl,
 } from "@/src/lib/sales-operator-channels";
+import { ru } from "@/src/i18n/dictionaries/ru";
 import {
   INSTAGRAM_COMPLETION_TTL_MS,
   INSTAGRAM_DESKTOP_CHANNELS_URL,
   captureInstagramCompletionContext,
   instagramCallbackFailure,
   instagramErrorExperience,
+  markInstagramConfirmationStarted,
   parseInstagramCompletionContext,
+  noteInstagramJustConnected,
+  pendingInstagramCompletion,
+  takeInstagramJustConnected,
   readInstagramCompletionContext,
   resolveConnectedInstagramChannel,
   saveInstagramCompletionContext,
@@ -336,7 +342,8 @@ test("Channels UI covers eligibility, empty state, confirmation, permissions, an
   assert.match(card, /t\("channels\.automation\.title"\)/);
   assert.equal(en["channels.automation.title"], "Enable automated replies?");
   assert.match(card, /t\("channels\.disconnect\.text"\)/);
-  assert.match(en["channels.disconnect.text"], /CRM customers, leads, conversations, messages, and audit history are not deleted/);
+  assert.match(en["channels.disconnect.text"], /Customers, leads, conversations, messages, and audit history are not deleted/);
+  assert.match(en["channels.disconnect.text"], /removed from your channels/);
   // The permission gate must still be explained, but in plain language:
   // internal identifiers never appear in user-facing copy.
   // The permission gate is explained without naming an internal identifier.
@@ -496,4 +503,161 @@ test("a failed or cancelled authorization returned to the web shows its own mess
   assert.equal(cancelled?.reason, "cancelled");
   assert.match(cancelled?.message ?? "", /cancelled/i);
   assert.equal(instagramCallbackFailure(new URLSearchParams("metaStatus=error&reason=<script>"))?.reason, "unknown");
+});
+
+test("an Instagram approval left unconfirmed is offered again on Channels, only for its own workspace", () => {
+  const values = new Map<string, string>();
+  const previousSessionStorage = globalThis.sessionStorage;
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    },
+  });
+  try {
+    const now = Date.parse("2026-12-14T13:58:56.000Z");
+    const context = {
+      authorizationSessionId: "opaque-session",
+      flowWorkspaceId: "workspace-a",
+      expiresAt: now + INSTAGRAM_COMPLETION_TTL_MS,
+    };
+    saveInstagramCompletionContext(context);
+    // The person opened Workflow before pressing Connect: Channels must not look empty.
+    assert.equal(pendingInstagramCompletion("workspace-a", now)?.authorizationSessionId, "opaque-session");
+    assert.equal(pendingInstagramCompletion("workspace-b", now), null);
+    assert.equal(pendingInstagramCompletion("workspace-a", now + INSTAGRAM_COMPLETION_TTL_MS), null);
+
+    saveInstagramCompletionContext(markInstagramConfirmationStarted(context, ["ig-1"]));
+    assert.equal(pendingInstagramCompletion("workspace-a", now), null);
+  } finally {
+    if (previousSessionStorage) {
+      Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: previousSessionStorage });
+    } else {
+      Reflect.deleteProperty(globalThis, "sessionStorage");
+    }
+  }
+});
+
+test("the confirm step says the account is not connected yet and never fails silently", async () => {
+  const selection = await readFile(new URL("../components/sales-operator/InstagramAssetSelection.tsx", import.meta.url), "utf8");
+  const provider = await readFile(new URL("../src/providers/sales-operator-channels-provider.tsx", import.meta.url), "utf8");
+  const page = await readFile(new URL("../components/sales-operator/ChannelsView.tsx", import.meta.url), "utf8");
+
+  assert.match(selection, /Finish connecting Instagram/);
+  assert.match(selection, /isn’t connected to/);
+  // A press with no request must show why, not return with nothing on screen.
+  assert.doesNotMatch(selection, /if \(!completionContext \|\| !selectedAsset[^\n]*\) return;/);
+  assert.match(selection, /if \(!completionContext\) \{\s*setCallbackError/);
+  // Every confirm refusal that sends nothing to Cloud names its reason.
+  const confirmBody = provider.slice(provider.indexOf("const confirmInstagramAssets"), provider.indexOf("const run = (async () => {\n      setPendingAction(\"instagram:confirm\")"));
+  assert.doesNotMatch(confirmBody, /\) return null;/);
+  assert.match(confirmBody, /return refuse\(/);
+  // Channels offers to finish an approval that was left unconfirmed.
+  assert.match(page, /pendingInstagramCompletion\(workspace\.id\)/);
+  assert.match(page, /t\("channels\.pending\.action"\)/);
+  assert.equal(en["channels.pending.action"], "Finish connecting");
+});
+
+test("one Instagram account connects without a second press; a choice or problem still shows the page", async () => {
+  const selection = await readFile(new URL("../components/sales-operator/InstagramAssetSelection.tsx", import.meta.url), "utf8");
+  const page = await readFile(new URL("../components/sales-operator/ChannelsView.tsx", import.meta.url), "utf8");
+  const styles = await readFile(new URL("../app/sales-operator/sales-operator.css", import.meta.url), "utf8");
+
+  const ready = selection.slice(selection.indexOf("const autoConfirmReady"), selection.indexOf("useEffect(() => {\n    if (!autoConfirmReady"));
+  // Only exactly one eligible account, with permission, an untouched approval
+  // and no error, connects by itself.
+  assert.match(ready, /assets\.length === 1/);
+  assert.match(ready, /canConfirm/);
+  assert.match(ready, /!instagramAuthorization\.error/);
+  assert.match(ready, /!completionContext\?\.confirmationStarted/);
+  assert.match(ready, /!submissionRef\.current/);
+  // It starts once, through the same authenticated confirm call.
+  assert.match(selection, /if \(!autoConfirmReady \|\| autoConfirmRef\.current\) return;\s*autoConfirmRef\.current = true;\s*void confirmSelection\(\);/);
+  // Several accounts still offer a choice.
+  assert.match(selection, /assets\.length === 1 \? "Connect Instagram" : "Connect selected account"/);
+  // A failed confirm stays on its error instead of returning to the selection.
+  assert.match(selection, /if \(instagramAuthorization\.error && submissionRef\.current\) return;/);
+  // Success lands on Channels with a one-time note; desktop keeps its hand-off.
+  assert.match(selection, /if \(!isDesktopDeepLinkEnabled\(\)\) \{\s*\/\/[^\n]*\n\s*noteInstagramJustConnected\(workspace\.id\);\s*router\.replace\("\/sales-operator\/channels"\);/);
+  assert.match(page, /takeInstagramJustConnected\(workspace\.id\)/);
+  assert.equal(en["channels.connected.title"], "Instagram connected");
+  // The button link keeps light text on its dark background.
+  assert.match(styles, /\.console a\.account-button--primary,\s*\.console a\.account-button--primary:hover \{\s*color: var\(--account-accent-ink\);/);
+});
+
+test("the just-connected note is read once and only for its own workspace", () => {
+  const values = new Map<string, string>();
+  const previous = globalThis.sessionStorage;
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { values.set(key, value); },
+      removeItem: (key: string) => { values.delete(key); },
+    },
+  });
+  try {
+    noteInstagramJustConnected("ws-1", 1_000);
+    assert.equal(takeInstagramJustConnected("ws-1", 2_000), true);
+    assert.equal(takeInstagramJustConnected("ws-1", 2_000), false);
+    noteInstagramJustConnected("ws-1", 1_000);
+    assert.equal(takeInstagramJustConnected("ws-2", 2_000), false);
+    noteInstagramJustConnected("ws-1", 1_000);
+    assert.equal(takeInstagramJustConnected("ws-1", 1_000 + 6 * 60 * 1000), false);
+  } finally {
+    if (previous) {
+      Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: previous });
+    } else {
+      Reflect.deleteProperty(globalThis, "sessionStorage");
+    }
+  }
+});
+
+test("a disconnected channel leaves the Channels list instead of showing as paused", async () => {
+  const base = {
+    provider: "instagram", externalAccountId: "ig-1", accountName: "Shop", username: "shop",
+    inboundIngestionEnabled: true, automatedRepliesEnabled: false, connectedAt: null, disconnectedAt: null,
+    authorizationExpiresAt: null,
+  };
+  const connections = [
+    { ...base, id: "live", status: "active" },
+    { ...base, id: "paused", status: "paused" },
+    { ...base, id: "gone", status: "disconnected", inboundIngestionEnabled: false, disconnectedAt: "2026-12-16T19:00:00.000Z" },
+  ] as unknown as Parameters<typeof liveChannelConnections>[0];
+  // Pause is its own action and stays listed; only the disconnected one leaves.
+  assert.deepEqual(liveChannelConnections(connections).map((connection) => connection.id), ["live", "paused"]);
+
+  // Every list the provider keeps goes through the filter.
+  const provider = await readFile(new URL("../src/providers/sales-operator-channels-provider.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(provider, /setConnections\((?:response|channelResponse)\.connections\)/);
+  assert.match(provider, /setConnections\(liveChannelConnections\(response\.connections\)\)/);
+  assert.match(provider, /setConnections\(liveChannelConnections\(channelResponse\.connections\)\)/);
+  // Disconnect still calls DELETE, not pause.
+  assert.match(provider, /disconnectConnection: \(connectionId\) => runConnectionAction\(connectionId, "disconnect", salesOperatorApi\.disconnectChannel\)/);
+
+  const page = await readFile(new URL("../components/sales-operator/ChannelsView.tsx", import.meta.url), "utf8");
+  assert.match(page, /if \(channel\.status === "disconnected"\) return "unknown";\s*if \(channel\.safeErrorCode\)/);
+  assert.match(page, /t\("channels\.disconnect\.title", \{ account: accountLabel \}\)/);
+  assert.match(page, /t\("channels\.disconnected\.title"/);
+  assert.equal(ru["channels.disconnect.title"], "Отключить {account}?");
+  assert.match(ru["channels.disconnected.title"] ?? "", /отключён/);
+});
+
+test("the Автоответы switch says why it can't be turned on", async () => {
+  const view = await readFile("components/sales-operator/ChannelsView.tsx", "utf8");
+  const provider = await readFile("src/providers/sales-operator-channels-provider.tsx", "utf8");
+  // A paused channel keeps the switch off and says to resume it first.
+  assert.match(view, /disabled=\{disabled \|\| paused\}/);
+  assert.match(view, /paused && !channel\.automatedRepliesEnabled \? <small>\{t\("channels\.auto\.pausedHint"\)\}/);
+  // A failed change is shown on the card it belongs to, with the server's code.
+  assert.match(provider, /setConnectionActionError\(\{ connectionId, action, error: safeError \}\)/);
+  assert.match(view, /connectionActionError\?\.connectionId === channel\.id/);
+  assert.match(view, /actionError\?\.action === "automation" && actionError\.error\.code === "SALES_OPERATOR_FEATURE_DISABLED"/);
+  // Neither direction of the switch leaves an unhandled rejection behind.
+  assert.match(view, /setAutomatedReplies\(channel\.id, true\)\.catch\(\(\) => undefined\)/);
+  assert.match(view, /setAutomatedReplies\(channel\.id, false\)\.catch\(\(\) => undefined\)/);
+  assert.equal(ru["channels.auto.pausedHint"], "Возобновите канал, чтобы включить автоответы.");
+  assert.equal(ru["channels.auto.blocked.title"], "Автоответы выключены на сервере YDeck");
 });

@@ -14,6 +14,10 @@ import { useI18n } from "@/src/providers/i18n-provider";
  * is hidden. Last, the rest of what is waiting, folded away: it is not money,
  * and it is not urgent.
  *
+ * With more than one fact to confirm, "Confirm all" opens one window that lists them all, to be read and
+ * confirmed together; each fact keeps its own Confirm, Edit and Reject. The waiting-for-review group has
+ * "Approve all" and "Reject all", each with the same window first.
+ *
  * Every row carries its fact's id, so "Fix this" in the test chat can land on
  * the exact statement an answer was written from.
  */
@@ -26,6 +30,11 @@ type Actions = {
   onReject: (fact: KnowledgeFact) => void;
   onEdit: (fact: KnowledgeFact) => void;
   onUndo: (fact: KnowledgeFact) => void;
+  /** Opens one window listing every fact to confirm, so they can be checked and confirmed together. */
+  onConfirmAll: () => void;
+  /** The same window for the facts waiting for review: every one listed, then approved or rejected together. */
+  onApproveAll: () => void;
+  onRejectAll: () => void;
 };
 
 export function KnowledgeFacts({
@@ -55,6 +64,9 @@ export function KnowledgeFacts({
           <header>
             <h3>{t("knowledge.confirm.title")}</h3>
             <span className="pill warn">{tn("knowledge.confirm.count", toConfirm.length)}</span>
+            {toConfirm.length > 1 ? (
+              <button className="btn primary sm kfacts__all-action" type="button" disabled={locked} onClick={actions.onConfirmAll}>{t("knowledge.confirm.all")}</button>
+            ) : null}
             <p>{t("knowledge.confirm.hint")}</p>
           </header>
           <FactList facts={toConfirm} sourceName={sourceName}>
@@ -89,6 +101,12 @@ export function KnowledgeFacts({
       {other.length > 0 ? (
         <details className="kfacts__group kfacts__more" id="knowledge-other">
           <summary>{t("knowledge.other.title")} <span className="muted tnum">{other.length}</span></summary>
+          {other.length > 1 ? (
+            <div className="kfacts__bulk">
+              <button className="btn sm" type="button" disabled={locked} onClick={actions.onApproveAll}>{t("knowledge.other.all.approve")}</button>
+              <button className="btn sm danger" type="button" disabled={locked} onClick={actions.onRejectAll}>{t("knowledge.other.all.reject")}</button>
+            </div>
+          ) : null}
           <FactList facts={other} sourceName={sourceName}>
             {(fact) => (
               <>
@@ -137,7 +155,7 @@ function FactList({
       </ul>
       {!all && facts.length > FIRST_PAGE ? (
         <button className="link kfacts__all" type="button" onClick={() => setAll(true)}>
-          {t("conv.loadMore")} <span className="tnum">({facts.length - FIRST_PAGE})</span>
+          {t("knowledge.facts.showAll", { count: facts.length })}
         </button>
       ) : null}
     </>

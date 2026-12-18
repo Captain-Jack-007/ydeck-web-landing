@@ -6,6 +6,7 @@ import type { InstagramAsset, SalesChannelConnection } from "@/src/api/sales-ope
 import {
   buildInstagramReturnUrl,
   isKnownConnection,
+  liveChannelConnections,
   safeSalesOperatorError,
   safeSalesOperatorErrorCode,
   sanitizeInstagramAssets,
@@ -33,13 +34,15 @@ type SalesOperatorChannelsContextValue = {
   status: LoadStatus;
   connections: SalesChannelConnection[];
   error: SafeChannelError | null;
-  connectionActionError: { connectionId: string; error: SafeChannelError } | null;
+  connectionActionError: { connectionId: string; action: ChannelAction; error: SafeChannelError } | null;
   canManage: boolean;
   instagramEnabled: boolean;
   pendingAction: string | null;
   instagramAuthorization: InstagramAuthorizationState | null;
   /** Server-reported waiting count and attention items; null when unavailable. */
   overview: SalesOperatorOverview | null;
+  /** Whether the overview has been answered yet, so a page can wait for it rather than show 0. */
+  overviewStatus: LoadStatus;
   refreshChannels: () => Promise<void>;
   beginInstagramConnection: () => Promise<void>;
   consumeInstagramCallback: (input: { workspaceId: string; authorizationSessionId: string }) => Promise<void>;
@@ -69,9 +72,10 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
   const [status, setStatus] = useState<LoadStatus>("idle");
   const [connections, setConnections] = useState<SalesChannelConnection[]>([]);
   const [overview, setOverview] = useState<SalesOperatorOverview | null>(null);
+  const [overviewStatus, setOverviewStatus] = useState<LoadStatus>("idle");
   const [connectionsWorkspaceId, setConnectionsWorkspaceId] = useState<string | null>(null);
   const [error, setError] = useState<SafeChannelError | null>(null);
-  const [connectionActionError, setConnectionActionError] = useState<{ connectionId: string; error: SafeChannelError } | null>(null);
+  const [connectionActionError, setConnectionActionError] = useState<{ connectionId: string; action: ChannelAction; error: SafeChannelError } | null>(null);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [instagramAuthorization, setInstagramAuthorization] = useState<InstagramAuthorizationState | null>(null);
   const requestVersion = useRef(0);
@@ -115,7 +119,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     try {
       const response = await salesOperatorApi.listChannelConnections(workspaceId, controller.signal);
       if (requestVersion.current !== version || currentWorkspaceIdRef.current !== workspaceId) return;
-      setConnections(response.connections);
+      setConnections(liveChannelConnections(response.connections));
       setConnectionsWorkspaceId(workspaceId);
       setStatus("ready");
     } catch (loadError) {
@@ -133,11 +137,19 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
    * server has been reporting all along.
    */
   const refreshDependents = useCallback(async (workspaceId: string) => {
-    const [raw] = await Promise.all([
-      salesOperatorApi.getSalesOperatorOverview(workspaceId),
-      salesOperatorApi.reloadSalesOperatorDependents(workspaceId),
-    ]);
-    setOverview(parseSalesOperatorOverview(raw));
+    try {
+      const [raw] = await Promise.all([
+        salesOperatorApi.getSalesOperatorOverview(workspaceId),
+        salesOperatorApi.reloadSalesOperatorDependents(workspaceId),
+      ]);
+      if (currentWorkspaceIdRef.current !== workspaceId) return;
+      setOverview(parseSalesOperatorOverview(raw));
+      setOverviewStatus("ready");
+    } catch (loadError) {
+      // A refresh after a change that fails keeps the overview already shown.
+      if (currentWorkspaceIdRef.current === workspaceId) setOverviewStatus((current) => (current === "ready" ? current : "error"));
+      throw loadError;
+    }
   }, []);
 
   useEffect(() => {
@@ -146,7 +158,9 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     void refreshChannels();
     // The overview was only refreshed after a mutation, so on a fresh load the
     // waiting count and attention items were never fetched at all.
-    if (currentWorkspaceId) void refreshDependents(currentWorkspaceId);
+    setOverview(null);
+    setOverviewStatus(currentWorkspaceId ? "loading" : "idle");
+    if (currentWorkspaceId) void refreshDependents(currentWorkspaceId).catch(() => undefined);
 
     // Deliberately no abort in the cleanup. It aborted whatever controller was
     // current, not the one this run created, so a re-run — and the workspace
@@ -272,18 +286,53 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     if (confirmPromise.current) return confirmPromise.current;
     const authorization = instagramAuthorization;
     const workspaceId = currentWorkspaceId;
-    if (
-      !authorization ||
-      !workspaceId ||
-      !canManage ||
-      !instagramEnabled ||
-      authorization.workspaceId !== workspaceId ||
-      authorization.status !== "ready" ||
-      externalAccountIds.length === 0
-    ) return null;
+    // Each refusal below sends nothing to Cloud, so it must name its reason:
+    // a confirm that returns quietly leaves the account unconnected while the
+    // page still looks finished.
+    const refuse = (code: string, message: string, remediation: string) => {
+      setInstagramAuthorization((current) => current ? {
+        ...current,
+        error: { code, message, remediation, retryable: true, requestId: null },
+      } : current);
+      return null;
+    };
+    if (!authorization || authorization.status !== "ready") {
+      return refuse(
+        "META_AUTH_EXPIRED",
+        "This Instagram connection request is no longer available.",
+        "Start a new Instagram connection from Channels.",
+      );
+    }
+    if (!workspaceId || authorization.workspaceId !== workspaceId) {
+      return refuse(
+        "WORKSPACE_MISMATCH",
+        "This Instagram authorization was started in a different workspace.",
+        "Switch back to the original workspace or start a new connection here.",
+      );
+    }
+    if (!canManage) {
+      return refuse(
+        "SALES_OPERATOR_PERMISSION_DENIED",
+        "Only owners and admins can connect channels.",
+        "Ask an owner or admin of this workspace to connect Instagram.",
+      );
+    }
+    if (!instagramEnabled) {
+      return refuse(
+        "SALES_OPERATOR_FEATURE_DISABLED",
+        "Instagram isn't enabled for this workspace yet.",
+        "Check this workspace's plan, then start the connection again.",
+      );
+    }
     const eligibleIds = new Set(authorization.assets.map((asset) => asset.externalAccountId));
     const selectedIds = [...new Set(externalAccountIds)].filter((id) => eligibleIds.has(id));
-    if (selectedIds.length !== new Set(externalAccountIds).size) return null;
+    if (externalAccountIds.length === 0 || selectedIds.length !== new Set(externalAccountIds).size) {
+      return refuse(
+        "SALES_OPERATOR_META_ASSET_NOT_ELIGIBLE",
+        "Choose one of the Instagram accounts shown here.",
+        "Pick the account again, then press Connect.",
+      );
+    }
 
     const run = (async () => {
       setPendingAction("instagram:confirm");
@@ -298,7 +347,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
         ]);
         if (currentWorkspaceIdRef.current !== workspaceId || !instagramEnabledRef.current) return null;
         const connected = resolveConnectedInstagramChannel(channelResponse.connections, selectedIds);
-        setConnections(channelResponse.connections);
+        setConnections(liveChannelConnections(channelResponse.connections));
         setConnectionsWorkspaceId(workspaceId);
         setStatus("ready");
         if (!connected) {
@@ -363,7 +412,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
         if (currentWorkspaceIdRef.current === workspaceId) {
           const safeError = safeSalesOperatorError(actionError);
           setError(safeError);
-          setConnectionActionError({ connectionId, error: safeError });
+          setConnectionActionError({ connectionId, action, error: safeError });
         }
         throw actionError;
       } finally {
@@ -391,6 +440,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     pendingAction,
     instagramAuthorization: visibleInstagramAuthorization,
     overview,
+    overviewStatus,
     refreshChannels,
     beginInstagramConnection,
     consumeInstagramCallback,
@@ -410,6 +460,7 @@ export function SalesOperatorChannelsProvider({ children }: { children: ReactNod
     beginInstagramConnection,
     canManage,
     overview,
+    overviewStatus,
     clearInstagramAuthorization,
     confirmInstagramAssets,
     visibleConnections,

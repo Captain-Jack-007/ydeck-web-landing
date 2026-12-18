@@ -243,7 +243,7 @@ export function YDeckPage({
     [t.nav.pricing, "#pricing"],
   ];
 
-  const primaryHref = isAuthenticated ? "/workspace" : "/sales-operator/channels";
+  const primaryHref = isAuthenticated ? "/workspace" : "/auth/sign-up";
   const primaryLabel = isAuthenticated ? t.cta.console : t.cta.try;
   const year = 2026;
 

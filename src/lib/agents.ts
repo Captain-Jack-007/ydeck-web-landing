@@ -3,6 +3,7 @@ import type { SalesChannelConnection } from "@/src/api/sales-operator";
 import type { MessageKey } from "@/src/i18n/keys";
 import type { Message } from "@/src/i18n/translate";
 import type { DesktopConnectionSummary } from "@/src/lib/desktop-portal";
+import { isSalesAgentNotAdded } from "@/src/lib/agent-status";
 import { isChannelConnected } from "@/src/lib/sales-operator-channels";
 
 /**
@@ -47,7 +48,14 @@ export const AGENTS: AgentDefinition[] = [
     name: { text: "Sales Agent" },
     description: "agents.sales-operator.text",
     availability: "available",
-    href: "/sales-operator/channels",
+    href: "/sales-operator",
+  },
+  {
+    id: "voice-agent",
+    name: { text: "Voice Agent" },
+    description: "agents.voice-agent.text",
+    availability: "available",
+    href: "/voice-agent",
   },
   {
     id: "desktop",
@@ -99,7 +107,11 @@ export function resolveAgentStatus(
   context: {
     channels: SalesChannelConnection[];
     channelsStatus: string;
+    /** The code of the channel-load error, when there was one. */
+    channelsErrorCode?: string | null;
     desktop: DesktopConnectionSummary;
+    /** Voice Agent: whether the workspace added it (null while checking) and whether a language can speak. */
+    voice?: { added: boolean | null; speechReady: boolean };
   },
 ): AgentStatus {
   if (agent.availability === "coming_soon") {
@@ -109,6 +121,9 @@ export function resolveAgentStatus(
   if (agent.id === "sales-operator") {
     if (context.channelsStatus === "loading" || context.channelsStatus === "idle") {
       return { tone: "neutral", label: "agents.status.checking" };
+    }
+    if (context.channelsStatus === "error" && isSalesAgentNotAdded(context.channelsErrorCode)) {
+      return { tone: "neutral", label: "agents.status.notAdded" };
     }
     if (context.channelsStatus === "error") {
       return { tone: "neutral", label: "agents.status.unavailable" };
@@ -159,7 +174,29 @@ export function resolveAgentStatus(
     return { tone: "setup", label: "agents.status.notPaired", detail: { key: "agents.status.noDevice" } };
   }
 
+  if (agent.id === "voice-agent" && context.voice) {
+    if (context.voice.added === null) return { tone: "neutral", label: "agents.status.checking" };
+    if (!context.voice.added) return { tone: "neutral", label: "agents.status.notAdded" };
+    if (!context.voice.speechReady) {
+      return { tone: "setup", label: "agents.status.needsSetup", detail: { key: "agents.status.voiceSpeech" } };
+    }
+    return { tone: "active", label: "agents.status.added", detail: { key: "agents.status.voiceBrowserTests" } };
+  }
+
   return { tone: "neutral", label: "agents.status.available" };
+}
+
+/**
+ * Splits the catalogue into the agents this workspace has, the ones it can add, and the planned ones. An agent is
+ * "to add" only when the server says it isn't added; while that is unknown it stays with the workspace's agents.
+ */
+export function groupAgents(agents: AgentDefinition[], added: Partial<Record<string, boolean | null>>) {
+  const available = agents.filter((agent) => agent.availability === "available");
+  return {
+    inWorkspace: available.filter((agent) => added[agent.id] !== false),
+    toAdd: available.filter((agent) => added[agent.id] === false),
+    planned: agents.filter((agent) => agent.availability === "coming_soon"),
+  };
 }
 
 /** True when the workspace's plan actually grants the Sales Operator agent. */
