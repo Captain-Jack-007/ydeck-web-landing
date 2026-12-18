@@ -10,7 +10,7 @@ Every item: permission check, workspace scoping, validation, error envelope, pag
 |---|---|---|---|
 | 0.1 | Production runs a `dist/` built 2026-08-14 while the checkout is newer | S | Observed on the droplet during the Meta setup (build older than `2b85c08`). Add a deploy script that builds, validates config (`node --import tsx -e "require('./src/config/env')"`) and restarts. |
 | 0.2 | Schedule `npm run process:account` (exports, due deletions) | S | Not run by the server (`server-map.md` workers). |
-| 0.3 | Provision Redis (decided 2026-10-02: live updates use Redis pub/sub + Socket.IO Redis adapter) | S | Also the natural store for rate limits and flag-cache invalidation (`security-findings.md` M-3). |
+| 0.3 | Provision Redis (decided 2026-10-02: live updates use Redis pub/sub + Socket.IO Redis adapter) | S | Also the natural store for rate limits and flag-cache invalidation. |
 
 ## Phase 1 — Security and data-correctness fixes
 
@@ -18,18 +18,18 @@ Every item: permission check, workspace scoping, validation, error envelope, pag
 
 | # | Item | Size | Depends on | Evidence |
 |---|---|---|---|---|
-| 1.1 | Scope agent `manage_skills` to the workspace | S | — | `security-findings.md` H-4 |
+| 1.1 | Scope agent `manage_skills` to the workspace | S | — | — |
 | 1.2 | Fix `/v1` mount leak (`decksRouter.use(requireUser)` applies to all later `/v1` routers) | S | — | `decks.routes.ts:67`, `app.ts:132-141` |
-| 1.3 | Sessions: effective status, default-active list, TTL/cleanup, revoke previous browser session on login | M | — | H-1 |
-| 1.4 | Devices: one source of truth for counts, `installationGroupId`, re-pair reactivation, bulk revoke | M | — | H-2 |
-| 1.5 | Account/workspace deletion purges Sales data; uninstall clears tokens | M | 3.x retention decisions | H-3 |
-| 1.6 | Viewer-level access to Operator LLM / customer voice → new permissions | S | — | M-2 |
+| 1.3 | Sessions: effective status, default-active list, TTL/cleanup, revoke previous browser session on login | M | — | — |
+| 1.4 | Devices: one source of truth for counts, `installationGroupId`, re-pair reactivation, bulk revoke | M | — | — |
+| 1.5 | Account/workspace deletion purges Sales data; uninstall clears tokens | M | 3.x retention decisions | — |
+| 1.6 | Viewer-level access to Operator LLM / customer voice → new permissions | S | — | — |
 | 1.7 | Lead stage no longer overwritten by inbound messages | S | — | `runtime.service.ts:897` |
 | 1.8 | Agent-detected handoff acted on (create `SalesHandoff`, `waitingSince`, no automated reply for asks-for-person/complaint) | M | product decision Q3 | `sales-agent-flow.md` §6 |
 | 1.9 | Telegram connections default `automatedRepliesEnabled: false`; `update_auto_reply` tool honours the entitlement | S | — | `channel.service.ts:117`, `sales-agent-flow.md` §4 |
 | 1.10 | Reclaim stuck `processing`/`sending` messages after crash | S | — | `runtime.service.ts:530`, `:1193` |
-| 1.11 | Telegram per-chat `message_id` dedup collision; constant-time secret compare | S | — | `sales-agent-flow.md` Telegram, L-3 |
-| 1.12 | Separate encryption key with key id (M-1) | M | ops: new secret | M-1 |
+| 1.11 | Telegram per-chat `message_id` dedup collision; constant-time secret compare | S | — | `sales-agent-flow.md` Telegram |
+| 1.12 | Separate encryption key with key id | M | ops: new secret | — |
 
 ## Phase 2 — Conversations, messages, take over / hand back / send, realtime
 

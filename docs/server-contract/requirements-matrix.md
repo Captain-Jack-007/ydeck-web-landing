@@ -3,7 +3,7 @@
 Status key: **Exposed** = exists and has an HTTP route · **Not exposed** = exists internally, no route · **Partial** = route exists but is missing fields/behaviour · **Missing** = not implemented.
 "Route exists" means the server has it; the web app does not call any Sales route except channels, overview, runtime and configuration (`docs/web-console/data-and-functions.md`).
 
-Abbreviations: `so.routes` = `src/modules/salesOperator/salesOperator.routes.ts`, `rt` = `src/modules/salesOperator/runtime.service.ts`, `ops` = `src/modules/salesOperator/operations.service.ts`, `eng` = `src/modules/salesOperator/salesEngine.service.ts`, `snap` = `src/modules/salesOperator/operationalSnapshot.service.ts`, `schemas` = `src/modules/salesOperator/api.schemas.ts`. Detail and shapes: `existing-unexposed.md`, `sales-agent-flow.md`, `cross-cutting.md`, `security-findings.md`.
+Abbreviations: `so.routes` = `src/modules/salesOperator/salesOperator.routes.ts`, `rt` = `src/modules/salesOperator/runtime.service.ts`, `ops` = `src/modules/salesOperator/operations.service.ts`, `eng` = `src/modules/salesOperator/salesEngine.service.ts`, `snap` = `src/modules/salesOperator/operationalSnapshot.service.ts`, `schemas` = `src/modules/salesOperator/api.schemas.ts`. Detail and shapes: `existing-unexposed.md`, `sales-agent-flow.md`, `cross-cutting.md`.
 
 ## Home (`#home`)
 
@@ -19,7 +19,7 @@ Abbreviations: `so.routes` = `src/modules/salesOperator/salesOperator.routes.ts`
 | Attention: authorization expiring ≤7 days | Partial | `authorizationExpiresAt` on channel list (`channel.service.ts:1312-1360`); no attention item. Instagram long-lived tokens last 60 days and need refresh (`meta-platform-rules.md` §7). | `AUTHORIZATION_EXPIRING` attention item; scheduled token refresh. |
 | Attention: channel paused | Partial | Channel `status` available; not an attention item. | Add item type. |
 | Attention: customers waiting for a person | Partial | `HANDOFF_REQUESTED` items exist but only for manager take-overs (`snap:301-315`). | Feed from agent-detected handoffs too. |
-| Attention: stale / duplicate devices | Missing | Devices not in Sales snapshot; device duplication root cause in `security-findings.md` H-2. | Account-level attention endpoint or include in new `/home` summary. |
+| Attention: stale / duplicate devices | Missing | Devices not in Sales snapshot. | Account-level attention endpoint or include in new `/home` summary. |
 | Setup state (email verified, password set, channels, devices, member count) | Partial | Pieces exist across `/me`, `/account/security`, `/channels`, `/account/devices`, `/members`. No single call. | Optional `GET /workspaces/{id}/setup-state` aggregator (S). |
 
 ## Conversations (`#conversations`)
@@ -111,23 +111,23 @@ Abbreviations: `so.routes` = `src/modules/salesOperator/salesOperator.routes.ts`
 | Invite by email with role | Missing | `POST /members` adds an existing user **by userId**, immediately active, no consent (`workspace.routes.ts:266-296`). `invited` status exists but unused (`src/models/enums.ts:16`). | Invitation model + email + accept flow. |
 | Resend / cancel invite, accept | Missing | — | As above. |
 | Change role, remove | Exposed | `PATCH/DELETE /members/:userId` (`workspace.routes.ts:297-330`) | — |
-| Enforce plan member limits | Missing | `team_members` limit never enforced (`security-findings.md` low). | Enforce on invite/accept. |
+| Enforce plan member limits | Missing | `team_members` limit never enforced. | Enforce on invite/accept. |
 | Role → permission map readable by web | Missing | 4 fixed roles × 49 permissions, static in code (`cross-cutting.md` permissions). | `GET /workspaces/{id}/permissions` (role matrix + caller's effective permissions). |
 
 ## Devices and Security
 
 | Requirement | Status | Evidence | What's needed |
 |---|---|---|---|
-| Stable grouping key | Partial | `installationIdHash` exists but is client-generated and changes on re-pair after revoke (`security-findings.md` H-2). | Return `installationGroupId`; allow re-pair of same installation after explicit user approval. |
+| Stable grouping key | Partial | `installationIdHash` exists but is client-generated and changes on re-pair after revoke. | Return `installationGroupId`; allow re-pair of same installation after explicit user approval. |
 | Bulk revoke older pairings | Missing | Single revoke only. | `POST /account/devices/revoke {deviceIds[] | olderThanInGroup}`. |
 | One source of truth for "Desktop computers" | Missing | Summary counts `clientType:'desktop', status:'active', revokedAt:null` (`account.profile.service.ts:80-85`); list unfiltered. | Shared query helper; list default `status=active`. |
 | Sessions: browser, OS, location, last seen | Partial | Session has user agent/IP **[inferred]**; no parsing or geo. | Parse UA server-side; coarse geo optional (privacy). |
-| Stale-session cleanup | Missing | No TTL/cleanup; expired sessions listed as active (`security-findings.md` H-1). | TTL index on `expiresAt` + list filter. |
+| Stale-session cleanup | Missing | No TTL/cleanup; expired sessions listed as active. | TTL index on `expiresAt` + list filter. |
 
 ## Account and Billing
 
 | Requirement | Status | Evidence | What's needed |
 |---|---|---|---|
-| Deletion with grace period + cancel | Exposed | `/account` delete + `/account/deletion/cancel` (web calls both). Processing needs external schedule (`npm run process:account`, `server-map.md` workers). | Schedule the job in production; delete Sales data (H-3). |
+| Deletion with grace period + cancel | Exposed | `/account` delete + `/account/deletion/cancel` (web calls both). Processing needs external schedule (`npm run process:account`, `server-map.md` workers). | Schedule the job in production; delete Sales data. |
 | Data export request | Exposed **[inferred]** | Account exports processed by `process:account` (`server-map.md`). | Confirm route + schedule. |
 | Plan contents for Sales Agent | Partial | Only boolean `sales_operator` entitlement; enabled only in `internal_beta` (`cross-cutting.md`). No limits. | Product decision on Free/paid limits; add limits to catalogue. |

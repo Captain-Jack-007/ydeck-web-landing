@@ -35,7 +35,7 @@ Gaps:
   - Operator tools re-check fine-grained permissions (`agents/tools/salesOperator.tools.ts:126-129`), so `/invoke` does not leak conversations directly. However, `customer-voice` returns customer comment text to viewers.
 - **Members have full conversation read/reply and lead management.** There is no per-channel or per-assignee scoping. Every member sees every channel's conversations.
 - **Admins can manage billing.** `billing.manage` is not owner-only.
-- **The member seat limit is unenforced** (`team_members`; see security finding L-7).
+- **The member seat limit is unenforced** (`team_members`).
 
 ## 2. Plans and entitlements for Sales Agent / Operator
 
@@ -63,7 +63,7 @@ Seeds are in `src/modules/commercial/defaultPlans.ts:67-254`. Limit keys are lis
 - **Precedence** (`desktopControl.service.ts:187-198`): user 700 > workspace 600 > plan 500 > desktop_version > release_channel > platform > architecture > percentage > environment > global. The first matching rule wins (`evaluateFeatureMap`, :597-649).
 - **`agents.sales_operator.instagram_enabled`:** the seeded default is `true` in all environments (`desktopControl.service.ts:176`). It is **global by default**, and can be set **per workspace** (or per user/plan) by adding a `FeatureFlagRule` with `targetType:'workspace'` and `targetValue:<workspaceId>`. Enforcement is in `access.ts:94-99` (`agents.sales_operator.${provider}_enabled`).
 - **Other sales flags** (telegram, facebook, automatic_replies, handoff, follow_up, analytics, report/presentation generation, catalog_visible, installation_enabled) default to `env.nodeEnv !== 'production'` (:173-184). They are off in production unless a rule enables them.
-- **Web callers are evaluated with synthetic desktop context** (`access.ts:39-52`). The percentage bucket uses `sessionId` (security finding M-6).
+- **Web callers are evaluated with synthetic desktop context** (`access.ts:39-52`). The percentage bucket uses `sessionId`.
 - **Flags and entitlements the web never uses** (per caller; not verifiable here, since there is no web repo):
   - entitlements: `report_intelligence_*` incl. `report_intelligence_sap` and `report_intelligence_1c` (`defaultPlans.ts:21-52`)
   - flags: `enterprise.1c.enabled`, `agents.sap_intelligence.sandbox_demo_enabled`, `cloud.skill_pack_registry.sap_sandbox_demo_enabled` (:166-170)
@@ -83,7 +83,7 @@ Seeds are in `src/modules/commercial/defaultPlans.ts:67-254`. Limit keys are lis
   - `GET /api/decks/:deckId/events` (`compat/apiCompat.routes.ts:617-650`)
 - **Pub/sub:** none. The bus is an in-process `EventEmitter` (`decks/jobs.events.ts:18`). There is no Redis, no Socket.IO adapter, and no Mongo change streams.
 - **Not multi-instance safe for live delivery.** Events emitted on instance A never reach sockets or SSE on instance B. Deck replay via `afterSeq` partly compensates.
-- **No re-authentication after handshake** (security finding M-5).
+- **No re-authentication after handshake**.
 
 ## 5. Notifications
 
