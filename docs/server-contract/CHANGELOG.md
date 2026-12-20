@@ -350,7 +350,7 @@ Deploy: no new environment variables or migrations; new fields are additive. Sam
 
 Base: `origin/smart` at `2b85c08`. One commit per item. All existing endpoints stay backward-compatible; new request fields are optional.
 
-### 1. Agent skills scoped to the workspace (H-4) — `5152480`
+### 1. Agent skills scoped to the workspace — `5152480`
 
 - `PluginPack` gains `ownerWorkspaceId` (null = shared catalogue).
 - The agent's `manage_skills` tool lists the shared catalogue plus the caller's own skills; `update`/`delete` only match the caller's own agent skills.
@@ -370,7 +370,7 @@ The legacy `POST /v1/integrations/telegram/webhook` is reachable again, so it no
 
 **Frontend:** none (the web uses `/api/v1`). Desktop builds that read `/v1/templates` or thumbnails anonymously start working.
 
-### 3. Sessions (H-1) — `96b2b7a`
+### 3. Sessions — `96b2b7a`
 
 - `GET /api/v1/account/sessions` returns **live sessions only** (active, not revoked, not expired) — the same definition the security summary counts.
 - `GET /api/v1/auth/sessions` reports sessions past expiry as `"status": "expired"`.
@@ -386,7 +386,7 @@ Example — `GET /api/v1/account/sessions` (shape unchanged; fewer rows):
 
 **Frontend:** the count shown on the sessions page will drop to real sessions; no code change needed.
 
-### 4. Devices (H-2) — `39bd0e4`
+### 4. Devices — `39bd0e4`
 
 - Re-pairing a computer that **its owner** revoked reuses the same device (status back to active, trust `standard`) after the new pairing approval, instead of forcing a new installation id. Admin blocks and revocations by anyone else (e.g. account deletion) are still refused.
 - One definition of "active desktop computers" (desktop, `status: active`, not revoked) is used by both `GET /api/v1/account/devices` and the security summary's `activeDesktopDeviceCount`.

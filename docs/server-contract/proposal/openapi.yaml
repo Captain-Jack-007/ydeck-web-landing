@@ -2152,7 +2152,7 @@ components:
         current: { type: boolean }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
-        installationGroupId: { type: string, description: 'NEW. Server-assigned stable id grouping all pairings of one physical installation (security-findings.md H-2).' }
+        installationGroupId: { type: string, description: 'NEW. Server-assigned stable id grouping all pairings of one physical installation.' }
         pairingCount: { type: integer, description: 'NEW. Number of device records (any status) in the same group.' }
     DeviceList:
       type: object
@@ -2188,7 +2188,7 @@ components:
       properties:
         id: { type: string }
         type: { type: string, enum: [web, desktop] }
-        status: { type: string, enum: [active, revoked, expired], description: 'Stored status. May say active after expiry (security-findings.md H-1).' }
+        status: { type: string, enum: [active, revoked, expired], description: 'Stored status. May say active after expiry.' }
         effectiveStatus: { type: string, enum: [active, revoked, expired], description: 'NEW. expired when expiresAt <= now even if status is active.' }
         current: { type: boolean, deprecated: true, description: 'Existing. Same as isCurrent.' }
         isCurrent: { type: boolean, description: 'NEW.' }
@@ -3952,7 +3952,7 @@ paths:
         handoff.requested require `sales_operator.conversation.read`; lead.updated requires
         `sales_operator.lead.read`; activity.created requires `workspace.activity.read`; channel.updated needs only
         `workspace.read`. Permissions are re-evaluated at least every 5 minutes and the stream is closed when the
-        access token expires or membership is removed (fixes security finding M-5 for this channel). Before closing at
+        access token expires or membership is removed. Before closing at
         token expiry the server sends a `reauth` event; reconnect with a fresh token and `Last-Event-ID`. On membership
         removal it sends `forbidden` and closes; on send-queue overflow it sends `overflow` and closes.
         Multi-instance delivery requires a shared source (events persisted in `WorkspaceEvent` and tailed), see
