@@ -57,6 +57,15 @@ import { Bone, CardSkeleton, Loading, TableSkeleton } from "@/components/console
 
 type Notice = { tone: "ok" | "warn" | "crit"; text: string; lines?: string[] };
 
+type BulkKind = "confirm" | "approve" | "reject";
+
+/** The words of each window that lists facts to act on together. */
+const BULK_WORDS = {
+  confirm: { title: "knowledge.confirm.all.title", description: "knowledge.confirm.all.description", action: "knowledge.confirm.all.action", done: "knowledge.confirm.all.done" },
+  approve: { title: "knowledge.other.all.approve.title", description: "knowledge.other.all.approve.description", action: "knowledge.other.all.approve.action", done: "knowledge.other.all.approve.done" },
+  reject: { title: "knowledge.other.all.reject.title", description: "knowledge.other.all.reject.description", action: "knowledge.other.all.reject.action", done: "knowledge.other.all.reject.done" },
+} as const;
+
 /** Offered, never saved by itself, while a workspace has no time zone: most are in Uzbekistan. */
 const SUGGESTED_TIME_ZONE = "Asia/Tashkent";
 
@@ -122,6 +131,9 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
   const [mapping, setMapping] = useState<{ source: KnowledgeSource; table: KnowledgeTableView } | null>(null);
   const [editingFact, setEditingFact] = useState<{ fact: KnowledgeFact; fromChat: boolean } | null>(null);
   const [factText, setFactText] = useState("");
+  /** The facts "Confirm all" lists: kept as they were when the window opened, so exactly these are confirmed. */
+  /** The window for Confirm all, Approve all or Reject all: the facts it lists, taken when it opened. */
+  const [bulk, setBulk] = useState<{ kind: BulkKind; facts: KnowledgeFact[] } | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatFocus, setChatFocus] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -281,6 +293,23 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
       return { tone: "ok", text: t(done), ...(lines.length ? { lines } : {}) };
     },
   );
+
+  /** Confirm all (money) and Approve all (waiting for review) approve every listed fact; Reject all sets them aside. */
+  const runBulk = (kind: BulkKind, facts: KnowledgeFact[]) => {
+    const ids = facts.map((fact) => fact.id);
+    const words = BULK_WORDS[kind];
+    const notice = (changed: number, skippedCount: number, followUp?: WaitingCustomersFollowUp): Notice => {
+      const skipped = skippedCount ? tn("knowledge.confirm.all.skipped", skippedCount) : null;
+      // Nothing changed means every fact had changed meanwhile: say that, not "Confirmed 0 facts".
+      if (!changed) return { tone: "warn", text: skipped ?? t("common.conflict") };
+      const lines = [...(skipped ? [skipped] : []), ...followUpText(followUp)];
+      const done: Notice = { tone: "ok", text: tn(words.done, changed) };
+      return lines.length ? { ...done, lines } : done;
+    };
+    return kind === "reject"
+      ? run(`bulk-${kind}`, () => knowledgeApi.rejectKnowledgeFacts(workspaceId!, ids), (result) => notice(result.rejected.length, result.skipped.length))
+      : run(`bulk-${kind}`, () => knowledgeApi.confirmKnowledgeFacts(workspaceId!, ids), (result) => notice(result.approved.length, result.skipped.length, result.followUp));
+  };
 
   /** The owner's answer to a customer's question: what the agent learned, and what still waits for them. */
   const answerQuestion = (question: CustomerQuestion, text: string) => run(
@@ -551,6 +580,9 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
               onReject={(fact) => void factAction(fact, () => knowledgeApi.rejectKnowledgeFact(workspaceId!, fact.id), "knowledge.confirm.rejected")}
               onUndo={(fact) => void factAction(fact, () => knowledgeApi.undoAutoApproval(workspaceId!, fact.id), "knowledge.auto.undone")}
               onEdit={(fact) => { setFactText(fact.value); setEditingFact({ fact, fromChat: false }); }}
+              onConfirmAll={() => setBulk({ kind: "confirm", facts: groups.toConfirm })}
+              onApproveAll={() => setBulk({ kind: "approve", facts: groups.other })}
+              onRejectAll={() => setBulk({ kind: "reject", facts: groups.other })}
             />
 
             {status === "ready" && sources.length > 0 && workspaceId ? (
@@ -1218,6 +1250,31 @@ export function AgentSetupView({ part = "knowledge" }: { part?: SetupPart } = {}
           }
         }}
       />
+
+      {/* Confirm all, Approve all, Reject all: every fact listed to be read, then one press for all of them. */}
+      <ConfirmationDialog
+        open={bulk !== null}
+        title={t(BULK_WORDS[bulk?.kind ?? "confirm"].title)}
+        description={t(BULK_WORDS[bulk?.kind ?? "confirm"].description)}
+        confirmLabel={tn(BULK_WORDS[bulk?.kind ?? "confirm"].action, bulk?.facts.length ?? 0)}
+        confirmVariant={bulk?.kind === "reject" ? "danger" : "primary"}
+        loading={busy === `bulk-${bulk?.kind}`}
+        disabled={!canManage || !bulk?.facts.length}
+        onCancel={() => setBulk(null)}
+        onConfirm={() => {
+          if (!bulk?.facts.length) return;
+          void runBulk(bulk.kind, bulk.facts).then((done) => { if (done) setBulk(null); });
+        }}
+      >
+        <ul className="kfacts-review">
+          {(bulk?.facts ?? []).map((fact) => (
+            <li key={fact.id}>
+              <span>{fact.value}</span>
+              <small>{t(knowledgeApi.factGroupKey(fact))} · {t("knowledge.fact.from", { source: sourceName(fact) })}</small>
+            </li>
+          ))}
+        </ul>
+      </ConfirmationDialog>
 
       {/* Rewrite a fact. Saving is a person's approval: the agent uses this
           wording from then on, which is why there is no separate Confirm. */}

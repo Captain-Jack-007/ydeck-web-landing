@@ -347,6 +347,33 @@ export function rejectKnowledgeFact(workspaceId: string, factId: string) {
   return apiRequest<FactResult>(`${factsPath(workspaceId)}/${encodeURIComponent(factId)}/reject`, { method: "POST", body: {} });
 }
 
+export type ConfirmFactsResult = {
+  approved: string[];
+  skipped: Array<{ factId: string; reason: string }>;
+  followUp?: WaitingCustomersFollowUp;
+};
+
+/**
+ * "Confirm all": the owner saw every one of these facts in one window and confirmed them together, money
+ * included. Only the facts listed change, and only while they are still waiting; the rest come back skipped.
+ */
+export function confirmKnowledgeFacts(workspaceId: string, factIds: readonly string[]) {
+  return apiRequest<ConfirmFactsResult>(`${factsPath(workspaceId)}/confirm-many`, { method: "POST", body: { factIds: [...factIds] } });
+}
+
+export type RejectFactsResult = {
+  rejected: string[];
+  skipped: Array<{ factId: string; reason: string }>;
+};
+
+/**
+ * "Reject all": the owner saw every one of these facts in one window and set them all aside. Only facts still
+ * waiting change; the rest come back skipped.
+ */
+export function rejectKnowledgeFacts(workspaceId: string, factIds: readonly string[]) {
+  return apiRequest<RejectFactsResult>(`${factsPath(workspaceId)}/reject-many`, { method: "POST", body: { factIds: [...factIds] } });
+}
+
 /** An automatically approved fact goes back to waiting, and is never auto-approved again. */
 export function undoAutoApproval(workspaceId: string, factId: string) {
   return apiRequest<FactResult>(`${factsPath(workspaceId)}/${encodeURIComponent(factId)}/undo-auto-approval`, { method: "POST", body: {} });
@@ -383,6 +410,8 @@ const TOPIC_GROUP: Record<string, MessageKey> = {
   hours: "knowledge.group.hours_contacts",
   contacts: "knowledge.group.hours_contacts",
   products_services: "knowledge.group.products",
+  booking: "knowledge.group.booking",
+  faqs: "knowledge.group.questions",
 };
 
 const CATEGORY_GROUP: Record<string, MessageKey> = {
@@ -393,6 +422,17 @@ const CATEGORY_GROUP: Record<string, MessageKey> = {
   contact: "knowledge.group.hours_contacts",
   website: "knowledge.group.hours_contacts",
   social_profile: "knowledge.group.hours_contacts",
+  company_name: "knowledge.group.company",
+  industry: "knowledge.group.company",
+  description: "knowledge.group.company",
+  target_customer: "knowledge.group.company",
+  value_proposition: "knowledge.group.company",
+  market: "knowledge.group.company",
+  language: "knowledge.group.company",
+  integration: "knowledge.group.company",
+  non_offer: "knowledge.group.products",
+  brand_voice: "knowledge.group.selling",
+  sales_instruction: "knowledge.group.selling",
 };
 
 /** The short word beside a fact: what it is about. The topic says more than the category. */

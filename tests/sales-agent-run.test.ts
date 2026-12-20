@@ -8,6 +8,7 @@ import { uzLatn } from "@/src/i18n/dictionaries/uz-Latn";
 import {
   getSalesAgentRuntimeReadiness,
   salesAgentRunView,
+  startRefusalIssues,
   startSalesAgentRuntime,
 } from "@/src/api/sales-operator/runtime";
 
@@ -74,4 +75,25 @@ test("every notice string exists in English, Russian and Uzbek", async () => {
   }
   const channels = await readFile("components/sales-operator/ChannelsView.tsx", "utf8");
   assert.match(channels, /<SalesAgentRunNotice hasChannel=/);
+});
+
+test("a refused Start names each open step it sent back, the package included", () => {
+  const view = salesAgentRunView({
+    runtime: { status: "stopped", autoReplyEnabled: false },
+    readiness: { ready: false, issues: [{ code: "CONFIGURATION_REQUIRED" }] },
+    errorCode: "CHANNEL_CONFIGURATION_INCOMPLETE",
+    errorIssues: ["CONFIGURATION_REQUIRED", "PACKAGE_DISABLED", "SOMETHING_NEW"],
+  });
+  assert.ok(view.kind === "start", "expected Start");
+  assert.deepEqual(view.blockers, [
+    { label: "salesAgentRun.blocker.configuration", href: "/sales-operator/agent" },
+    { label: "salesAgentRun.blocker.package", href: null },
+  ]);
+  assert.equal(view.error, "salesAgentRun.error.incomplete");
+});
+
+test("the open steps are read only from a list of codes in the refusal's details", () => {
+  assert.deepEqual(startRefusalIssues({ issues: ["CHANNEL_REQUIRED", 4, null] }), ["CHANNEL_REQUIRED"]);
+  assert.deepEqual(startRefusalIssues({ issues: "CHANNEL_REQUIRED" }), []);
+  assert.deepEqual(startRefusalIssues(null), []);
 });

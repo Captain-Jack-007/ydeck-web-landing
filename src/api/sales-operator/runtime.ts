@@ -70,6 +70,22 @@ const BLOCKERS: Record<string, SalesAgentRunBlocker> = {
   KNOWLEDGE_REQUIRED: { label: "salesAgentRun.blocker.knowledge", href: "/sales-operator/knowledge" },
 };
 
+/**
+ * Steps that only a refused Start reports. The package being off is left out of
+ * the readiness list because Start switches it on; when Start still finds it off,
+ * it is the step that is missing.
+ */
+const START_ONLY_BLOCKERS: Record<string, SalesAgentRunBlocker> = {
+  PACKAGE_DISABLED: { label: "salesAgentRun.blocker.package", href: null },
+};
+
+/** The open steps a refused Start sent back in its details, if any. */
+export function startRefusalIssues(details: unknown): string[] {
+  if (!details || typeof details !== "object") return [];
+  const issues = (details as { issues?: unknown }).issues;
+  return Array.isArray(issues) ? issues.filter((issue): issue is string => typeof issue === "string") : [];
+}
+
 /** Why Start was refused, by the server's error code. */
 const START_ERROR_KEYS: Record<string, MessageKey> = {
   SALES_OPERATOR_FEATURE_DISABLED: "salesAgentRun.error.featureOff",
@@ -91,12 +107,17 @@ export function salesAgentRunView(input: {
   runtime: SalesAgentRuntime | null;
   readiness: SalesAgentRuntimeReadiness | null;
   errorCode: string | null;
+  /** The open steps a refused Start named, from its error details. */
+  errorIssues?: string[];
 }): SalesAgentRunView {
   const { runtime } = input;
   if (!runtime || runtime.status === "running" || runtime.status === "starting") return { kind: "hidden" };
-  const blockers = (input.readiness?.issues ?? [])
-    .map((issue) => BLOCKERS[issue.code])
-    .filter((blocker): blocker is SalesAgentRunBlocker => Boolean(blocker));
+  const fromReadiness = (input.readiness?.issues ?? []).map((issue) => BLOCKERS[issue.code]);
+  const fromStart = (input.errorIssues ?? []).map((code) => BLOCKERS[code] ?? START_ONLY_BLOCKERS[code]);
+  const blockers: SalesAgentRunBlocker[] = [];
+  for (const blocker of [...fromReadiness, ...fromStart]) {
+    if (blocker && !blockers.some((known) => known.label === blocker.label)) blockers.push(blocker);
+  }
   const error = input.errorCode ? START_ERROR_KEYS[input.errorCode] ?? "salesAgentRun.error.generic" : null;
   return { kind: runtime.status === "paused" ? "resume" : "start", blockers, error };
 }
