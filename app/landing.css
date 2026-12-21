@@ -1558,10 +1558,21 @@
 }
 
 .yd-demo__actions .yd-btn {
+  flex-wrap: wrap;
   height: auto;
   min-height: 40px;
+  min-width: 0;
   padding-block: 8px;
+  text-align: center;
   white-space: normal;
+}
+
+/* Grid tracks default to their content's minimum width, so a long label such
+   as Russian "Автоответы Включены" widened the track past the side column and
+   pushed both buttons over its edge. Let the track shrink to the column. */
+.yd-demo__actions {
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .yd-demo__toggle-label {
