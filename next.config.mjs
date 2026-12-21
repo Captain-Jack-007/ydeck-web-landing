@@ -27,6 +27,13 @@ const createNextConfig = (phase) => ({
         destination: "/",
         permanent: false,
       },
+      // The old reporting-audit waitlist is retired; send visitors to the
+      // landing page. The page code stays in place in case it returns.
+      {
+        source: "/waitlist",
+        destination: "/",
+        permanent: false,
+      },
     ];
   },
   async rewrites() {
