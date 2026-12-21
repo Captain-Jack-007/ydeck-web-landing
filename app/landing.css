@@ -363,7 +363,7 @@
   display: block;
 }
 
-.yd-mobile-nav a {
+.yd-mobile-nav > a {
   align-items: center;
   border-radius: 8px;
   color: var(--ink);
@@ -376,7 +376,7 @@
   text-decoration: none;
 }
 
-.yd-mobile-nav a:hover {
+.yd-mobile-nav > a:hover {
   background: var(--tint-soft);
 }
 

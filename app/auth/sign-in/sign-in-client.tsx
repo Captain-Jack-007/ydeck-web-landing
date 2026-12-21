@@ -49,10 +49,11 @@ export default function SignInClient({ appOrigin }: { appOrigin: string }) {
     >
       {message ? <Alert tone="danger" title="Unable to sign in">{message}</Alert> : null}
       <form className="auth-form" onSubmit={(event) => void handlePasswordSignIn(event)}>
-        <TextInput label="Email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+        <TextInput label="Email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
         <PasswordInput
           label="Password"
           autoComplete="current-password"
+          required
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
