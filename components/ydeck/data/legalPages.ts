@@ -23,7 +23,7 @@ type LegalCopy = {
 export const legalCopy: Record<Locale, LegalCopy> = {
   en: {
     back: 'Back to YDeck',
-    updated: 'Updated July 4, 2026',
+    updated: 'Updated December 21, 2026',
     contact: `Questions: ${contactEmail}`,
     pages: {
       privacy: {
@@ -68,21 +68,29 @@ export const legalCopy: Record<Locale, LegalCopy> = {
       },
       security: {
         eyebrow: 'Security',
-        title: 'Security notes for private reporting pilots.',
+        title: 'How YDeck protects your workspace.',
         intro:
-          'YDeck is being designed for confidential reporting workflows. We avoid claiming certifications we have not earned; this page describes the product direction plainly.',
+          'This page explains, in plain terms, how YDeck protects company knowledge, customer conversations, and connected accounts today. We do not claim certifications we have not earned.',
         sections: [
           {
-            title: 'Local-first direction',
-            body: 'The product direction includes private and local-first reporting workflows so sensitive source material can stay closer to the user where supported.',
+            title: 'Where data is stored',
+            body: 'YDeck\'s servers and databases run on DigitalOcean in Singapore. The YDeck website and web app are hosted on Vercel. Connections to YDeck use HTTPS.',
           },
           {
-            title: 'Sensitive material',
-            body: 'Users should treat report packs, exports, KPI definitions, manager comments, and internal documents as confidential and choose the right mode before processing them.',
+            title: 'Connected accounts',
+            body: 'Access tokens for connected accounts such as Instagram are kept only on YDeck\'s servers and are never sent to the browser. Disconnecting a channel revokes the stored token.',
           },
           {
-            title: 'Responsible rollout',
-            body: 'Security details will be shared with pilot users before access. We will not present unearned compliance, audit, or certification claims.',
+            title: 'AI processing',
+            body: 'For each task, YDeck sends only the text the AI model needs, such as the conversation and the relevant company knowledge, to its AI provider. Indexing uploaded files for search runs on YDeck\'s own server.',
+          },
+          {
+            title: 'People stay in control',
+            body: 'Automatic replies are off until a workspace turns them on for a channel, and the team can review any conversation and take it over at any time. Workspace roles limit who can change channels and agent settings.',
+          },
+          {
+            title: 'Reporting a problem',
+            body: `If you find a security issue, email ${contactEmail} with the details. Please do not include passwords or access tokens.`,
           },
         ],
       },
@@ -90,7 +98,7 @@ export const legalCopy: Record<Locale, LegalCopy> = {
   },
   ru: {
     back: 'Назад к YDeck',
-    updated: 'Обновлено 4 июля 2026',
+    updated: 'Обновлено 21 декабря 2026',
     contact: `Вопросы: ${contactEmail}`,
     pages: {
       privacy: {
@@ -135,21 +143,29 @@ export const legalCopy: Record<Locale, LegalCopy> = {
       },
       security: {
         eyebrow: 'Безопасность',
-        title: 'Заметки о безопасности приватных отчетных пилотов.',
+        title: 'Как YDeck защищает ваше рабочее пространство.',
         intro:
-          'YDeck проектируется для конфиденциальных отчетных процессов. Мы не заявляем о сертификациях, которых еще нет; эта страница описывает направление продукта.',
+          'Здесь простыми словами описано, как YDeck сегодня защищает знания компании, диалоги с клиентами и подключенные аккаунты. Мы не заявляем о сертификациях, которых у нас нет.',
         sections: [
           {
-            title: 'Local-first направление',
-            body: 'В продуктовое направление входят приватные и local-first отчетные процессы, чтобы чувствительные исходные материалы оставались ближе к пользователю там, где это поддерживается.',
+            title: 'Где хранятся данные',
+            body: 'Серверы и базы данных YDeck работают в DigitalOcean в Сингапуре. Сайт и веб-приложение YDeck размещены на Vercel. Подключение к YDeck идет по HTTPS.',
           },
           {
-            title: 'Чувствительные материалы',
-            body: 'Пакеты отчетов, выгрузки, KPI-определения, комментарии менеджеров и внутренние документы стоит считать конфиденциальными и выбирать подходящий режим обработки.',
+            title: 'Подключенные аккаунты',
+            body: 'Токены доступа подключенных аккаунтов, например Instagram, хранятся только на серверах YDeck и никогда не передаются в браузер. При отключении канала сохраненный токен отзывается.',
           },
           {
-            title: 'Ответственный запуск',
-            body: 'Детали безопасности будут раскрыты пилотным пользователям до доступа. Мы не будем использовать неподтвержденные заявления о compliance, аудите или сертификации.',
+            title: 'Обработка ИИ',
+            body: 'Для каждой задачи YDeck отправляет провайдеру ИИ только нужный текст, например диалог и подходящие знания компании. Индексация загруженных файлов для поиска выполняется на собственном сервере YDeck.',
+          },
+          {
+            title: 'Контроль у людей',
+            body: 'Автоответы выключены, пока рабочее пространство не включит их для канала, и команда может в любой момент проверить диалог и взять его на себя. Роли в рабочем пространстве ограничивают, кто может менять каналы и настройки агента.',
+          },
+          {
+            title: 'Сообщить о проблеме',
+            body: `Если вы нашли проблему безопасности, напишите на ${contactEmail} с подробностями. Пожалуйста, не отправляйте пароли и токены доступа.`,
           },
         ],
       },
@@ -157,7 +173,7 @@ export const legalCopy: Record<Locale, LegalCopy> = {
   },
   uz: {
     back: 'YDeck sahifasiga qaytish',
-    updated: '2026-yil 4-iyulda yangilangan',
+    updated: '2026-yil 21-dekabrda yangilangan',
     contact: `Savollar: ${contactEmail}`,
     pages: {
       privacy: {
@@ -202,21 +218,29 @@ export const legalCopy: Record<Locale, LegalCopy> = {
       },
       security: {
         eyebrow: 'Xavfsizlik',
-        title: 'Maxfiy hisobot pilotlari uchun xavfsizlik qaydlari.',
+        title: 'YDeck ish maydoningizni qanday himoya qiladi.',
         intro:
-          'YDeck maxfiy hisobot jarayonlari uchun loyihalanmoqda. Biz hali olinmagan sertifikat yoki compliance da’volarini ishlatmaymiz.',
+          'Bu sahifa YDeck bugun kompaniya bilimlari, mijozlar bilan suhbatlar va ulangan akkauntlarni qanday himoya qilishini oddiy so‘zlar bilan tushuntiradi. Bizda yo‘q sertifikatlarni da’vo qilmaymiz.',
         sections: [
           {
-            title: 'Local-first yo‘nalishi',
-            body: 'Mahsulot yo‘nalishi maxfiy va local-first hisobot jarayonlarini o‘z ichiga oladi, shunda sezgir manba materiallari qo‘llab-quvvatlangan joylarda foydalanuvchiga yaqin qoladi.',
+            title: 'Ma’lumotlar qayerda saqlanadi',
+            body: 'YDeck serverlari va ma’lumotlar bazalari Singapurdagi DigitalOcean’da ishlaydi. YDeck sayti va veb-ilovasi Vercel’da joylashgan. YDeck’ga ulanish HTTPS orqali bo‘ladi.',
           },
           {
-            title: 'Sezgir materiallar',
-            body: 'Report pack’lar, eksportlar, KPI ta’riflari, menejer izohlari va ichki hujjatlar maxfiy hisoblanishi, ishlov berishdan oldin mos rejim tanlanishi kerak.',
+            title: 'Ulangan akkauntlar',
+            body: 'Instagram kabi ulangan akkauntlarning kirish tokenlari faqat YDeck serverlarida saqlanadi va brauzerga hech qachon yuborilmaydi. Kanal uzilganda saqlangan token bekor qilinadi.',
           },
           {
-            title: 'Mas’uliyatli joriy etish',
-            body: 'Xavfsizlik tafsilotlari pilot foydalanuvchilariga kirishdan oldin tushuntiriladi. Tasdiqlanmagan compliance, audit yoki sertifikat da’volari berilmaydi.',
+            title: 'AI orqali qayta ishlash',
+            body: 'Har bir vazifa uchun YDeck AI provayderiga faqat kerakli matnni, masalan suhbat va tegishli kompaniya bilimlarini yuboradi. Yuklangan fayllarni qidiruv uchun indekslash YDeck’ning o‘z serverida bajariladi.',
+          },
+          {
+            title: 'Nazorat odamlarda',
+            body: 'Ish maydoni kanal uchun yoqmaguncha avtomatik javoblar o‘chiq turadi, jamoa esa istalgan suhbatni istalgan paytda ko‘rib chiqib, o‘z qo‘liga olishi mumkin. Ish maydonidagi rollar kanallar va agent sozlamalarini kim o‘zgartira olishini cheklaydi.',
+          },
+          {
+            title: 'Muammo haqida xabar berish',
+            body: `Xavfsizlik muammosini topsangiz, tafsilotlari bilan ${contactEmail} manziliga yozing. Iltimos, parol va kirish tokenlarini yubormang.`,
           },
         ],
       },

@@ -80,7 +80,7 @@ test("public contact actions use the canonical Globance legal email identity", a
   assert.match(templates, /if \(ctaType === 'contact_sales'\) return contactHref/);
   assert.equal((content.match(/\['(?:Contact|Контакт|Aloqa)', contactHref\]/g) ?? []).length, 3);
   assert.match(legalPage, /href=\{contactHref\}/);
-  assert.equal((legalCopy.match(/\$\{contactEmail\}/g) ?? []).length, 6);
+  assert.equal((legalCopy.match(/\$\{contactEmail\}/g) ?? []).length, 9);
 
   for (const file of [constants, templates, content, legalPage, legalCopy]) {
     assert.doesNotMatch(file, /ydeck\.ai/);
@@ -88,45 +88,65 @@ test("public contact actions use the canonical Globance legal email identity", a
 });
 
 test("Meta legal pages expose canonical public routes and required disclosures", async () => {
-  const privacy = await source("../app/privacy/page.tsx");
-  const terms = await source("../app/terms/page.tsx");
-  const deletion = await source("../app/data-deletion/page.tsx");
+  const privacyPage = await source("../app/privacy/page.tsx");
+  const termsPage = await source("../app/terms/page.tsx");
+  const deletionPage = await source("../app/data-deletion/page.tsx");
+  const privacy = await source("../components/ydeck/legal/privacy.en.tsx");
+  const terms = await source("../components/ydeck/legal/terms.en.tsx");
+  const deletion = await source("../components/ydeck/legal/dataDeletion.en.tsx");
   const documentShell = await source("../components/ydeck/LegalDocument.tsx");
   const legalData = await source("../components/ydeck/data/legal.ts");
+  const legalI18n = await source("../components/ydeck/legal/i18n.ts");
   const footer = await source("../components/ydeck/sections/Footer.tsx");
   const content = await source("../components/ydeck/i18n/localeContent.tsx");
 
-  assert.match(privacy, /title: 'Privacy Policy \| YDeck'/);
-  assert.match(privacy, /description: 'Learn how YDeck collects, uses, protects and manages information\.'/);
-  assert.match(privacy, /canonical: '\/privacy'/);
+  assert.match(privacyPage, /title: 'Privacy Policy \| YDeck'/);
+  assert.match(privacyPage, /description: 'Learn how YDeck collects, uses, protects and manages information\.'/);
+  assert.match(privacyPage, /canonical: '\/privacy'/);
   assert.match(privacy, /Instagram and Meta Platform Data/);
   assert.match(privacy, /YDeck does not sell Instagram message data/);
   assert.match(privacy, /AI and Automated Processing/);
   assert.match(privacy, /href="\/settings\/account\?action=delete-account"/);
 
-  assert.match(terms, /title: 'Terms of Service \| YDeck'/);
-  assert.match(terms, /canonical: '\/terms'/);
+  assert.match(termsPage, /title: 'Terms of Service \| YDeck'/);
+  assert.match(termsPage, /canonical: '\/terms'/);
   assert.match(terms, /Instagram Sales Agent/);
   assert.match(terms, /AI-Generated Content/);
   assert.match(terms, /laws of Hong Kong/);
 
-  assert.match(deletion, /title: 'User Data Deletion \| YDeck'/);
-  assert.match(deletion, /canonical: '\/data-deletion'/);
+  assert.match(deletionPage, /title: 'User Data Deletion \| YDeck'/);
+  assert.match(deletionPage, /canonical: '\/data-deletion'/);
   assert.match(deletion, /YDeck Data Deletion Request/);
   assert.match(deletion, /Do not email your password, API keys, access tokens/);
   assert.match(deletion, /Option 2: Revoke Meta Authorization/);
 
-  for (const page of [privacy, terms, deletion]) {
+  for (const page of [privacyPage, termsPage, deletionPage]) {
     assert.match(page, /index: true/);
     assert.match(page, /follow: true/);
     assert.doesNotMatch(page, /RequireAuth|redirect\(|router\.replace/);
+    assert.match(page, /legalLocaleFromParam\(params\?\.lang\)/);
   }
 
+  for (const key of ["privacy", "terms", "dataDeletion"]) {
+    for (const locale of ["ru", "uz"]) {
+      const localized = await source(`../components/ydeck/legal/${key}.${locale}.tsx`);
+      assert.match(localized, /LegalContactDetails locale="(ru|uz)"/);
+    }
+  }
+  const deletionRu = await source("../components/ydeck/legal/dataDeletion.ru.tsx");
+  const deletionUz = await source("../components/ydeck/legal/dataDeletion.uz.tsx");
+  assert.match(deletionRu, /YDeck Data Deletion Request/);
+  assert.match(deletionUz, /YDeck Data Deletion Request/);
+
+  // Legal pages open in English without ?lang, for Meta review and search engines.
+  assert.match(legalI18n, /return isYDeckLocale\(raw\) \? raw : 'en';/);
   assert.match(documentShell, /<main id="legal-content"/);
-  assert.match(documentShell, /aria-label="Legal page navigation"/);
+  assert.match(documentShell, /aria-label=\{chrome\.navLabel\}/);
+  assert.match(legalI18n, /navLabel: 'Legal page navigation'/);
   assert.match(legalData, /legalName: 'GLOBANCE GROUP LIMITED'/);
   assert.match(legalData, /email: 'admin@globance\.co'/);
-  assert.match(legalData, /display: '14 August 2026'/);
+  assert.match(legalData, /display: '21 December 2026'/);
+  assert.match(legalData, /href: '\/security'/);
   assert.match(footer, /'\/privacy', '\/terms', '\/security', '\/data-deletion'/);
   assert.match(content, /legal: \['Privacy', 'Terms', 'Security', 'Data Deletion'\]/);
 });
