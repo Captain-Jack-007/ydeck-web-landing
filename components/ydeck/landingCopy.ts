@@ -5,8 +5,11 @@ import type { Locale } from "./types";
  *
  * Availability wording is bound to verified product state: Sales Agent is
  * available, Instagram business messaging is in beta, everything else is
- * explicitly "coming soon". No metrics, customers, prices or certifications
- * appear here because none are verified.
+ * explicitly "coming soon". No metrics, customers or certifications appear
+ * here because none are verified. The free trial amount (300 credits for 14
+ * days, granted when the first channel is connected) mirrors the trial pack in
+ * ydeck-main-cloud-server src/modules/commercial/defaultPlans.ts; change both
+ * together.
  */
 
 export type LandingCopy = {
@@ -82,7 +85,7 @@ export type LandingCopy = {
     planned: { name: string; text: string }[];
   };
   start: { title: string; sub: string; steps: { title: string; text: string }[] };
-  pricing: { eyebrow: string; title: string; lead: string; factors: { title: string; text: string }[] };
+  pricing: { eyebrow: string; title: string; lead: string; cta: string; factors: { title: string; text: string }[] };
   faq: { title: string; items: { q: string; a: string }[] };
   final: { title: string[]; sub: string; note: string };
   footer: {
@@ -267,13 +270,14 @@ const en: LandingCopy = {
     ],
   },
   pricing: {
-    eyebrow: "Enterprise rollout",
-    title: "A setup that fits your company.",
-    lead: "Pricing is scoped around your workspace, enabled channels, and rollout requirements.",
+    eyebrow: "Pricing",
+    title: "Start free. Grow when it works.",
+    lead: "Every new workspace gets 300 free credits to try Sales Agent for 14 days. The trial starts when you connect your first channel.",
+    cta: "Start free",
     factors: [
-      { title: "Workspace", text: "The teams and workflows that will use the agent." },
-      { title: "Channels", text: "Where your customer conversations actually happen." },
-      { title: "Requirements", text: "The context, connections, and rollout support you need." },
+      { title: "Free trial", text: "300 credits for 14 days, with every agent feature included." },
+      { title: "Monthly plans", text: "Paid plans add a monthly credit allowance, billed in UZS." },
+      { title: "Larger rollouts", text: "For several teams or channels, we scope the setup with you." },
     ],
   },
   faq: {
@@ -284,7 +288,7 @@ const en: LandingCopy = {
       { q: "Which channels can I connect today?", a: "Instagram business messaging is available in beta. Telegram, WhatsApp and Facebook Messenger are planned and not yet available to connect." },
       { q: "Can a person take over a conversation?", a: "Yes. Sales Operator supports pausing automated replies and human intervention, so a member of your team can continue any conversation directly." },
       { q: "Are reporting, finance, 1C, and SAP agents available?", a: "Not yet. Reporting Agent, Finance Agent, 1C Agents and SAP Agents are planned. Sales Agent is the agent available today." },
-      { q: "How much does YDeck cost?", a: "Pricing is scoped to your workspace, the channels you enable, and your rollout requirements. Contact us to discuss a setup for your company." },
+      { q: "How much does YDeck cost?", a: "New workspaces get 300 free credits for 14 days, starting when the first channel is connected. After that, paid plans add a monthly credit allowance billed in UZS. For larger rollouts, contact us." },
     ],
   },
   final: {
@@ -462,13 +466,14 @@ const ru: LandingCopy = {
     ],
   },
   pricing: {
-    eyebrow: "Корпоративное внедрение",
-    title: "Настройка под вашу компанию.",
-    lead: "Стоимость определяется вашим рабочим пространством, включенными каналами и требованиями к внедрению.",
+    eyebrow: "Стоимость",
+    title: "Начните бесплатно. Растите, когда это работает.",
+    lead: "Каждое новое рабочее пространство получает 300 бесплатных кредитов, чтобы попробовать Sales Agent в течение 14 дней. Пробный период начинается, когда вы подключаете первый канал.",
+    cta: "Начать бесплатно",
     factors: [
-      { title: "Пространство", text: "Команды и процессы, которые будут использовать агента." },
-      { title: "Каналы", text: "Где на самом деле происходят диалоги с клиентами." },
-      { title: "Требования", text: "Нужный контекст, подключения и поддержка при внедрении." },
+      { title: "Бесплатный период", text: "300 кредитов на 14 дней, все возможности агента включены." },
+      { title: "Ежемесячные тарифы", text: "Платные тарифы дают ежемесячный запас кредитов, оплата в сумах." },
+      { title: "Крупное внедрение", text: "Для нескольких команд или каналов мы настраиваем всё вместе с вами." },
     ],
   },
   faq: {
@@ -479,7 +484,7 @@ const ru: LandingCopy = {
       { q: "Какие каналы можно подключить сегодня?", a: "Instagram business messaging доступен в бете. Telegram, WhatsApp и Facebook Messenger запланированы и пока недоступны для подключения." },
       { q: "Может ли человек взять диалог на себя?", a: "Да. Sales Operator позволяет ставить автоответы на паузу и вмешиваться, чтобы сотрудник продолжил любой диалог напрямую." },
       { q: "Доступны ли агенты для отчетности, финансов, 1С и SAP?", a: "Пока нет. Reporting Agent, Finance Agent, 1C Agents и SAP Agents запланированы. Сегодня доступен Sales Agent." },
-      { q: "Сколько стоит YDeck?", a: "Стоимость определяется вашим рабочим пространством, включенными каналами и требованиями к внедрению. Свяжитесь с нами, чтобы обсудить настройку." },
+      { q: "Сколько стоит YDeck?", a: "Новые рабочие пространства получают 300 бесплатных кредитов на 14 дней с момента подключения первого канала. Дальше платные тарифы дают ежемесячный запас кредитов с оплатой в сумах. Для крупного внедрения свяжитесь с нами." },
     ],
   },
   final: {
@@ -643,13 +648,14 @@ const uz: LandingCopy = {
     ],
   },
   pricing: {
-    eyebrow: "Korporativ joriy etish",
-    title: "Kompaniyangizga mos sozlash.",
-    lead: "Narx ish maydoningiz, yoqilgan kanallar va joriy etish talablariga qarab belgilanadi.",
+    eyebrow: "Narx",
+    title: "Bepul boshlang. Natija bo‘lsa, kengaytiring.",
+    lead: "Har bir yangi ish maydoni Sales Agent’ni 14 kun sinab ko‘rish uchun 300 ta bepul kredit oladi. Sinov muddati birinchi kanalni ulaganingizda boshlanadi.",
+    cta: "Bepul boshlash",
     factors: [
-      { title: "Ish maydoni", text: "Agentdan foydalanadigan jamoalar va jarayonlar." },
-      { title: "Kanallar", text: "Mijoz suhbatlari aslida qayerda bo‘lib o‘tadi." },
-      { title: "Talablar", text: "Kerakli kontekst, ulanishlar va joriy etishda yordam." },
+      { title: "Bepul sinov", text: "14 kunga 300 kredit, agentning barcha imkoniyatlari bilan." },
+      { title: "Oylik tariflar", text: "Pullik tariflar har oy kredit beradi, to‘lov so‘mda." },
+      { title: "Katta joriy etish", text: "Bir nechta jamoa yoki kanal uchun sozlashni siz bilan birga belgilaymiz." },
     ],
   },
   faq: {
@@ -660,7 +666,7 @@ const uz: LandingCopy = {
       { q: "Bugun qaysi kanallarni ulash mumkin?", a: "Instagram business messaging beta rejimida mavjud. Telegram, WhatsApp va Facebook Messenger rejalashtirilgan va hali ulanmaydi." },
       { q: "Inson suhbatni o‘z qo‘liga olishi mumkinmi?", a: "Ha. Sales Operator avtomatik javoblarni to‘xtatish va aralashuvni qo‘llab-quvvatlaydi, shunda xodim istalgan suhbatni to‘g‘ridan-to‘g‘ri davom ettiradi." },
       { q: "Hisobot, moliya, 1C va SAP agentlari mavjudmi?", a: "Hali yo‘q. Reporting Agent, Finance Agent, 1C Agents va SAP Agents rejalashtirilgan. Bugun Sales Agent mavjud." },
-      { q: "YDeck qancha turadi?", a: "Narx ish maydoningiz, yoqilgan kanallar va joriy etish talablariga qarab belgilanadi. Sozlashni muhokama qilish uchun biz bilan bog‘laning." },
+      { q: "YDeck qancha turadi?", a: "Yangi ish maydonlari birinchi kanal ulangandan boshlab 14 kunga 300 ta bepul kredit oladi. Keyin pullik tariflar har oy kredit beradi, to‘lov so‘mda. Katta joriy etish uchun biz bilan bog‘laning." },
     ],
   },
   final: {

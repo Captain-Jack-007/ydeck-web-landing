@@ -598,9 +598,12 @@ export function YDeckPage({
               <span className="yd-eyebrow">{t.pricing.eyebrow}</span>
               <h2 className="yd-h2">{t.pricing.title}</h2>
               <p className="yd-lead">{t.pricing.lead}</p>
-              <a className="yd-btn yd-btn--primary" href={contactHref} style={{ marginTop: 26 }}>
-                {t.cta.rollout} <ArrowRight size={16} aria-hidden />
-              </a>
+              <div className="yd-hero__cta" style={{ marginTop: 26 }}>
+                <a className="yd-btn yd-btn--primary" href={primaryHref}>
+                  {isAuthenticated ? primaryLabel : t.pricing.cta} <ArrowRight size={16} aria-hidden />
+                </a>
+                <a className="yd-btn yd-btn--secondary" href={contactHref}>{t.cta.rollout}</a>
+              </div>
             </div>
             <div className="yd-factors">
               {t.pricing.factors.map((factor) => (
