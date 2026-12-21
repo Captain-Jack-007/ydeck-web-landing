@@ -24,7 +24,6 @@ import {
   Sparkles,
   UserRoundCheck,
   Users,
-  Wallet,
   X,
 } from "lucide-react";
 import type { LandingReportTemplatesPayload } from "@/src/api/report-templates";
@@ -559,7 +558,7 @@ export function YDeckPage({
                   {t.catalog.planned.map((agent, index) => (
                     <article className="yd-planned__item" key={agent.name}>
                       <span className="yd-ico" style={{ height: 34, width: 34, background: "#eef0f5", color: "#525c75" }}>
-                        {index === 0 ? <LineChart size={16} aria-hidden /> : index === 1 ? <Database size={16} aria-hidden /> : index === 2 ? <LayoutGrid size={16} aria-hidden /> : <Wallet size={16} aria-hidden />}
+                        {index === 0 ? <Headphones size={16} aria-hidden /> : <Database size={16} aria-hidden />}
                       </span>
                       <strong>{agent.name}</strong>
                       <p>{agent.text}</p>
