@@ -60,14 +60,14 @@ export default function DataDeletionPage() {
 
       <LegalSection id="disconnect" title="Option 1: Disconnect Instagram">
         <p>
-          You may disconnect the integration from the applicable YDeck integration or channel
-          settings when this functionality is available. Disconnecting prevents YDeck from using the
-          revoked authorization to retrieve new Instagram data, subject to Meta's platform behavior.
+          A workspace admin can disconnect Instagram from the Channels page in Sales Operator.
+          Disconnecting stops YDeck from receiving new Instagram messages and revokes the access token
+          YDeck stored for that account.
         </p>
         <p>
-          Because integration controls may vary by account, deployment, and product release, this
-          page does not provide a navigation path that may be unavailable or become outdated. If you
-          cannot find a disconnect control, use Option 2 or Option 3 below.
+          Conversations that YDeck already received stay in the workspace after you disconnect. To
+          have them deleted too, use Option 3 or delete the YDeck account. If you cannot find the
+          disconnect control, use Option 2 or Option 3 below.
         </p>
       </LegalSection>
 
@@ -112,10 +112,12 @@ export default function DataDeletionPage() {
           <a href="/settings/account?action=delete-account">Delete your YDeck account</a> link. To
           protect against accidental or unauthorized deletion, the confirmation dialog requires the
           user to type <strong>DELETE</strong> and, when a password is configured for the account,
-          enter the current password.
+          enter the current password. The account is then scheduled for deletion 30 days later.
+          During those 30 days you can sign in and cancel. After that, we delete the account&apos;s
+          personal information.
         </p>
         <p>
-          Workspace ownership or an active subscription may need to be resolved before account
+          Workspace ownership or an active paid plan may need to be resolved before account
           deletion can be completed. Shared workspace content owned by other members may remain with
           that workspace. Email us if you need help identifying the correct deletion path.
         </p>

@@ -47,11 +47,11 @@ export function LegalDocument({
           >
             <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.06]">
               <Image
-                src="/ydeck.png"
+                src="/brand/ydeck-symbol-y-only-white.svg"
                 alt=""
                 width={24}
-                height={31}
-                className="h-8 w-auto"
+                height={24}
+                className="h-6 w-6"
                 priority
               />
             </span>

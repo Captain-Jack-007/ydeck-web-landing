@@ -1,11 +1,11 @@
 export const legalDates = {
   effective: {
-    display: '14 August 2026',
-    iso: '2026-08-14',
+    display: '21 December 2026',
+    iso: '2026-12-21',
   },
   updated: {
-    display: '14 August 2026',
-    iso: '2026-08-14',
+    display: '21 December 2026',
+    iso: '2026-12-21',
   },
 } as const;
 
@@ -20,6 +20,7 @@ export const legalCompany = {
 export const legalNavigation = [
   { label: 'Privacy', href: '/privacy' },
   { label: 'Terms', href: '/terms' },
+  { label: 'Security', href: '/security' },
   { label: 'Data Deletion', href: '/data-deletion' },
 ] as const;
 

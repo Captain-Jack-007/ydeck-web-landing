@@ -80,7 +80,7 @@ test("public contact actions use the canonical Globance legal email identity", a
   assert.match(templates, /if \(ctaType === 'contact_sales'\) return contactHref/);
   assert.equal((content.match(/\['(?:Contact|Контакт|Aloqa)', contactHref\]/g) ?? []).length, 3);
   assert.match(legalPage, /href=\{contactHref\}/);
-  assert.equal((legalCopy.match(/\$\{contactEmail\}/g) ?? []).length, 6);
+  assert.equal((legalCopy.match(/\$\{contactEmail\}/g) ?? []).length, 9);
 
   for (const file of [constants, templates, content, legalPage, legalCopy]) {
     assert.doesNotMatch(file, /ydeck\.ai/);
@@ -126,7 +126,8 @@ test("Meta legal pages expose canonical public routes and required disclosures",
   assert.match(documentShell, /aria-label="Legal page navigation"/);
   assert.match(legalData, /legalName: 'GLOBANCE GROUP LIMITED'/);
   assert.match(legalData, /email: 'admin@globance\.co'/);
-  assert.match(legalData, /display: '14 August 2026'/);
+  assert.match(legalData, /display: '21 December 2026'/);
+  assert.match(legalData, /href: '\/security'/);
   assert.match(footer, /'\/privacy', '\/terms', '\/security', '\/data-deletion'/);
   assert.match(content, /legal: \['Privacy', 'Terms', 'Security', 'Data Deletion'\]/);
 });

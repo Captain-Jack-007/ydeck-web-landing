@@ -32,12 +32,13 @@ const sections = [
   { id: 'authorized-use', label: 'Business and Authorized Use' },
   { id: 'integrations', label: 'Third-Party Integrations' },
   { id: 'instagram-sales-agent', label: 'Instagram Sales Agent' },
+  { id: 'voice-agent', label: 'Voice Agent' },
   { id: 'ai-content', label: 'AI-Generated Content' },
   { id: 'prohibited-uses', label: 'Prohibited Uses' },
   { id: 'customer-content', label: 'Customer Content and Data' },
   { id: 'intellectual-property', label: 'Intellectual Property' },
   { id: 'availability', label: 'Availability and Changes' },
-  { id: 'fees', label: 'Fees' },
+  { id: 'fees', label: 'Credits, Trial and Payments' },
   { id: 'termination', label: 'Suspension and Termination' },
   { id: 'disclaimers', label: 'Disclaimers' },
   { id: 'liability', label: 'Limitation of Liability' },
@@ -65,7 +66,7 @@ export default function TermsPage() {
         </p>
         <p>
           If you do not agree to these Terms, do not access or use the service. Additional written
-          terms may apply to a pilot, enterprise deployment, paid plan, or particular integration. If
+          terms may apply to an enterprise deployment, paid plan, or particular integration. If
           those terms conflict with these Terms, the more specific written terms control for that
           service.
         </p>
@@ -73,13 +74,16 @@ export default function TermsPage() {
 
       <LegalSection id="about" title="About YDeck">
         <p>
-          YDeck is an AI-powered business productivity platform operated by GLOBANCE GROUP LIMITED.
-          YDeck may provide features including AI agents, reporting, presentations, business
-          intelligence, messaging integrations, sales automation, and third-party integrations.
+          YDeck is a workspace where businesses run AI agents that work from the business&apos;s own
+          company knowledge, operated by GLOBANCE GROUP LIMITED. Today YDeck provides Sales Agent,
+          which answers customer messages on connected channels such as Instagram, and Sales
+          Operator, where the business&apos;s team reviews conversations and takes them over. Voice
+          Agent, other agents, and other channels such as Telegram are being prepared and are not
+          yet generally available.
         </p>
         <p>
-          Features may be available only in selected plans, pilots, deployments, or regions. Product
-          descriptions do not guarantee that every feature is available to every user.
+          Features may be available only in selected plans or regions. Product descriptions do not
+          guarantee that every feature is available to every user.
         </p>
       </LegalSection>
 
@@ -138,8 +142,23 @@ export default function TermsPage() {
           should review AI-generated responses where appropriate before they are sent or relied on.
         </p>
         <p>
+          Automatic replies stay off for a channel until the business turns them on. Once they are
+          on, Sales Agent may reply to customers without a person reviewing each reply first, and
+          the business remains responsible for those replies.
+        </p>
+        <p>
           You must not use YDeck to send spam, harass users, conduct unauthorized automated messaging,
           evade platform restrictions, or otherwise violate Meta's terms or policies.
+        </p>
+      </LegalSection>
+
+      <LegalSection id="voice-agent" title="Voice Agent">
+        <p>
+          When Voice Agent becomes available, it will answer a business&apos;s customer phone calls
+          using that business&apos;s company knowledge. The business is responsible for telling
+          callers that they are speaking with an AI agent where the law requires, for getting any
+          consent needed before a call is recorded, and for the phone numbers it connects. Call
+          recording is off by default.
         </p>
       </LegalSection>
 
@@ -213,16 +232,35 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection id="fees" title="Fees">
+      <LegalSection id="fees" title="Credits, Trial and Payments">
         <p>
-          Certain YDeck features may be offered under free, paid, pilot, enterprise, or other
-          commercial plans. Applicable pricing and commercial terms will be presented before
-          purchase or agreed separately with the customer.
+          YDeck charges for AI work in credits. Each AI task uses credits according to how much text
+          the AI model reads and writes; a typical Sales Agent reply uses about one credit, and
+          longer replies use more. Test chats inside the workspace do not use credits. Current
+          plans, prices, and credit amounts are shown in YDeck before you buy.
+        </p>
+        <h3>Free trial</h3>
+        <p>
+          A new workspace receives 300 free credits to try Sales Agent for 14 days. The trial starts
+          when the workspace connects its first channel. Unused trial credits expire when the trial
+          ends. We may change or end the trial offer for new workspaces at any time.
+        </p>
+        <h3>Paid plans and credit packs</h3>
+        <p>
+          Paid plans are billed monthly in Uzbek som (UZS) and give the workspace a monthly allowance
+          of credits. Unused monthly credits expire at the end of the billing month. Workspaces can
+          also buy extra credit packs. When a workspace runs out of credits, Sales Agent finishes the
+          conversations it is in but does not answer new ones until more credits are available.
         </p>
         <p>
-          Where fees apply, you are responsible for authorized charges and applicable taxes under
-          the purchasing terms presented to you. Plan features, usage limits, renewal, cancellation,
-          and refund terms may be described in the applicable order, checkout, or customer agreement.
+          Payments are processed by [PAYMENT PROVIDER — TO BE CONFIRMED]. You are responsible for
+          authorized charges and applicable taxes. Credits have no cash value and cannot be
+          transferred to another workspace.
+        </p>
+        <h3>Cancellation and refunds</h3>
+        <p>
+          [CANCELLATION AND REFUND TERMS — TO BE CONFIRMED.] Larger deployments may be covered by a
+          separate written agreement, which controls where it differs from these Terms.
         </p>
       </LegalSection>
 
@@ -235,8 +273,9 @@ export default function TermsPage() {
           resolved without termination.
         </p>
         <p>
-          You may discontinue using YDeck at any time and may use available account controls to
-          request account deletion. Provisions that by their nature should continue after termination,
+          You may stop using YDeck at any time and may delete your account from the account settings.
+          The account is then scheduled for deletion 30 days later, and you can sign in and cancel
+          during that period. Provisions that by their nature should continue after termination,
           including ownership, disclaimers, liability limits, and payment obligations already
           incurred, will survive.
         </p>
