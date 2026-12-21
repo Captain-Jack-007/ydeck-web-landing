@@ -127,6 +127,18 @@ test("Meta legal pages expose canonical public routes and required disclosures",
     assert.match(page, /legalLocaleFromParam\(params\?\.lang\)/);
   }
 
+  // Russian and Uzbek pages get translated browser tab titles.
+  for (const page of [privacyPage, termsPage, deletionPage]) {
+    assert.match(page, /export async function generateMetadata/);
+    assert.match(page, /localizedLegalMetadata\(englishMetadata, locale, content\[locale\]\)/);
+  }
+
+  // Security uses the shared legal layout, so it shows the legal menu.
+  const securityPage = await source("../app/security/page.tsx");
+  assert.match(securityPage, /<LegalDocument/);
+  assert.match(securityPage, /activePath="\/security"/);
+  assert.match(securityPage, /export async function generateMetadata/);
+
   for (const key of ["privacy", "terms", "dataDeletion"]) {
     for (const locale of ["ru", "uz"]) {
       const localized = await source(`../components/ydeck/legal/${key}.${locale}.tsx`);

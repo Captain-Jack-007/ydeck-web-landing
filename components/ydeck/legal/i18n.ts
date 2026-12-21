@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
 import type { LegalSectionLink } from '../data/legal';
@@ -89,3 +90,22 @@ export const legalChrome: Record<Locale, LegalChrome> = {
       'Bu qulaylik uchun tarjima. Tarjima ingliz tilidagi versiyadan farq qilsa, ingliz tilidagi versiya amal qiladi.',
   },
 };
+
+/**
+ * English pages keep their fixed metadata; Russian and Uzbek pages get a
+ * translated browser tab title and description.
+ */
+export function localizedLegalMetadata(
+  english: Metadata,
+  locale: Locale,
+  page: { title: string; description: string },
+): Metadata {
+  if (locale === 'en') return english;
+  const title = `${page.title} | YDeck`;
+  return {
+    ...english,
+    title,
+    description: page.description,
+    openGraph: { ...english.openGraph, title, description: page.description },
+  };
+}
