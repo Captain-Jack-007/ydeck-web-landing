@@ -302,8 +302,9 @@ export default function PrivacyPage() {
             Instagram.
           </li>
           <li>
-            <strong>[PAYMENT PROVIDER — TO BE CONFIRMED]</strong> processes payments for paid plans
-            and credit packs.
+            Local payment providers in Uzbekistan, such as <strong>Payme</strong> and{' '}
+            <strong>Click</strong>, process payments for paid plans and credit packs. They receive
+            the payment details you enter with them, and YDeck receives the payment result.
           </li>
         </ul>
         <p>

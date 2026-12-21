@@ -253,7 +253,8 @@ export default function TermsPage() {
           conversations it is in but does not answer new ones until more credits are available.
         </p>
         <p>
-          Payments are processed by [PAYMENT PROVIDER — TO BE CONFIRMED]. You are responsible for
+          Payments are processed by local payment providers in Uzbekistan, such as Payme and Click,
+          under their own terms. You are responsible for
           authorized charges and applicable taxes. Credits have no cash value and cannot be
           transferred to another workspace.
         </p>
