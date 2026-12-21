@@ -260,7 +260,10 @@ export default function TermsPage() {
         </p>
         <h3>Cancellation and refunds</h3>
         <p>
-          [CANCELLATION AND REFUND TERMS — TO BE CONFIRMED.] Larger deployments may be covered by a
+          Payments for plans and credit packs are not refundable, and unused credits, including trial
+          credits, are not refunded or exchanged for cash. You can cancel a paid plan at any time; it
+          then stays active until the end of the billing month you have paid for and does not renew.
+          This does not affect any refund that applicable law requires. Larger deployments may be covered by a
           separate written agreement, which controls where it differs from these Terms.
         </p>
       </LegalSection>
