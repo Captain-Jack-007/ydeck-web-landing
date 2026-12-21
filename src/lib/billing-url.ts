@@ -1,6 +1,9 @@
 const DEFAULT_ALLOWED_BILLING_HOST_SUFFIXES = [
   "stripe.com",
   "stripe.network",
+  // Payme checkout (checkout.paycom.uz, checkout.test.paycom.uz) and Click (my.click.uz).
+  "paycom.uz",
+  "click.uz",
 ];
 
 function getConfiguredHosts() {

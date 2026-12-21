@@ -43,6 +43,7 @@ const SECTIONS: [prefix: string, title: string][] = [
   ["channels", "Channels"],
   ["credits", "Credits"],
   ["topups", "Credits: top-up packs"],
+  ["pay", "Billing: paying with Payme and Click"],
   ["activity", "Activity log"],
   ["agents", "Agents"],
   ["integrations", "Integrations"],

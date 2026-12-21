@@ -1895,3 +1895,33 @@
   color: var(--yd-muted);
   font-weight: var(--yd-weight-medium);
 }
+
+/* Payme and Click: one button per provider, under a plan or a top-up pack. */
+.local-pay {
+  display: grid;
+  gap: 6px;
+}
+
+.local-pay__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.local-pay__error {
+  color: var(--yd-crit);
+  font-size: 12px;
+}
+
+.settings-page .usage-item:has(.local-pay) {
+  flex-wrap: wrap;
+}
+
+.usage-item .local-pay {
+  flex-basis: 100%;
+}
+
+.local-pay__return-actions {
+  align-items: center;
+  margin-top: 12px;
+}

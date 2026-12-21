@@ -5,9 +5,11 @@ import { useState } from "react";
 import { Alert, Button, EmptyState, Panel, SettingsHeader, SkeletonBlock, StatusBadge, WorkspaceRequiredState } from "@/components/account/ui";
 import { BillingTabs } from "@/components/console/SectionTabs";
 import { getHumanErrorMessage } from "@/src/api/client";
-import { formatCurrencyMinor } from "@/src/lib/format";
+import { formatCurrencyMinor, formatDate } from "@/src/lib/format";
 import { planLines, planListPrice } from "@/src/lib/plan-credits";
 import { TopUpPacksPanel } from "@/components/console/TopUpPacksPanel";
+import { LocalPayButtons } from "@/components/console/LocalPayButtons";
+import { localPaymentsOf } from "@/src/api/billing";
 import { useBilling } from "@/src/providers/billing-provider";
 import { useI18n } from "@/src/providers/i18n-provider";
 import { useWorkspace } from "@/src/providers/workspace-provider";
@@ -19,6 +21,8 @@ export default function PlansPage() {
   const { plans, plansStatus, plansError, checkout, summary, summaryStatus, refreshBilling, refreshPlans } = useBilling();
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Payme and Click: offered for credit plans priced in som, when the server takes them and this person may pay.
+  const local = localPaymentsOf(summary);
 
   function formatWords(value: string) {
     return value.replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -67,6 +71,8 @@ export default function PlansPage() {
               );
               const current = summary?.subscription?.planKey === plan.key;
               const listPrice = offers.length ? null : planListPrice(plan);
+              const payLocally = Boolean(listPrice && listPrice.currency === "UZS" && listPrice.amountMinor > 0 && local.canPay && plan.purchaseMode !== "free");
+              const paidUntil = current && local.prepaid?.active ? local.prepaid.paidUntil : null;
               const entitlementDetails = planLines(plan).map((line) => (
                 "plural" in line ? tn(line.plural, line.count, { count: number(line.count) }) : t(line.key)
               ));
@@ -153,10 +159,17 @@ export default function PlansPage() {
                         <span className="account-meta">{t("plans.permissions.cannotCheckout")}</span>
                       )
                     ) : null}
-                    {!current && plan.purchaseMode === "contact_sales" ? (
+                    {payLocally ? (
+                      <>
+                        {paidUntil ? <span className="account-meta">{t("pay.plan.paidUntil", { date: formatDate(paidUntil, locale) })}</span> : null}
+                        <LocalPayButtons item={{ kind: "plan", planKey: plan.key }} providers={local.providers} />
+                        <small className="account-meta">{current ? t("pay.plan.renewNote") : t("pay.plan.note")}</small>
+                      </>
+                    ) : null}
+                    {!current && plan.purchaseMode === "contact_sales" && !payLocally ? (
                       <span className="account-meta">{t("plans.contactSales.note")}</span>
                     ) : null}
-                    {current ? <span className="account-meta">{t("plans.current.note")}</span> : null}
+                    {current && !payLocally ? <span className="account-meta">{t("plans.current.note")}</span> : null}
                   </div>
                 </article>
               );

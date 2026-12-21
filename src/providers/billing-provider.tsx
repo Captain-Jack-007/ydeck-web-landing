@@ -27,6 +27,8 @@ type BillingContextValue = {
   refreshPlans: () => Promise<void>;
   refreshInvoices: (page?: number) => Promise<void>;
   checkout: (planKey: string, billingInterval: billingApi.BillingInterval) => Promise<void>;
+  /** Pays for a plan month or a top-up pack with Payme or Click: sends the person to the provider's page. */
+  payLocal: (provider: billingApi.LocalPaymentProvider, item: billingApi.LocalCheckoutItem, language?: "uz" | "ru" | "en") => Promise<void>;
   portal: () => Promise<void>;
   cancel: (reason?: string) => Promise<void>;
   reactivate: () => Promise<void>;
@@ -185,6 +187,24 @@ export function BillingProvider({ children }: { children: ReactNode }) {
     [workspace?.id],
   );
 
+  const payLocal = useCallback(
+    async (provider: billingApi.LocalPaymentProvider, item: billingApi.LocalCheckoutItem, language?: "uz" | "ru" | "en") => {
+      if (!workspace?.id) {
+        throw new Error("Select a workspace before paying.");
+      }
+      const response = await billingApi.createLocalCheckout({
+        workspaceId: workspace.id,
+        provider,
+        item,
+        returnPath: "/settings/billing/payment",
+        idempotencyKey: createIdempotencyKey(),
+        language,
+      });
+      window.location.assign(validateBillingRedirectUrl(response.redirectUrl));
+    },
+    [workspace?.id],
+  );
+
   const portal = useCallback(async () => {
     if (!workspace?.id) {
       return;
@@ -236,6 +256,7 @@ export function BillingProvider({ children }: { children: ReactNode }) {
       refreshPlans,
       refreshInvoices,
       checkout,
+      payLocal,
       portal,
       cancel,
       reactivate,
@@ -247,6 +268,7 @@ export function BillingProvider({ children }: { children: ReactNode }) {
       invoiceError,
       invoiceStatus,
       invoices,
+      payLocal,
       plans,
       plansError,
       plansStatus,
