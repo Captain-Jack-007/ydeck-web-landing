@@ -120,7 +120,7 @@ export type LocalPaymentsSummary = {
   prepaid: { provider: LocalPaymentProvider; paidUntil: string; active: boolean } | null;
 };
 
-export function localPaymentsOf(summary: { localPayments?: unknown } | null): LocalPaymentsSummary {
+export function localPaymentsOf(summary: { readonly [key: string]: unknown } | null): LocalPaymentsSummary {
   const value = summary?.localPayments as Partial<LocalPaymentsSummary> | undefined;
   const providers = Array.isArray(value?.providers)
     ? value.providers.filter((provider): provider is LocalPaymentProvider => provider === "payme" || provider === "click")
