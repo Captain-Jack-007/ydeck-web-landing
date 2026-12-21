@@ -80,9 +80,9 @@ export default function SignUpClient({ appOrigin }: { appOrigin: string }) {
         </div>
       ) : null}
       <form className="auth-form" onSubmit={(event) => void handleSubmit(event)}>
-        <TextInput label="Email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+        <TextInput label="Email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
         <TextInput label="Display name" autoComplete="name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
-        <PasswordInput label="Password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+        <PasswordInput label="Password" autoComplete="new-password" required minLength={10} hint="Use at least 10 characters." value={password} onChange={(event) => setPassword(event.target.value)} />
         <div className="auth-actions">
           <Button loading={busy} loadingLabel="Creating account…" type="submit">
             Continue with email
