@@ -18,10 +18,10 @@ export const legalCompany = {
 } as const;
 
 export const legalNavigation = [
-  { label: 'Privacy', href: '/privacy' },
-  { label: 'Terms', href: '/terms' },
-  { label: 'Security', href: '/security' },
-  { label: 'Data Deletion', href: '/data-deletion' },
+  { key: 'privacy', label: 'Privacy', href: '/privacy' },
+  { key: 'terms', label: 'Terms', href: '/terms' },
+  { key: 'security', label: 'Security', href: '/security' },
+  { key: 'dataDeletion', label: 'Data Deletion', href: '/data-deletion' },
 ] as const;
 
 export type LegalSectionLink = {
