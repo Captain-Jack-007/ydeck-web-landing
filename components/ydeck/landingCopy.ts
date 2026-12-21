@@ -8,8 +8,10 @@ import type { Locale } from "./types";
  * explicitly "coming soon". No metrics, customers or certifications appear
  * here because none are verified. The free trial amount (300 credits for 14
  * days, granted when the first channel is connected) mirrors the trial pack in
- * ydeck-main-cloud-server src/modules/commercial/defaultPlans.ts; change both
- * together.
+ * ydeck-main-cloud-server src/modules/commercial/defaultPlans.ts, and "a typical
+ * reply uses 1 credit" mirrors the note on USAGE_PRICING in
+ * src/modules/credits/creditPrices.ts (test chats are priced at 0 there); change
+ * both together.
  */
 
 export type LandingCopy = {
@@ -275,7 +277,7 @@ const en: LandingCopy = {
     lead: "Every new workspace gets 300 free credits to try Sales Agent for 14 days. The trial starts when you connect your first channel.",
     cta: "Start free",
     factors: [
-      { title: "Free trial", text: "300 credits for 14 days, with every agent feature included." },
+      { title: "Free trial", text: "300 credits for 14 days: up to about 300 typical Sales Agent replies to your customers. Test chats in your workspace are free." },
       { title: "Monthly plans", text: "Paid plans add a monthly credit allowance, billed in UZS." },
       { title: "Larger rollouts", text: "For several teams or channels, we scope the setup with you." },
     ],
@@ -288,7 +290,7 @@ const en: LandingCopy = {
       { q: "Which channels can I connect today?", a: "Instagram business messaging is available in beta. Telegram, WhatsApp and Facebook Messenger are planned and not yet available to connect." },
       { q: "Can a person take over a conversation?", a: "Yes. Sales Operator supports pausing automated replies and human intervention, so a member of your team can continue any conversation directly." },
       { q: "Are reporting, finance, 1C, and SAP agents available?", a: "Not yet. Reporting Agent, Finance Agent, 1C Agents and SAP Agents are planned. Sales Agent is the agent available today." },
-      { q: "How much does YDeck cost?", a: "New workspaces get 300 free credits for 14 days, starting when the first channel is connected. After that, paid plans add a monthly credit allowance billed in UZS. For larger rollouts, contact us." },
+      { q: "How much does YDeck cost?", a: "New workspaces get 300 free credits for 14 days, starting when the first channel is connected. A typical Sales Agent reply uses 1 credit, so the trial covers up to about 300 customer replies; longer replies and learning your company documents use more, and test chats are free. After that, paid plans add a monthly credit allowance billed in UZS. For larger rollouts, contact us." },
     ],
   },
   final: {
@@ -471,7 +473,7 @@ const ru: LandingCopy = {
     lead: "Каждое новое рабочее пространство получает 300 бесплатных кредитов, чтобы попробовать Sales Agent в течение 14 дней. Пробный период начинается, когда вы подключаете первый канал.",
     cta: "Начать бесплатно",
     factors: [
-      { title: "Бесплатный период", text: "300 кредитов на 14 дней, все возможности агента включены." },
+      { title: "Бесплатный период", text: "300 кредитов на 14 дней: примерно до 300 обычных ответов Sales Agent вашим клиентам. Тестовые чаты в рабочем пространстве бесплатны." },
       { title: "Ежемесячные тарифы", text: "Платные тарифы дают ежемесячный запас кредитов, оплата в сумах." },
       { title: "Крупное внедрение", text: "Для нескольких команд или каналов мы настраиваем всё вместе с вами." },
     ],
@@ -484,7 +486,7 @@ const ru: LandingCopy = {
       { q: "Какие каналы можно подключить сегодня?", a: "Instagram business messaging доступен в бете. Telegram, WhatsApp и Facebook Messenger запланированы и пока недоступны для подключения." },
       { q: "Может ли человек взять диалог на себя?", a: "Да. Sales Operator позволяет ставить автоответы на паузу и вмешиваться, чтобы сотрудник продолжил любой диалог напрямую." },
       { q: "Доступны ли агенты для отчетности, финансов, 1С и SAP?", a: "Пока нет. Reporting Agent, Finance Agent, 1C Agents и SAP Agents запланированы. Сегодня доступен Sales Agent." },
-      { q: "Сколько стоит YDeck?", a: "Новые рабочие пространства получают 300 бесплатных кредитов на 14 дней с момента подключения первого канала. Дальше платные тарифы дают ежемесячный запас кредитов с оплатой в сумах. Для крупного внедрения свяжитесь с нами." },
+      { q: "Сколько стоит YDeck?", a: "Новые рабочие пространства получают 300 бесплатных кредитов на 14 дней с момента подключения первого канала. Обычный ответ Sales Agent стоит 1 кредит, поэтому пробного периода хватает примерно на 300 ответов клиентам; длинные ответы и изучение документов компании расходуют больше, а тестовые чаты бесплатны. Дальше платные тарифы дают ежемесячный запас кредитов с оплатой в сумах. Для крупного внедрения свяжитесь с нами." },
     ],
   },
   final: {
@@ -653,7 +655,7 @@ const uz: LandingCopy = {
     lead: "Har bir yangi ish maydoni Sales Agent’ni 14 kun sinab ko‘rish uchun 300 ta bepul kredit oladi. Sinov muddati birinchi kanalni ulaganingizda boshlanadi.",
     cta: "Bepul boshlash",
     factors: [
-      { title: "Bepul sinov", text: "14 kunga 300 kredit, agentning barcha imkoniyatlari bilan." },
+      { title: "Bepul sinov", text: "14 kunga 300 kredit: mijozlaringizga Sales Agent’ning taxminan 300 tagacha oddiy javobi. Ish maydonidagi sinov suhbatlari bepul." },
       { title: "Oylik tariflar", text: "Pullik tariflar har oy kredit beradi, to‘lov so‘mda." },
       { title: "Katta joriy etish", text: "Bir nechta jamoa yoki kanal uchun sozlashni siz bilan birga belgilaymiz." },
     ],
@@ -666,7 +668,7 @@ const uz: LandingCopy = {
       { q: "Bugun qaysi kanallarni ulash mumkin?", a: "Instagram business messaging beta rejimida mavjud. Telegram, WhatsApp va Facebook Messenger rejalashtirilgan va hali ulanmaydi." },
       { q: "Inson suhbatni o‘z qo‘liga olishi mumkinmi?", a: "Ha. Sales Operator avtomatik javoblarni to‘xtatish va aralashuvni qo‘llab-quvvatlaydi, shunda xodim istalgan suhbatni to‘g‘ridan-to‘g‘ri davom ettiradi." },
       { q: "Hisobot, moliya, 1C va SAP agentlari mavjudmi?", a: "Hali yo‘q. Reporting Agent, Finance Agent, 1C Agents va SAP Agents rejalashtirilgan. Bugun Sales Agent mavjud." },
-      { q: "YDeck qancha turadi?", a: "Yangi ish maydonlari birinchi kanal ulangandan boshlab 14 kunga 300 ta bepul kredit oladi. Keyin pullik tariflar har oy kredit beradi, to‘lov so‘mda. Katta joriy etish uchun biz bilan bog‘laning." },
+      { q: "YDeck qancha turadi?", a: "Yangi ish maydonlari birinchi kanal ulangandan boshlab 14 kunga 300 ta bepul kredit oladi. Sales Agent’ning oddiy javobi 1 kredit turadi, shuning uchun sinov muddati taxminan 300 tagacha mijoz javobiga yetadi; uzun javoblar va kompaniya hujjatlarini o‘rganish ko‘proq sarflaydi, sinov suhbatlari esa bepul. Keyin pullik tariflar har oy kredit beradi, to‘lov so‘mda. Katta joriy etish uchun biz bilan bog‘laning." },
     ],
   },
   final: {
