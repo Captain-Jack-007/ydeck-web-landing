@@ -1,5 +1,5 @@
 import { LegalContactDetails, LegalSection } from '../LegalDocument';
-import import type { LegalContent } from './i18n';
+import type { LegalContent } from './i18n';
 
 const sections = [
   { id: 'acceptance', label: 'Acceptance of Terms' },
